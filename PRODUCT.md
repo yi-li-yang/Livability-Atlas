@@ -10,11 +10,11 @@ web
 
 ## Users
 
-A person who must choose where to live in a city they may not know well, such as someone who moves to London for work or study, a renter who looks for a cheaper area, or a family that buys a home. They want a short list of areas to visit, and they want to know why each area is on it. The repo owner is the first user, but the tool is built for anyone. They use it at a desk to explore, and on a phone to check an area while they are out.
+A person who must choose where to live in London, a city they may not know well, such as someone who moves to London for work or study, a renter who looks for a cheaper area, a family that buys a home, or someone who retires. They want a short list of areas to visit, and they want to know why each area is on it. The repo owner is the first user, but the tool is built for anyone. They use it at a desk to explore, and on a phone to check an area while they are out.
 
 ## Product Purpose
 
-Livability Atlas answers one question: **where should I live?** It scores every hex cell of a city (16,668 for London) by the user's own weights and hard limits, in the browser. The map shows the best areas, a ranked list names them, and every score explains itself, one layer at a time. Success: the user leaves with a few areas that fit them, and trusts the reasons.
+Livability Atlas is a map of London with one promise: **find the London area that fits your life.** That means how the user lives (a quiet street or nightlife, a bike, a dog), their stage of life (a student, a young family, retired) and what they put first (a short commute, good schools, a low rent, their community). The presets in "Start from" are the examples of it. It scores each of London's 16,668 hex cells by the user's own weights and hard limits, in the browser. The map shows the best areas, a ranked list names them, and every score explains itself, one layer at a time. Success: the user leaves with a few areas that fit them, and trusts the reasons.
 
 ## Positioning
 
@@ -43,7 +43,7 @@ No logo or brand identity yet. The name is "Livability Atlas". The voice is plai
 
 ## Evidence on Hand
 
-Real data only: the London data bundle (70 measured indicators across 15 top-level factors) and its QA report. There are no testimonials, user numbers or press. Do not invent any.
+Real data only: the London data bundle (78 measured indicators across 15 top-level factors) and its QA report. London is the only region, and no other city is planned. There are no testimonials, user numbers or press. Do not invent any.
 
 ## Product Principles
 

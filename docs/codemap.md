@@ -15,6 +15,7 @@ Livability-Atlas/
 ├── .pre-commit-config.yaml  # checks before each commit: ruff, large files, gitleaks
 ├── .github/workflows/ci.yml  # CI: runs `just check` and the generated-file check
 ├── .github/workflows/site.yml  # after CI passes on main, publishes the app to GitHub Pages, keeping the live site's data bundles
+├── .github/workflows/monthly.yml  # on the 15th: keeps the scheduled workflows on, publishes the app, and keeps the issue "Data sources to check" (`atlas check-sources`)
 ├── PRODUCT.md             # the product record that the Impeccable design skill reads
 ├── DESIGN.md              # the app's look (D26): the owner's visual system, copied from its template, and what this app decides on top; design tools read it
 ├── .claude/
@@ -27,11 +28,12 @@ Livability-Atlas/
 │   ├── CLAUDE.md          # its rules for agents (AGENTS.md beside it includes this)
 │   ├── pyproject.toml     # dependencies, ruff, pyright and pytest settings
 │   ├── src/atlas/
-│   │   ├── cli.py         # the `atlas` command: validate, schemas, build (which checks the bundle before publishing it), qa, travel-check
+│   │   ├── cli.py         # the `atlas` command: validate, schemas, build (which checks the bundle before publishing it), qa, travel-check, check-sources
 │   │   ├── paths.py       # the repository's folders
 │   │   ├── secrets.py     # reads a token from the environment or the git-ignored `.env`, and never prints it
 │   │   ├── scoring/       # engine.py: the reference scorer, which reproduces the golden test cases; travel.py: the reference travel estimate to a user's place, for one cell and for a region
 │   │   ├── travel_check.py  # compares the travel estimate with TfL's Journey Planner on a sample (`atlas travel-check`)
+│   │   ├── source_check.py  # checks that the live site, its latest bundle and every dataset's page answer (`atlas check-sources`)
 │   │   ├── build.py       # builds a region's data bundle from raw downloads
 │   │   ├── families/      # one module per new indicator family, found by `atlas build` with no change to build.py: each names a `FAMILY` (columns, choices, the datasets for commercial builds); see the package docstring
 │   │   ├── fetch.py       # downloads with a cache and a checksum

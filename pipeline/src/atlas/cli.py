@@ -14,6 +14,8 @@ from atlas.paths import data_dir as default_data_dir
 from atlas.publish.bundle import published_version
 from atlas.qa.release import check, release
 from atlas.qa.report import Report, describe
+from atlas.source_check import check_sources
+from atlas.source_check import report as source_report
 
 app = typer.Typer(help="Livability Atlas data pipeline.", no_args_is_help=True)
 
@@ -144,6 +146,34 @@ def travel_date() -> None:
     from atlas.datasets.cities.london.tfl_api import coming_wednesday
 
     typer.echo(coming_wednesday(date.today()))
+
+
+@app.command("check-sources")
+def check_sources_command(
+    site: Annotated[
+        str, typer.Option("--site", help="The live site's address, such as https://x.github.io/y/.")
+    ],
+    region: Annotated[str, typer.Option("--region", help="The region whose bundle to check.")] = (
+        "london"
+    ),
+    report_path: Annotated[
+        Path | None,
+        typer.Option("--report", help="Where to write the list of what did not answer."),
+    ] = None,
+) -> None:
+    """Check that the live site and every dataset's page answer.
+
+    It fails, and writes the list to --report, if something did not answer.
+    """
+    problems = check_sources(site, region)
+    if not problems:
+        typer.echo("Everything answers.")
+        return
+    text = source_report(problems)
+    if report_path is not None:
+        report_path.write_text(text, encoding="utf-8", newline="\n")
+    typer.echo(text, err=True)
+    raise typer.Exit(code=1)
 
 
 def _plural(n: int, one: str, many: str) -> str:
