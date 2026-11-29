@@ -67,6 +67,15 @@ class TestFetch:
         tfl_journeys.fetch(tmp_path, "london", STATIONS, PLACES)
         assert all("date=20261104" in q and "time=0830" in q for q in api.asked)
 
+    def test_the_travel_date_moves_the_day_and_the_kept_file(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("ATLAS_TRAVEL_DATE", "20270113")
+        api = FakeApi(answers())
+        monkeypatch.setattr(tfl_journeys, "_get", api)
+        monkeypatch.setattr(tfl_journeys, "PAUSE", 0)
+        path = tfl_journeys.fetch(tmp_path, "london", STATIONS, PLACES)
+        assert all("date=20270113" in q for q in api.asked)
+        assert path.name == "journeys-london-20270113-0830.csv"
+
     def test_a_stopped_fetch_carries_on_without_asking_again(self, tmp_path, monkeypatch):
         monkeypatch.setattr(tfl_journeys, "PAUSE", 0)
         monkeypatch.setattr(tfl_journeys, "WORKERS", 1)

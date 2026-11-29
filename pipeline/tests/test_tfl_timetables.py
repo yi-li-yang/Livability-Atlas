@@ -123,5 +123,19 @@ def test_a_line_with_no_weekday_departures_takes_its_modes_usual_headway():
 def test_a_fetch_whose_answers_are_mostly_empty_stops_and_says_to_move_the_day():
     t.check_answered(845, 85)  # about one pair in ten has no single train
     t.check_answered(4, 4)  # too few to tell
-    with pytest.raises(RuntimeError, match="DATE"):
+    with pytest.raises(RuntimeError, match="ATLAS_TRAVEL_DATE"):
         t.check_answered(845, 845)
+
+
+def test_the_travel_date_moves_the_day_national_rail_is_asked_for(tmp_path, monkeypatch):
+    monkeypatch.setenv("ATLAS_TRAVEL_DATE", "20270113")
+    monkeypatch.setattr(t, "PAUSE", 0)
+    asked: list[str] = []
+
+    def fake_get(path, missing=False):
+        asked.append(path)
+        return {"journeys": [{"legs": [{"mode": {"id": "national-rail"}, "duration": 7}]}]}
+
+    monkeypatch.setattr(t.tfl_api, "get", fake_get)
+    t._national_rail_minutes(tmp_path / "national-rail.csv", {"line": {("A", "B")}})
+    assert asked and all("date=20270113" in path for path in asked)

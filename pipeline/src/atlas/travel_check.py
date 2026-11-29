@@ -106,7 +106,8 @@ def check(bundle: Path, data_dir: Path, region_id: str, count: int = 300) -> str
     cells = pq.read_table(bundle / "cells.parquet", columns=["cell"]).column("cell").to_pylist()
     centres = np.array([h3.cell_to_latlng(c) for c in cells])
     pairs = sample_pairs(count, len(cells))
-    target = data_dir / "raw" / "tfl" / f"travel-check-{region_id}-{DATE}.csv"
+    day = tfl_api.journey_date(DATE)
+    target = data_dir / "raw" / "tfl" / f"travel-check-{region_id}-{day}.csv"
     times = _ask(target, cells, centres, pairs)
 
     stations = pq.read_table(bundle / travel["stations"]).to_pydict()
@@ -146,6 +147,7 @@ def _ask(
     """The Journey Planner's quickest time for each pair of cells at each time, kept in `target`
     by the cells' ids. A journey with no answer is kept only once the check has ended, and only
     if most journeys had one (otherwise the day has passed)."""
+    day = tfl_api.journey_date(DATE)
     done: dict[tuple[str, str, str], float] = {}
     if target.exists():
         with target.open(encoding="utf-8") as file:
@@ -163,7 +165,7 @@ def _ask(
         (la, lo), (lb, lg) = centres[a], centres[b]
         answer = tfl_api.get(
             f"Journey/JourneyResults/{la:.5f},{lo:.5f}/to/{lb:.5f},{lg:.5f}"
-            f"?date={DATE}&time={at}&timeIs=Departing&journeyPreference=LeastTime",
+            f"?date={day}&time={at}&timeIs=Departing&journeyPreference=LeastTime",
             missing=True,
         )
         return a, b, at, _quickest(answer)

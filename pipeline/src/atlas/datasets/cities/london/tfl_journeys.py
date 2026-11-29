@@ -20,7 +20,7 @@ import pandas as pd
 
 from atlas.datasets.cities.london import tfl_api
 
-DATE = "20261104"  # a Wednesday
+DATE = "20261104"  # a Wednesday: the day the kept answers were asked for (`tfl_api.journey_date`)
 TIME = "0830"
 PAUSE = 1.3  # seconds a worker waits before each request
 WORKERS = 3  # requests at once: without a key TfL allows a modest rate, and 429 makes us wait
@@ -45,8 +45,9 @@ def fetch(
     """Asks the Journey Planner for the quickest journey from each station (`stop`, `Latitude`,
     `Longitude`) to each place (name, latitude, longitude) and keeps the minutes, in
     `data/raw/tfl/journeys-<region>-<date>-<time>.csv`. A pair with no journey is kept with no
-    minutes. Pairs already kept are not asked again."""
-    target = data_dir / "raw" / "tfl" / f"journeys-{region_id}-{DATE}-{TIME}.csv"
+    minutes. Pairs already kept are not asked again. The day is `tfl_api.journey_date`."""
+    day = tfl_api.journey_date(DATE)
+    target = data_dir / "raw" / "tfl" / f"journeys-{region_id}-{day}-{TIME}.csv"
     target.parent.mkdir(parents=True, exist_ok=True)
     done: set[tuple[str, str]] = set()
     if target.exists():
@@ -66,7 +67,7 @@ def fetch(
         time.sleep(PAUSE)
         answer = _get(
             f"Journey/JourneyResults/{origin}/to/{lat},{lng}"
-            f"?date={DATE}&time={TIME}&timeIs=Departing&journeyPreference=LeastTime",
+            f"?date={day}&time={TIME}&timeIs=Departing&journeyPreference=LeastTime",
             missing=True,
         )
         return stop, name, _quickest(answer)

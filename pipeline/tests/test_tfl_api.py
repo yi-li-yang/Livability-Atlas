@@ -1,3 +1,5 @@
+from datetime import date
+
 import pytest
 import requests
 
@@ -62,3 +64,41 @@ def test_a_client_error_that_is_not_about_a_missing_answer_is_raised_at_once(mon
     with pytest.raises(requests.HTTPError):
         tfl_api.get("Line/x", missing=True)
     assert len(asked) == 1
+
+
+class TestJourneyDate:
+    def test_without_the_variable_it_is_the_day_the_answers_were_kept(self, monkeypatch):
+        monkeypatch.delenv(tfl_api.TRAVEL_DATE, raising=False)
+        assert tfl_api.journey_date("20261104") == "20261104"
+
+    def test_the_variable_gives_the_day(self, monkeypatch):
+        monkeypatch.setenv(tfl_api.TRAVEL_DATE, "20270113")
+        assert tfl_api.journey_date("20261104") == "20270113"
+
+    def test_an_empty_variable_is_not_set(self, monkeypatch):
+        monkeypatch.setenv(tfl_api.TRAVEL_DATE, " ")
+        assert tfl_api.journey_date("20261104") == "20261104"
+
+    @pytest.mark.parametrize("value", ["2027-01-13", "20271340", "next week"])
+    def test_a_day_that_is_not_a_date_is_refused(self, monkeypatch, value):
+        monkeypatch.setenv(tfl_api.TRAVEL_DATE, value)
+        with pytest.raises(ValueError, match=tfl_api.TRAVEL_DATE):
+            tfl_api.journey_date("20261104")
+
+    def test_a_weekend_is_refused(self, monkeypatch):
+        monkeypatch.setenv(tfl_api.TRAVEL_DATE, "20270116")  # a Saturday
+        with pytest.raises(ValueError, match="weekday"):
+            tfl_api.journey_date("20261104")
+
+
+class TestComingWednesday:
+    @pytest.mark.parametrize(
+        ("today", "wednesday"),
+        [
+            (date(2027, 1, 1), "20270113"),  # a Friday: the Wednesday after the next 7 days
+            (date(2027, 1, 6), "20270113"),  # a Wednesday: the one a week on
+            (date(2027, 1, 7), "20270120"),  # a Thursday
+        ],
+    )
+    def test_it_is_a_wednesday_at_least_a_week_ahead(self, today, wednesday):
+        assert tfl_api.coming_wednesday(today) == wednesday

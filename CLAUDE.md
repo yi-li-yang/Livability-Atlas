@@ -18,7 +18,7 @@ The project is in **Phase 1**, the London MVP: the data pipeline and the web app
 - `docs/`: the living documents. The index is [docs/README.md](docs/README.md).
 - The planned layout (`catalogue/`, `pipeline/`, `web/`, `shared/`) is in [docs/architecture.md](docs/architecture.md#planned-layout). The current tree is in [docs/codemap.md](docs/codemap.md).
 - `AGENTS.md` bridges other agents to this file (D20). Put rules here, never there.
-- `data/` is gitignored. `ATLAS_DATA_DIR` overrides its location.
+- `data/` is gitignored. `ATLAS_DATA_DIR` overrides its location. `ATLAS_TRAVEL_DATE` (YYYYMMDD, from `atlas travel-date`) sets the day a fresh Journey Planner fetch asks about, since TfL refuses a day that has passed.
 
 ## Commands
 

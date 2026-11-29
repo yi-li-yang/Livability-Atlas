@@ -8,7 +8,8 @@ departures, whose number between 07:00 and 10:00 on Monday to Thursday gives the
 Rail lines have stop orders but no timetable there, so the minutes between two stops that a
 service calls at one after the other come from one Journey Planner call each, by National Rail
 only, at 08:30 on a Wednesday. The Journey Planner answers only for days to come, so the day is
-a fixed one that was ahead when the answers were kept (`DATE`). Both answer without a key;
+the one the kept answers were asked for (`DATE`), or a day to come in `ATLAS_TRAVEL_DATE` for a
+fresh fetch (`tfl_api.journey_date`). Both answer without a key;
 every answer is kept, so a stopped fetch carries on. TfL's open data licence, with attribution.
 
 Not every answer comes: some timetables fail at TfL's end, a few lines list no weekday, and the
@@ -37,7 +38,7 @@ from atlas.indicators.station_matrix import Ride
 from atlas.scoring.travel import straight_metres
 
 TFL_MODES = "tube,dlr,overground,elizabeth-line,tram"
-DATE = "20261125"  # a Wednesday; the Journey Planner refuses a day that has passed
+DATE = "20261125"  # a Wednesday: the day the kept answers were asked for
 TIME = "0830"
 NATIONAL_RAIL = "national-rail"
 DIRECTIONS = ("inbound", "outbound")
@@ -226,7 +227,8 @@ def fetch(
             routes += route_stops(sequence)
         pairs_of[line] = next_stop_pairs(routes, inside)
         headways[line] = NATIONAL_RAIL_HEADWAY
-    minutes = _national_rail_minutes(root / f"national-rail-{DATE}-{TIME}.csv", pairs_of)
+    day = tfl_api.journey_date(DATE)
+    minutes = _national_rail_minutes(root / f"national-rail-{day}-{TIME}.csv", pairs_of)
     for line, line_pairs in sorted(pairs_of.items()):
         rides += timed_rides(line, line_pairs, minutes, where, MODE_SPEED[NATIONAL_RAIL])
     return rides, headways
@@ -239,6 +241,7 @@ def _national_rail_minutes(
     serve is asked once) and kept a line at a time in `target`. A pair with no train is kept only
     once the fetch has ended, and only if most pairs had one: otherwise the day has passed, and
     the fetch stops rather than keep answers that are not true."""
+    day = tfl_api.journey_date(DATE)
     done: dict[tuple[str, str], float | None] = {}
     if target.exists():
         kept = pd.read_csv(target, dtype={"start": str, "end": str})
@@ -253,7 +256,7 @@ def _national_rail_minutes(
         a, b = pair
         time.sleep(PAUSE)
         answer = tfl_api.get(
-            f"Journey/JourneyResults/{a}/to/{b}?date={DATE}&time={TIME}&timeIs=Departing"
+            f"Journey/JourneyResults/{a}/to/{b}?date={day}&time={TIME}&timeIs=Departing"
             f"&journeyPreference=LeastTime&mode={NATIONAL_RAIL}",
             missing=True,
         )
@@ -284,9 +287,10 @@ def _national_rail_minutes(
 
 def check_answered(asked: int, empty: int) -> None:
     """Stops a fetch whose answers were mostly empty: the Journey Planner refuses a day that has
-    passed, so `DATE` must move ahead to a coming Wednesday."""
+    passed, so the day must move ahead to a coming Wednesday."""
     if asked >= 10 and empty > asked * MOST_EMPTY:
         raise RuntimeError(
-            f"The Journey Planner answered nothing for {empty} of {asked} journeys: {DATE} has "
-            "likely passed. Move tfl_timetables.DATE to a coming Wednesday and fetch again."
+            f"The Journey Planner answered nothing for {empty} of {asked} journeys: the day has "
+            f"likely passed. Set {tfl_api.TRAVEL_DATE} to a coming Wednesday (YYYYMMDD) and "
+            "fetch again."
         )
