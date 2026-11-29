@@ -4,6 +4,7 @@ Publishing is moving `latest.json`, which the web app follows. A bundle that fai
 with its report, so that the report can be read, and is not published.
 """
 
+import json
 from pathlib import Path
 
 from atlas.catalogue.load import Catalogue
@@ -36,6 +37,14 @@ def check(
     return report
 
 
+def not_public(bundle: Path, catalogue: Catalogue) -> list[str]:
+    """The datasets of a bundle that may not go into the public build, such as those of a build
+    made with `--local-only`."""
+    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+    closed = {d.id for d in catalogue.datasets.datasets if not d.public}
+    return sorted({d["id"] for d in manifest["datasets"]} & closed)
+
+
 def release(
     bundle: Path,
     catalogue: Catalogue,
@@ -43,7 +52,14 @@ def release(
     regional: Regional | None = None,
     accept_changes: bool = False,
 ) -> Report:
-    """Checks a written bundle, and publishes it if no check failed."""
+    """Checks a written bundle, and publishes it if no check failed. A bundle that holds a dataset
+    that may not be published is refused (ValueError) before it is checked."""
+    closed = not_public(bundle, catalogue)
+    if closed:
+        raise ValueError(
+            f"{bundle.name} holds {', '.join(closed)}, which may not be published "
+            "(public: false in the catalogue)"
+        )
     report = check(bundle, catalogue, regional=regional, accept_changes=accept_changes)
     if not report.failed:
         publish_latest(bundle.parent, bundle.name)

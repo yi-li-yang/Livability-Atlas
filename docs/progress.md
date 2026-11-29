@@ -69,6 +69,10 @@ Status: `todo`, `in progress`, `PR open`, `merged`, `deferred`. **Order of work 
 
 ## Log
 
+### 2026-11-29
+
+- **The live site can be found and read without JavaScript** (`feat/search-visibility`, [spec](specs/2026-11-29-search-visibility.md)). Before, the page held only the title "Livability Atlas" and an empty `#root`: a text-only fetch saw two words, and the site came up in none of 11 searches that a person deciding where to live might make, not even its own name. `web/index.html` now has the title "Livability Atlas: find the London area that fits your life", a description, a canonical link, share preview tags with a 1200 × 630 image from the app (`web/scripts/capture-share-preview.mjs`), JSON-LD for the app and its data, and a short text inside `#root` that the app replaces on load. `web/public/` adds `sitemap.xml` and `llms.txt`. `e2e/search.spec.ts` checks the built page. Open for the owner: Google Search Console (a URL-prefix property, verified with a meta tag, then the sitemap), and the repository's description and topics.
+
 ### 2026-11-26
 
 - **The restyle was not on the live site.** The site changes only when someone publishes it, and the last publish (2026-11-24) came before #135 merged. `just site` published the app from `main` with bundle `b713cabd7a84`; GitHub Pages built it and the live site serves the new look.
