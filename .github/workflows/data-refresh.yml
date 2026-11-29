@@ -1,0 +1,122 @@
+# Rebuilds London's data bundle from fresh downloads once a quarter, checks it against the bundle
+# the live site has, and publishes it only if no check failed (D27, docs/maintenance.md).
+#
+# The live bundle is put in the data folder as the published one, so the QA report compares the
+# new build with it: a build whose cells change, whose measures lose cells with a value or whose
+# medians jump fails (atlas.qa.changes), and nothing is published. Then an issue says what failed,
+# and GitHub e-mails the owner. A change that is meant passes with `accept_changes` (run by hand).
+#
+# Secrets: EPC_TOKEN, the key to the energy certificates (docs/maintenance.md says how to set it).
+name: Data refresh
+
+on:
+  schedule:
+    - cron: "0 3 1 1,4,7,10 *" # 03:00 UTC on the first of January, April, July and October
+  workflow_dispatch:
+    inputs:
+      accept_changes:
+        description: A large move from the live bundle is meant (a new method)
+        type: boolean
+        default: false
+      publish:
+        description: Publish the bundle if it passes
+        type: boolean
+        default: true
+
+permissions:
+  contents: write # to push the site to gh-pages
+  issues: write # to report a failed refresh
+
+# One push to gh-pages at a time: the Site workflow pushes there too.
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      PYTHONUTF8: "1"
+      ATLAS_DATA_DIR: ${{ github.workspace }}/data
+    steps:
+      - name: Make room on the disk
+        # The downloads take about 15 GB; the runner's preinstalled toolchains are not needed.
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+      - uses: actions/checkout@v4
+      - name: The live site
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: live-site
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: pipeline/uv.lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: uv sync --frozen
+        working-directory: pipeline
+      - run: npm ci
+        working-directory: web
+      - name: The live bundle is the one to compare with
+        id: live
+        run: |
+          version=$(jq -r .version live-site/bundles/london/latest.json)
+          mkdir -p "$ATLAS_DATA_DIR/published/london"
+          cp -r "live-site/bundles/london/$version" "$ATLAS_DATA_DIR/published/london/"
+          echo "{\"version\": \"$version\"}" > "$ATLAS_DATA_DIR/published/london/latest.json"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Build and check London
+        working-directory: pipeline
+        env:
+          EPC_TOKEN: ${{ secrets.EPC_TOKEN }}
+          ACCEPT: ${{ inputs.accept_changes && '--accept-changes' || '' }}
+        run: |
+          export ATLAS_TRAVEL_DATE=$(uv run atlas travel-date)
+          echo "The Journey Planner is asked about $ATLAS_TRAVEL_DATE"
+          uv run atlas build london $ACCEPT
+      - name: The QA reports
+        if: always()
+        run: |
+          for report in "$ATLAS_DATA_DIR"/published/london/*/qa.md; do
+            [ -f "$report" ] && cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-report
+          path: data/published/london/*/qa.md
+          if-no-files-found: ignore
+      - name: Publish the site with the new bundle
+        if: github.event_name == 'schedule' || inputs.publish
+        working-directory: web
+        env:
+          SITE_REMOTE: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
+          LIVE: ${{ steps.live.outputs.version }}
+        run: |
+          version=$(jq -r .version "$ATLAS_DATA_DIR/published/london/latest.json")
+          if [ "$version" = "$LIVE" ]; then
+            echo "The new build is the live bundle $LIVE: nothing to publish."
+            exit 0
+          fi
+          node scripts/publish-site.mjs
+      - name: Report a failed refresh
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Quarterly data refresh failed"
+          body="The data refresh of $(date -u +%Y-%m-%d) failed, and nothing was published: $RUN. The run's summary has the QA report. docs/maintenance.md says what each failure means and what to do."
+          number=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
