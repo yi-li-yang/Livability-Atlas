@@ -2,25 +2,23 @@
 
 ## The question
 
-Choosing where to live is one of the largest decisions a person makes. Yet it is usually made with generic rankings, anecdotes and gut feeling. Livability Atlas treats the question seriously: it combines many kinds of evidence about places and weighs them by each user's own priorities.
+Choosing where to live is one of the largest decisions a person makes. Yet it is usually made with generic rankings, anecdotes and gut feeling. Livability Atlas treats the question seriously for one city, London: it combines many kinds of evidence about each area and weighs them by each user's own priorities.
 
-The question comes at two scales, and one scoring engine serves both:
+Its promise is **find the London area that fits your life**. That means how you live (a quiet street or nightlife, a bike, a dog), your stage of life (a student, a young family, retired) and what you put first (a short commute, good schools, a low rent, your community). The presets in "Start from" are the examples of it.
 
-1. **Within a city.** Which neighbourhoods suit me best? The map lights up where to look for a home.
-2. **Across cities and countries.** Where should I base myself for work, study, a stay abroad or retirement?
-
-The idea as first written is in [conceptualisation.md](conceptualisation.md).
+The idea as first written is in [conceptualisation.md](conceptualisation.md). It also asked which city or country to live in. That across-cities scale is not planned: the catalogue keeps its factors and datasets, but only London is built.
 
 ## What it is
 
-Livability Atlas is an open-source decision tool for anyone choosing where to live. It gathers evidence about places, including cost, transport, safety, environment, community and amenities. It then scores each place by the user's own weights and hard limits. The map lights up the best areas, a ranked list names them, and every score comes with its reasons, one layer of detail at a time. It starts with London and is built to grow to more cities, more countries and many users.
+Livability Atlas is an open-source map for anyone choosing where to live in London. It gathers evidence about each area, including cost, transport, safety, environment, community and amenities. It then scores each hex cell by the user's own weights and hard limits. The map lights up the best areas, a ranked list names them, and every score comes with its reasons, one layer of detail at a time.
 
 ## Target users
 
-- People moving within or to a city, whether renting or buying.
+- People moving within London or to it, whether renting or buying.
+- Students looking for a cheap rent and easy travel.
 - Families weighing schools, safety and green space.
-- People relocating abroad for work, study or retirement.
-- Remote workers choosing a base.
+- People who retire and want health care close by and quiet streets.
+- Remote workers choosing a base in London.
 
 The project's first user is its developer. Every feature is built for any user.
 
@@ -29,9 +27,9 @@ The project's first user is its developer. Every feature is built for any user.
 - **G1 Decide (primary).** For London, score every hex cell (a hexagon of about 0.1 km²) by a user's preference profile, rank neighbourhoods, and explain every score.
 - **G2 Comprehensive and honest.** Keep a factor catalogue with each dataset's licence and date. Every number on screen traces back to a dataset.
 - **G3 Clear.** High-level answers sit at the surface, and every detail is reachable on demand ([interface.md](interface.md)).
-- **G4 Extensible.** Adding a factor, a dataset or a region follows a written recipe ([CONTRIBUTING.md](../CONTRIBUTING.md#recipes)) and touches no unrelated code.
-- **G5 More places.** Cities and countries are added through dataset tiers and the region recipe, and the same engine compares cities.
-- **G6 Path to a product.** Accounts, exact routing, mobile apps and a possible paid edition can come later without a rewrite of the core.
+- **G4 Extensible.** Adding a factor or a dataset follows a written recipe ([CONTRIBUTING.md](../CONTRIBUTING.md#recipes)) and touches no unrelated code.
+- **G5 More places (not planned).** Other cities and countries, through dataset tiers and the region recipe. The code stays general, but only London is built.
+- **G6 Path to a product (not planned).** Accounts, exact routing, mobile apps and a possible paid edition.
 
 ## Principles
 
@@ -44,15 +42,14 @@ The project's first user is its developer. Every feature is built for any user.
 
 ## Not now
 
-Each item is also kept in the [backlog](backlog.md#not-now).
+Each item is also kept in the [backlog](backlog.md#not-now). Maps of other cities, and the across-cities scale, are not planned ([backlog](backlog.md#not-planned)).
 
 | Item | Revisit when |
 | --- | --- |
 | Property listings or live market data | A listings partner or open API exists |
 | User accounts | Users need their preference profiles on several devices |
-| Exact door-to-door routing for a user's own places | A routing service exists (Phase 4) |
+| Exact door-to-door routing for a user's own places | A routing service exists |
 | Native mobile apps | The web app works well on phones |
-| Within-city maps outside London | Phase 3, once the region recipe is proven |
 | Forecasts (prices, gentrification) | Trend data is in place |
 
 ## MVP success criteria (end of Phase 1)

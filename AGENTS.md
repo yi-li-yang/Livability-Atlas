@@ -1,6 +1,6 @@
 # AGENTS.md
 
-The entry point for coding agents other than Claude Code, such as Google Antigravity. The project's rules live in one place, [CLAUDE.md](CLAUDE.md), and apply to you in full. This file adds only what another agent needs to apply them, so the two cannot drift apart (D20).
+The entry point for coding agents other than Claude Code, such as Google Antigravity. Livability Atlas is an open-source map of London, and only of London: no other city is planned. The project's rules live in one place, [CLAUDE.md](CLAUDE.md), and apply to you in full. This file adds only what another agent needs to apply them, so the two cannot drift apart (D20).
 
 @[CLAUDE.md](CLAUDE.md)
 
