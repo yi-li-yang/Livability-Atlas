@@ -62,7 +62,7 @@ The "From" column gives the step or phase in which a tool arrives.
 
 ## Dependency updates
 
-- Dependabot (`.github/dependabot.yml`) checks npm (`web/`), uv (`pipeline/`) and GitHub Actions once a quarter. It opens one pull request per ecosystem, with major versions included. Commit titles are `build(deps): …`, or `ci(deps): …` for Actions.
+- Dependabot (`.github/dependabot.yml`) checks npm (`web/`), uv (`pipeline/`) and GitHub Actions once a quarter. It opens one pull request per ecosystem, with major versions included. Commit titles are `build(deps): …` (`build(deps-dev): …` when only development dependencies change), or `ci(deps): …` for Actions.
 - `.github/workflows/dependabot-merge.yml` turns on auto-merge for each such pull request, so it squash-merges when CI's `check` passes. A pull request whose CI fails stays open for the owner to fix or close.
 - This needs two repository settings: "Allow auto-merge", and the ruleset "main: require check" on `main`. The ruleset requires only the `check` status check, nothing else.
 - A merge made by the workflow uses `GITHUB_TOKEN`, so it does not start CI on `main` or the Site workflow. The monthly workflow dispatches Site, so merged updates reach the live site within a month.
