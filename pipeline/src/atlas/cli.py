@@ -99,7 +99,12 @@ def build(
         _say(check(bundle, catalogue), bundle, publishing=False)
         typer.echo("A local-only bundle is not published: it holds datasets that may not be.")
         return
-    _say(release(bundle, catalogue), bundle, publishing=True)
+    try:
+        report = release(bundle, catalogue)
+    except ValueError as error:
+        typer.echo(f"Cannot publish {region}: {error}", err=True)
+        raise typer.Exit(code=1) from error
+    _say(report, bundle, publishing=True)
 
 
 @app.command()
