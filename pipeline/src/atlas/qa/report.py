@@ -9,7 +9,7 @@ from pathlib import Path
 from atlas.catalogue.load import Catalogue
 from atlas.publish.manifest import Manifest
 from atlas.qa.cells import Cells, read_cells
-from atlas.qa.changes import Snapshot, compare, snapshot
+from atlas.qa.changes import Snapshot, anomalies, compare, snapshot
 from atlas.qa.checks import bundle_checks, dataset_checks, value_checks
 from atlas.qa.facts import fact_checks
 from atlas.qa.format import number, share
@@ -70,10 +70,12 @@ def check_bundle(
     previous: Path | None = None,
     published: bool = False,
     regional: Regional | None = None,
+    accept_changes: bool = False,
 ) -> Report:
     """Runs every check on the bundle in `folder`. `previous` is the bundle it replaces, to compare
     with, `published` says whether it is the published one already, and `regional` replaces the
-    region's own places, facts and relations."""
+    region's own places, facts and relations. A large move from `previous` fails, unless
+    `accept_changes` says that it is meant."""
     region_id = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))["region"]["id"]
     regional = regional or regional_of(region_id)
     cells = read_cells(folder, regional.places)
@@ -93,7 +95,9 @@ def check_bundle(
         readable = _format_of(previous) == FORMAT_VERSION
         if readable:
             now = Snapshot(cells.count, stats, cells.manifest.datasets)
-            changes = compare(now, snapshot(read_cells(previous)))
+            before = snapshot(read_cells(previous))
+            changes = compare(now, before)
+            results += anomalies(now, before, accepted=accept_changes)
     return Report(
         region=cells.manifest.region.name,
         version=cells.manifest.version,
@@ -239,9 +243,17 @@ def _lines(report: Report) -> list[str]:
         "",
         "## Changes since the previous build",
         "",
+        *_change_checks(report.results),
         *_changes(report),
     ]
     return lines
+
+
+def _change_checks(results: Sequence[Result]) -> list[str]:
+    rows = [[r.name, WORDS[r.status], r.detail] for r in results if r.group == "Changes"]
+    if not rows:
+        return []
+    return [*_table(["Check", "Result", "Found"], rows), ""]
 
 
 def describe(result: Result) -> str:

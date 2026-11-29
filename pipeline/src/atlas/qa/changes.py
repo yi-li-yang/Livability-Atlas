@@ -1,14 +1,20 @@
-"""Changes since the previous build: what moved enough to need a look."""
+"""Changes since the previous build: what moved enough to need a look, and what moved so far
+that the build should not be published unattended."""
 
 from dataclasses import dataclass
 
 from atlas.publish.manifest import ManifestDataset
 from atlas.qa.cells import Cells
 from atlas.qa.format import number, share
+from atlas.qa.results import SHOWN, Result, Status
 from atlas.qa.stats import ColumnStats, column_stats
 
 COVERAGE_MOVE = 0.01  # a point of the share of cells with a value
 MEDIAN_MOVE = 0.05  # five per cent of the median
+# A build that moves this far from the previous one is not published until someone looks:
+# a source that changed its format, lost its rows or changed its unit shows up this way.
+COVERAGE_LOSS = 0.05  # five points of the share of cells with a value
+MEDIAN_JUMP = 0.25  # a quarter of the median
 
 
 @dataclass(frozen=True)
@@ -71,3 +77,46 @@ def _dataset_changes(now: list[ManifestDataset], before: list[ManifestDataset]) 
             if a != b:
                 lines.append(f"Dataset {dataset_id}: the {field} moved from {a} to {b}.")
     return lines
+
+
+def anomalies(now: Snapshot, before: Snapshot, *, accepted: bool = False) -> list[Result]:
+    """The checks that a build has not moved too far from the previous one. A change that is
+    meant (a new method, or a dataset left out) is `accepted`, and is then only a warning."""
+    bad: Status = "warn" if accepted else "fail"
+    old = {s.column: s for s in before.stats}
+    new = {s.column: s for s in now.stats}
+    lost = [
+        f"{s.label}: {share(old[s.column].valued)} before, {share(s.valued)} now."
+        for s in now.stats
+        if s.column in old and old[s.column].valued - s.valued >= COVERAGE_LOSS - 1e-9
+    ]
+    jumped = [
+        f"{s.label}: {number(was)} before, {number(s.median)} now."
+        for s in now.stats
+        if s.column in old
+        and s.median is not None
+        and (was := old[s.column].median) is not None
+        and was != 0
+        and abs(s.median - was) >= MEDIAN_JUMP * abs(was) - 1e-12
+    ]
+    gone = [f"{s.label}." for s in before.stats if s.column not in new]
+    cells = [] if now.cells == before.cells else [f"{before.cells:,} before, {now.cells:,} now."]
+    return [
+        _result("The region has as many cells as the previous build", cells, bad),
+        _result(
+            f"No measured indicator lost {COVERAGE_LOSS:.0%} or more of the cells with a value",
+            lost,
+            bad,
+        ),
+        _result(f"No measured indicator's median moved by {MEDIAN_JUMP:.0%} or more", jumped, bad),
+        _result("No measured indicator is gone since the previous build", gone, "warn"),
+    ]
+
+
+def _result(name: str, offenders: list[str], status: Status) -> Result:
+    """A check that passes with no offenders, and names the first few of them otherwise."""
+    if not offenders:
+        return Result("Changes", name, "pass")
+    more = len(offenders) - SHOWN
+    detail = " ".join(offenders[:SHOWN]) + (f" And {more} more." if more > 0 else "")
+    return Result("Changes", name, status, detail)
