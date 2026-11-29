@@ -1,6 +1,6 @@
 # Search visibility: make the live site findable
 
-Status: built and live (#141). The owner's Search Console steps, and the search run after indexing, are open.
+Status: built and live (#141), verified in Search Console and indexed by Google. The next search run, once the search tools catch up, is open.
 
 ## The problem
 
@@ -79,7 +79,16 @@ What the baseline says about the field: the questions in the site's own framing 
 
 This was expected: a search engine finds the new words only after it crawls the page again, and nothing has asked it to yet. The next run is after the owner's Search Console steps below, once the URL inspection shows the page indexed. Success then is the site in the first 10 for its own name (11) and for some of the questions in its own framing (2, 3, 5, 6, 10).
 
-## Not done here (the owner's)
+### After Google indexed the page: 2026-11-29
 
-- **Google Search Console:** add a URL-prefix property for `https://yi-li-yang.github.io/Livability-Atlas/`, verify it with the HTML meta tag (an agent then adds the tag to `web/index.html`), and submit `sitemap.xml`. Bing Webmaster Tools can import the property from Search Console.
-- **The repository's description and topics**, with `gh repo edit` and the owner's go-ahead. Proposed description: "Find the London area that fits your life: every area scored by how you live and what you put first". Homepage: the live site. Topics: `london`, `map`, `livability`, `open-data`, `housing`, `neighbourhoods`.
+The owner verified the site in Search Console with the HTML file method (#151: `web/public/google56f3d4443af7bee7.html`, which `e2e/search.spec.ts` checks, so it is not removed by mistake) and submitted `sitemap.xml` (status: Success). URL inspection then said "URL is on Google": the page is indexed, served over HTTPS, and Google found one valid `Dataset` in its structured data. That `Dataset` is new in #141, so Google indexed the new page, not the old one.
+
+**Search.** The same 11 questions, the same brief: the site was still not in the first 10 results of any question, nor for its own name in two queries. The results were nearly the same as in the two runs before, often position for position, which suggests that the search tool the subagent uses draws on its own index, not Google's, and that this index had not yet crawled the page again. So this run does not test whether Google shows the site; it tests whether an AI assistant's own search does, and that one lags.
+
+**Next run.** In a few weeks, once the search tool's index has caught up. Then also search Google itself for questions 11 and 10, and look at Search Console's **Performance** report, which shows the real queries that brought up the site.
+
+## The owner's steps
+
+- **Google Search Console:** done on 2026-11-29: a URL-prefix property for `https://yi-li-yang.github.io/Livability-Atlas/`, verified by the HTML file, with `sitemap.xml` submitted and the page indexed.
+- **Bing Webmaster Tools** (optional, open): import the property from Search Console at <https://www.bing.com/webmasters>. DuckDuckGo and several AI assistants take their web results from Bing.
+- **The repository's description and topics** (open), with `gh repo edit` and the owner's go-ahead. Proposed description: "Find the London area that fits your life: every area scored by how you live and what you put first". Homepage: the live site. Topics: `london`, `map`, `livability`, `open-data`, `housing`, `neighbourhoods`.
