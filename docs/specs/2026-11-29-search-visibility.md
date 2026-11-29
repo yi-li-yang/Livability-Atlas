@@ -1,6 +1,6 @@
 # Search visibility: make the live site findable
 
-Status: built (`feat/search-visibility`). The owner's Search Console steps are open.
+Status: built and live (#141). The owner's Search Console steps, and the search run after indexing, are open.
 
 ## The problem
 
@@ -71,9 +71,13 @@ Two subagents, each with no knowledge of this repository in its brief.
 
 What the baseline says about the field: the questions in the site's own framing (2, 3, 5, 6, 10) do find interactive tools, mostly the GLA's MyLondon and an unknown site, london-borough.vercel.app. Questions about a stage of life (1, 7, 8) and the plain "where should I live" (4) find only articles. So the words to win are "score", "my own priorities", "lifestyle", "compare" and "map", which the new title, description and text use.
 
-### After the deploy
+### After the deploy: 2026-11-29, about an hour after the merge (#141)
 
-To be added.
+**Text-only fetch.** HTTP 200, and about 1,400 characters of text: the new title, the heading, both paragraphs and the list of what the map measures. The subagent said, from that text alone, that the site is "a map-based tool for choosing a London area to live in", for "people choosing where to live in London, e.g. families with children, renters who work in the centre, retired people and students", and listed what it measures. `llms.txt` (200, `text/plain`) and `sitemap.xml` (200, one URL) were found and read correctly. **This half of the test passes.**
+
+**Search.** As before, the site was not in the first 10 results of any question, nor for the quoted query `"Livability Atlas" where should I live map`. The results were nearly the same as in the baseline, question by question: MyLondon again came up most often (questions 2, 3, 5, 6, 10), and questions 1, 4, 7 and 8 again found only articles. A few new tools appeared further down for question 10 (CommuteCompass, best-place-to-live-prod.web.app, the Area Assure add-on), and a personal GitHub Pages analysis of where to buy appeared at 12 for question 3.
+
+This was expected: a search engine finds the new words only after it crawls the page again, and nothing has asked it to yet. The next run is after the owner's Search Console steps below, once the URL inspection shows the page indexed. Success then is the site in the first 10 for its own name (11) and for some of the questions in its own framing (2, 3, 5, 6, 10).
 
 ## Not done here (the owner's)
 
