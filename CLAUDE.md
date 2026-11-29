@@ -35,6 +35,7 @@ Every command runs through `just` from the repo root. `just` lists them.
 - `just docs` refreshes the factor explorer's copy of the catalogue after an edit to `catalogue/factors.yaml` or `catalogue/datasets.yaml`.
 - `/research-factor <id>` researches one factor of the catalogue, through to an open pull request ([.claude/commands/research-factor.md](.claude/commands/research-factor.md)).
 - `/impeccable critique|audit|polish <target>` reviews or polishes a part of the web app's interface, with [PRODUCT.md](PRODUCT.md) as its brief and [DESIGN.md](DESIGN.md) as the look to keep. Never run `/impeccable live`: its Apply button can start an agent with permission checks off.
+- The scheduled workflows (data refresh, Dependabot, monthly checks) and what to do when one fails are in [docs/maintenance.md](docs/maintenance.md) (D27).
 
 ## Living documents: what to update when
 
