@@ -7,6 +7,7 @@ Features to add, grouped by target phase. Each item has a status: idea, planned,
 | Item | Status |
 | --- | --- |
 | Place and street names drawn above the hex cells | shipped: the cells sit under the water, roads and names, over the land use (D23) |
+| Make the live site findable by search engines and AI agents: title, description, share preview, structured data, words before the app loads, a sitemap and `llms.txt` ([spec](specs/2026-11-29-search-visibility.md)) | shipped; the owner's Search Console steps are open |
 | `DESIGN.md` for the Impeccable design skill (`/impeccable document`), now that the map's look is settled | shipped: "The Field Notebook" |
 | The owner's visual system in the web app: stone neutrals, dark as home, the lichen accent, Earth 8 for the factors (D26) | shipped, for the owner to confirm |
 | The factor explorer (`docs/factors/`) in the owner's visual system, as the web app is | idea |
