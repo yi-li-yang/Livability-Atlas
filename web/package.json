@@ -14,29 +14,29 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@deck.gl/core": "~9.4.1",
-    "@deck.gl/layers": "~9.4.1",
-    "@deck.gl/maplibre": "~9.4.1",
+    "@deck.gl/core": "~9.4.2",
+    "@deck.gl/layers": "~9.4.2",
+    "@deck.gl/maplibre": "~9.4.2",
     "h3-js": "^4.5.0",
-    "hyparquet": "^1.31.5",
-    "maplibre-gl": "^6.16.0",
+    "hyparquet": "^1.33.2",
+    "maplibre-gl": "^6.19.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.3",
-    "@playwright/test": "^1.64.1",
-    "@tailwindcss/vite": "^4.3.3",
-    "@types/node": "^24.19.2",
+    "@biomejs/biome": "2.6.9",
+    "@playwright/test": "^1.65.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.11",
     "@types/pngjs": "^6.0.5",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.2",
+    "@vitejs/plugin-react": "^6.3.0",
     "json-schema-to-typescript": "^16.0.0",
     "pngjs": "^7.0.0",
     "tailwindcss": "^4.3.3",
     "typescript": "~7.0.2",
-    "vite": "^8.3.5",
-    "vitest": "^5.0.5"
+    "vite": "^8.3.8",
+    "vitest": "^5.1.2"
   }
 }
