@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { LONDON_CENTRE } from "../src/features/map/london";
 import { clearCentre } from "./clip";
 
@@ -28,6 +28,23 @@ function pixelOf(
     x: centre.x + x(lng) - x(LONDON_CENTRE[0]),
     y: centre.y + y(lat) - y(LONDON_CENTRE[1]),
   };
+}
+
+/** Waits until two pictures of the map, taken a moment apart, are the same. */
+async function settled(map: Locator) {
+  let last = await map.screenshot();
+  await expect
+    .poll(
+      async () => {
+        await map.page().waitForTimeout(300);
+        const now = await map.screenshot();
+        const same = now.equals(last);
+        last = now;
+        return same;
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true);
 }
 
 async function openApp(page: Page) {
@@ -64,12 +81,15 @@ test("a park has no score, no rank and no reasons, and says why", async ({
     await page.waitForTimeout(150);
   }
   await page.waitForLoadState("networkidle");
+  // On a slow runner the zoom is still moving after the last turn of the wheel, and each move
+  // of the map hides the quick look: wait until the map has stopped changing.
+  await settled(page.getByTestId("map"));
   const card = page.getByTestId("quick-look");
   await expect(async () => {
     await page.mouse.move(x - 3, y - 3);
     await page.mouse.move(x, y);
     await expect(card).toBeVisible({ timeout: 500 });
-  }).toPass({ timeout: 10_000 });
+  }).toPass({ timeout: 15_000 });
   await expect(card).toContainText("Few or no homes here");
   await expect(card).not.toContainText("out of 100");
   await expect(card).not.toContainText(/Rank/);
