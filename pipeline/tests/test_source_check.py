@@ -181,6 +181,11 @@ def test_the_report_lists_every_problem():
     assert "| LAEI (`laei`) | https://example.org/laei | HTTP 500 |" in text
 
 
+def test_the_report_keeps_a_pipe_inside_its_cell():
+    text = report([Problem("A | B (`ab`)", "https://example.org/", "HTTP 404")])
+    assert "| A \\| B (`ab`) | https://example.org/ | HTTP 404 |" in text
+
+
 def test_the_report_says_address_in_the_singular():
     text = report([Problem("the live site", "https://example.org/", "HTTP 404")])
     assert "1 address did not answer" in text

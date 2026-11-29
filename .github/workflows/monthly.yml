@@ -83,9 +83,15 @@ jobs:
           site="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
           status=0
           uv run --no-sync atlas check-sources --site "$site" --report "$RUNNER_TEMP/report.md" || status=$?
-          # 1 means something did not answer; anything else is a fault in the check itself.
-          if [ "$status" -gt 1 ]; then exit "$status"; fi
-          echo "failed=$([ "$status" -eq 1 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          # 1 with a report means something did not answer. Anything else is a fault in the check
+          # itself (an uncaught exception also exits with 1, but writes no report).
+          if [ "$status" -eq 0 ]; then
+            echo "failed=false" >> "$GITHUB_OUTPUT"
+          elif [ "$status" -eq 1 ] && [ -s "$RUNNER_TEMP/report.md" ]; then
+            echo "failed=true" >> "$GITHUB_OUTPUT"
+          else
+            exit "$status"
+          fi
       - name: Keep the issue up to date
         env:
           FAILED: ${{ steps.check.outputs.failed }}

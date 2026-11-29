@@ -131,5 +131,9 @@ def report(problems: Sequence[Problem]) -> str:
         "| What | Address | Why |",
         "| --- | --- | --- |",
     ]
-    lines += [f"| {p.what} | {p.url} | {p.reason} |" for p in problems]
+    lines += [f"| {_cell(p.what)} | {_cell(p.url)} | {_cell(p.reason)} |" for p in problems]
     return "\n".join(lines) + "\n"
+
+
+def _cell(text: str) -> str:
+    return text.replace("|", "\\|")
