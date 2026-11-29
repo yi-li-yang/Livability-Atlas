@@ -6,7 +6,9 @@
 # medians jump fails (atlas.qa.changes), and nothing is published. Then an issue says what failed,
 # and GitHub e-mails the owner. A change that is meant passes with `accept_changes` (run by hand).
 #
-# Secrets: EPC_TOKEN, the key to the energy certificates (docs/maintenance.md says how to set it).
+# Secrets (docs/maintenance.md says how to set them): EPC_TOKEN, the key to the energy
+# certificates, which the build needs; TFL_APP_KEY, a free TfL app key, which makes the TfL fetches
+# about four times quicker, so that a run fits the six hours a job may take.
 name: Data refresh
 
 on:
@@ -76,6 +78,7 @@ jobs:
         working-directory: pipeline
         env:
           EPC_TOKEN: ${{ secrets.EPC_TOKEN }}
+          TFL_APP_KEY: ${{ secrets.TFL_APP_KEY }}
           ACCEPT: ${{ inputs.accept_changes && '--accept-changes' || '' }}
         run: |
           export ATLAS_TRAVEL_DATE=$(uv run atlas travel-date)
