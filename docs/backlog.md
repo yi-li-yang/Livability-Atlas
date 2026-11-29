@@ -39,7 +39,7 @@ Features to add, grouped by target phase. Each item has a status: idea, planned,
 | "Areas like X" search (ML) | idea |
 | Price and rent models, and value for money (ML) | idea |
 | Area types by clustering (ML) | idea |
-| Scheduled data refresh with anomaly checks (ML) | idea |
+| Scheduled data refresh with anomaly checks | shipped 2026-11-29: once a quarter on GitHub Actions (`data-refresh.yml`), with change checks against the live bundle in the QA report, not ML (D27) |
 | Buses in the travel-time estimate for a user's places (the station matrix has rail only, so a place a bus reaches quicker is estimated too far); cycling, step-free and night-time travel; jobs within 45 min | buses: shipped 2026-11-24, a walk or a bus to and from the stations ([S9](spikes/S9-buses.md)); jobs within 45 minutes: shipped 2026-11-25 (jobs within reach); journeys by bus alone and the rest: idea |
 | Postcodes of the user's places geocoded by street address, or by a search for a place name, both still in the browser | idea |
 | Personal notes layer: users rate places they have visited, stored in the browser | idea |

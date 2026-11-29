@@ -1,0 +1,69 @@
+# Maintenance
+
+Livability Atlas is in maintenance mode (D27): no new features, factors or regions. GitHub Actions keep the London map running and its data current. This page says what runs, what each failure means, and what to do. People and agents both use it.
+
+## What runs, and when
+
+| Workflow | When | What it does |
+| --- | --- | --- |
+| `ci.yml` (CI) | Every pull request and every push to `main` | Lint, types, tests, the catalogue's checks, the web build and the end-to-end smoke test. The ruleset "main: require check" lets a pull request merge only when its `check` job passes |
+| `site.yml` (Site) | After CI passes on a push to `main`, when `monthly.yml` dispatches it, or by hand | Builds the app from `main` and pushes it to `gh-pages`, keeping the bundle the live site has |
+| Dependabot (`dependabot.yml`) | Once a quarter | One grouped pull request each for npm (`web/`), uv (`pipeline/`) and GitHub Actions, majors included |
+| `dependabot-merge.yml` | On each Dependabot pull request | Turns on auto-merge (squash), so the pull request merges itself when CI passes |
+| `data-refresh.yml` (Data refresh) | 03:00 UTC on 1 January, 1 April, 1 July and 1 October, or by hand | Rebuilds London's bundle from fresh downloads, checks it against the live bundle, and publishes it only if no check failed |
+| `monthly.yml` | The 15th of each month, or by hand | Keeps the scheduled workflows on (GitHub turns them off after 60 days with no activity), dispatches Site so that merged updates reach the live site, and checks that the live site and every dataset's address still answer |
+
+A merge made by a bot with `GITHUB_TOKEN` does not start CI on `main` or Site. This is why `monthly.yml` dispatches Site: a Dependabot update reaches the live site within a month.
+
+## Secrets and settings
+
+Repository secrets, set with `gh secret set <NAME> --repo yi-li-yang/Livability-Atlas` (it asks for the value), or at GitHub → Settings → Secrets and variables → Actions:
+
+- `EPC_TOKEN` (needed). The bearer token for the energy certificates, from the owner's account on GOV.UK's "Get energy performance of buildings data". It gives the count of homes, energy efficiency and buying cost. It can expire. The refresh then fails with "check EPC_TOKEN": sign in again, copy the new token and set the secret again.
+- `TFL_APP_KEY` (optional). A free key from TfL's API portal (api-portal.tfl.gov.uk). Without it TfL answers about 50 requests a minute, and a fresh fetch takes close to the 6 hours a job may run. With it, the TfL fetches go about four times quicker.
+
+Repository settings: "Allow auto-merge" is on, and the ruleset "main: require check" requires the `check` job on `main`.
+
+## When something fails
+
+GitHub e-mails the owner when a scheduled run fails. Each failure also leaves one issue, which is updated rather than opened again.
+
+**Issue "Quarterly data refresh failed".** Open the run. Its summary holds the QA report. Then find the case:
+
+- *A download failed* (the step "Build and check London" stops with an HTTP error or a missing file). A source moved or changed its format. Find its module in `pipeline/src/atlas/datasets/` and fix the address or the reader in a pull request, with a test. Then start the workflow by hand.
+- *"QA failed" with a check in the group Changes.* The new build moved far from the live one: the cells changed, a measure lost 5 points or more of the cells with a value, or a median moved by 25% or more. Read the measure's row in the report. If the source broke, fix it as above. If the move is real (a new release, a new method), start the workflow by hand with `accept_changes` ticked.
+- *"QA failed" with a known fact or a relation.* Read the check's row. A fact can go out of date (a new station, a borough's new rent). Correct it in `pipeline/src/atlas/datasets/cities/london/facts.py` with its source.
+- *"check EPC_TOKEN".* Renew the token (above).
+- *"the Journey Planner answered nothing".* The travel day had passed. The workflow takes a Wednesday a week ahead (`atlas travel-date`), so this means TfL refused for another reason. Try again later.
+- *The job ran out of time or disk.* Set `TFL_APP_KEY`. If that is not enough, the downloads can be kept between runs (for example as a release asset). That needs a change to the workflow.
+
+**Issue "Data sources to check"** (from `monthly.yml`). One or more dataset addresses in `catalogue/datasets.yaml` stopped answering, or the live site did not. A dataset page that moved needs its `url` corrected. A download that moved will also fail the next refresh, so fix its module too. The issue closes itself when everything answers again.
+
+**A Dependabot pull request with red CI** stays open. Read the failure. A major update can need a code change, which goes in the same pull request or a new one. Close it if the update is not worth it now.
+
+## Releases that a refresh does not move
+
+Most sources give their newest data at the same address, so a refresh picks it up. Some are pinned to a release, and a person or an agent moves them when a new one comes out. Each is a constant in its module:
+
+| Module | Pinned to | Next release |
+| --- | --- | --- |
+| `countries/gb/ons_rents.py` | `RELEASE = "21october2026"` | ONS price index of private rents, monthly |
+| `world/overture.py` | `RELEASE = "2026-10-21.0"` | Overture Maps, monthly |
+| `countries/gb/ons_hsle.py` | `RELEASE = "2019to2023"` | ONS health state life expectancy, yearly |
+| `countries/gb/bres.py` | `YEAR = 2024` | BRES jobs, yearly (autumn) |
+| `countries/gb/dft_stats19.py` | `YEARS = (2022, 2023, 2024)` | Road collisions, yearly (autumn) |
+| `countries/gb/hm_land_registry.py` | `YEARS = [2024, 2025, 2026]` | Add each new year in January |
+| `countries/gb/gpps.py` | the 2026 survey's file | GP Patient Survey, yearly (summer) |
+| `countries/gb/census_*.py` | Census 2021 | The next census, 2031 |
+
+To move one: change the constant, run `just data london`, read `qa.md`, look at the map, and open a pull request. Use `--accept-changes` only when the report's Changes rows are what the new release should give.
+
+On the owner's computer, a refresh with `ATLAS_TRAVEL_DATE` set asks the Journey Planner afresh. The TfL timetables it kept earlier stay as they were, so a local refresh mixes two days. A refresh on GitHub starts with nothing kept, so this does not happen there.
+
+## NO₂ and PM2.5
+
+The LAEI and Defra's background maps are marked `public: false`, so the public build leaves out NO₂ and PM2.5 (D07). When the GLA Air Quality Team and Defra confirm an open licence, set `public: true` with the licence and its check date, run `just data london`, and let the next refresh publish it. A local build with them is `atlas build london --local-only`, which is never published.
+
+## Leaving maintenance mode
+
+Reverse D27 in `docs/decisions.md`, then move work from the backlog into "Next" in `docs/progress.md`. The task loop in `CLAUDE.md` applies again.

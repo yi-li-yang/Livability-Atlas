@@ -60,7 +60,7 @@ A spike is a small experiment with throwaway code. It answers one question, stop
 - [x] `just check` passes locally and in GitHub Actions.
 - [x] A fresh Claude Code session finds the next task and the right commands from `CLAUDE.md` and `docs/progress.md` alone. Passed on 2026-11-24: the session found both, and needed git only to see that some facts in "Now" and "Next" were out of date (progress.md, log of that day).
 
-## Phase 1: London MVP (current)
+## Phase 1: London MVP (done)
 
 Goal: a public London map, where anyone can find the London area that fits their life. Exit criteria: the MVP success criteria in [vision.md](vision.md#mvp-success-criteria-end-of-phase-1).
 
@@ -99,11 +99,11 @@ Each milestone ends when its checks pass. The order follows what depends on what
   - [x] `just build london` rebuilds the bundle from raw downloads, and gives the same result every time. A synthetic build is pinned by a test, and a rebuild of London from the kept downloads reproduced version `09eb39a09d3c` byte for byte.
   - [x] A new factor is added by the recipe with no change to the UI's code. The app builds its factor tree, its "Show on the map" list and its reasons from the manifest alone, and a Playwright test walks the factor tree level by level against the manifest, so that a factor the app hid, or a factor the manifest lacks, fails it.
   - [x] Every dataset in the bundle has a licence entry, with its attribution shown, and is marked for commercial use or not. The QA report fails a bundle whose dataset is not listed or has no attribution, warns on an unknown licence, and lists the commercial-use markings; the app shows each credit once under "About the data", and an indicator's sources with their licences in the evidence layer. A fuller page for the credits is in the [backlog](backlog.md).
-  - [x] The site is public on GitHub Pages, released with the owner's go-ahead; it has had the newest bundle (`dc3d5a941943`, with a user's places, D25 and D14) since 2026-11-24. The licences of the LAEI and Defra's background maps are still to confirm (progress.md, Next).
+  - [x] The site is public on GitHub Pages, released with the owner's go-ahead; it has had the newest bundle (`dc3d5a941943`, with a user's places, D25 and D14) since 2026-11-24. The licences of the LAEI and Defra's background maps are unconfirmed, so NO₂ and PM2.5 left the public build on 2026-11-29 (D07), which closed the phase.
 
 ## Phase 2: depth and trust
 
-Goal: the Phase 2 items in the [backlog](backlog.md#phase-2-depth-and-trust), in priority order. Exit criteria: the top 20 factors are built, and a data refresh runs with one command.
+Paused: the project is in maintenance mode (D27, [maintenance.md](maintenance.md)). The goal was the Phase 2 items in the [backlog](backlog.md#phase-2-depth-and-trust), in priority order, with the exit criteria that the top 20 factors are built and a data refresh runs with one command. The data refresh shipped with maintenance mode: it runs once a quarter on GitHub Actions, with checks that stop a build that moved far from the live one.
 
 ## Phase 3: more places (not planned)
 

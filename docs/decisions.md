@@ -453,3 +453,24 @@ The living list of project decisions. Each entry holds the current choice and wh
 - **Revisit when:** the system releases a new version (copy its files again), or the owner wants the accent on the map.
 - **History:**
   - 2026-11-25: proposed with the restyle, for the owner to confirm.
+
+## D27 Maintenance mode
+
+- **Status:** accepted
+- **Choice:** Livability Atlas is a London map, kept running by automation. No new features, factors or regions are planned. What stays:
+  - CI on every pull request, and a ruleset on `main` that requires its `check` job.
+  - Dependabot once a quarter for npm, uv and GitHub Actions. Its pull requests merge themselves when CI passes, majors included.
+  - A data refresh once a quarter on GitHub Actions. It rebuilds the bundle from fresh downloads, compares it with the live bundle, and publishes it only if no check failed. A failed run e-mails the owner, keeps one open issue, and publishes nothing.
+  - A monthly workflow. It keeps the scheduled workflows on, publishes the app, and checks that the live site and every dataset's address answer.
+  - The site is public with NO₂ and PM2.5 left out until their licences are confirmed (D07).
+
+  [maintenance.md](maintenance.md) says what each failure means and what to do.
+- **Why:** The owner chose on 2026-11-29 to stop new work after Phase 1 and to keep only the critical wrap-up and long-term automated maintenance. A quarter matches how often most sources publish. The change checks of the QA report are what make an unattended publish safe.
+- **Alternatives considered:**
+  - The refresh on the owner's computer: the data is already there, but the computer must be on, and the owner keeps the work.
+  - No data refresh: the map would age, and the rent, crime and sale figures would go out of date within a year.
+  - Merging only minor dependency updates by themselves: safer, but every major one would wait for a person, and in maintenance mode none may come.
+- **What it costs:** A bad major update that CI does not catch can reach the live site within a month. The releases pinned in their modules (for example Overture, ONS rents and the GP Patient Survey) still need a person or an agent to move them. The refresh needs the owner's `EPC_TOKEN`, which can expire.
+- **Revisit when:** the owner wants new work. Reverse this decision and move items from the backlog into "Next".
+- **History:**
+  - 2026-11-29: accepted, with the owner's choices: London only, NO₂ and PM2.5 out of the public build, the refresh on GitHub Actions once a quarter, and every dependency update merged on green CI.
