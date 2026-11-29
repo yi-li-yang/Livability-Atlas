@@ -68,7 +68,7 @@ def test_a_bundle_is_compared_with_the_one_it_replaces(tmp_path, catalogue):
     new = write_sample(
         tmp_path, columns={"station-proximity": [12, 13, 14, 15, 16, 17, 18]}, publish=False
     )
-    report = release(new, catalogue, regional=NOTHING_REGIONAL)
+    report = release(new, catalogue, regional=NOTHING_REGIONAL, accept_changes=True)
     assert report.previous == old.name
     assert report.changes and "Walk to the nearest station: the median moved" in report.changes[0]
     assert latest(tmp_path) == {"version": new.name, "previous": old.name}
@@ -87,3 +87,24 @@ def test_the_bundle_that_is_already_latest_is_compared_with_the_one_it_replaced(
 def test_the_first_bundle_has_nothing_to_compare_with(tmp_path, catalogue):
     folder = write_sample(tmp_path, publish=False)
     assert release(folder, catalogue, regional=NOTHING_REGIONAL).changes is None
+
+
+def test_a_bundle_that_moved_far_from_the_one_it_replaces_is_not_published(tmp_path, catalogue):
+    old = write_sample(tmp_path)
+    new = write_sample(
+        tmp_path, columns={"station-proximity": [12, 13, 14, 15, 16, 17, 18]}, publish=False
+    )
+    report = release(new, catalogue, regional=NOTHING_REGIONAL)
+    assert report.failed
+    assert "No measured indicator's median moved by 25% or more" in report.markdown()
+    assert latest(tmp_path) == {"version": old.name}
+
+
+def test_a_published_bundle_that_moved_on_purpose_passes_when_checked_again(tmp_path, catalogue):
+    write_sample(tmp_path)
+    new = write_sample(
+        tmp_path, columns={"station-proximity": [12, 13, 14, 15, 16, 17, 18]}, publish=False
+    )
+    release(new, catalogue, regional=NOTHING_REGIONAL, accept_changes=True)
+    again = check(new, catalogue, regional=NOTHING_REGIONAL)
+    assert again.published and not again.failed

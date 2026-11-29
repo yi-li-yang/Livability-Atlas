@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 
 from atlas.qa.cells import read_cells
-from atlas.qa.changes import Snapshot, compare, snapshot
+from atlas.qa.changes import Snapshot, anomalies, compare, snapshot
 from atlas.qa.format import number, share
 from atlas.qa.stats import ColumnStats
 from tests.qa_sample import spoil, write_sample
@@ -120,3 +120,70 @@ def test_a_real_pair_of_bundles_reports_a_changed_column(tmp_path):
     assert changes_since(now, before) == [
         "Walk to the nearest station: the median moved from 8.00 to 15.0 (minutes on foot)."
     ]
+
+
+def statuses(now: Snapshot, before: Snapshot, **options) -> dict[str, str]:
+    return {r.name: r.status for r in anomalies(now, before, **options)}
+
+
+def failed(now: Snapshot, before: Snapshot, **options) -> list[str]:
+    return [r.detail for r in anomalies(now, before, **options) if r.status == "fail"]
+
+
+def test_two_builds_that_agree_pass_every_change_check():
+    results = anomalies(shot(stat()), shot(stat()))
+    assert results and {r.status for r in results} == {"pass"}
+    assert {r.group for r in results} == {"Changes"}
+
+
+def test_a_different_number_of_cells_fails():
+    assert failed(shot(stat(), cells=90), shot(stat(), cells=100)) == ["100 before, 90 now."]
+
+
+@pytest.mark.parametrize(
+    ("before", "now", "fails"),
+    [(0.90, 0.86, False), (0.90, 0.84, True), (0.90, 0.99, False), (0.90, 0.0, True)],
+)
+def test_an_indicator_that_loses_five_points_of_its_cells_with_a_value_fails(before, now, fails):
+    assert bool(failed(shot(stat(valued=now)), shot(stat(valued=before)))) is fails
+
+
+@pytest.mark.parametrize(
+    ("before", "now", "fails"),
+    [(10.0, 12.4, False), (10.0, 12.6, True), (10.0, 7.6, False), (10.0, 7.4, True)],
+)
+def test_a_median_that_moves_a_quarter_or_more_fails(before, now, fails):
+    [*details] = failed(shot(stat(median=now)), shot(stat(median=before)))
+    assert bool(details) is fails
+    if fails:
+        assert details == [f"Walk to a station: {number(before)} before, {number(now)} now."]
+
+
+def test_a_median_of_zero_before_is_not_compared():
+    assert failed(shot(stat(median=3.0)), shot(stat(median=0.0))) == []
+
+
+def test_an_indicator_that_is_gone_is_a_warning_and_one_that_is_new_passes():
+    gone = stat(column="old", name="Old measure")
+    new = stat(column="new", name="New measure")
+    result = statuses(shot(stat(), new), shot(stat(), gone))
+    assert result["No measured indicator is gone since the previous build"] == "warn"
+    assert "fail" not in result.values()
+
+
+def test_accepted_changes_are_warnings_not_failures():
+    now, before = shot(stat(median=20.0), cells=90), shot(stat(median=10.0), cells=100)
+    assert failed(now, before, accepted=True) == []
+    assert "warn" in statuses(now, before, accepted=True).values()
+
+
+def test_a_median_of_values_that_cross_zero_is_compared_with_their_spread():
+    trend = {"p5": -5.0, "p95": 8.0}  # a price trend, in per cent a year
+    small = failed(shot(stat(median=0.6, **trend)), shot(stat(median=-0.4, **trend)))
+    large = failed(shot(stat(median=3.9, **trend)), shot(stat(median=-0.4, **trend)))
+    assert small == [] and large != []
+
+
+def test_a_median_of_values_of_one_sign_is_compared_with_itself():
+    walk = {"p5": 2.0, "p95": 40.0}
+    assert failed(shot(stat(median=12.6, **walk)), shot(stat(median=10.0, **walk))) != []

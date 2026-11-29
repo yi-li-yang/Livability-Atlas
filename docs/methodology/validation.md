@@ -23,7 +23,7 @@ Status: draft. This document describes how the project checks its inputs and its
 
 ## The QA report
 
-Every build writes `qa.md` into its data bundle. For each measured indicator it reports coverage, value ranges, nulls, the result of every check, and changes since the previous build. A build with a failing check is not published.
+Every build writes `qa.md` into its data bundle. For each measured indicator it reports coverage, value ranges, nulls, the result of every check, and changes since the previous build. A build with a failing check is not published. Four checks compare it with the previous build, so that a refresh that runs unattended stops on a broken source: the build fails when the region's cells change, when a measured indicator loses 5 points or more of the cells with a value, or when its median moves by 25% or more, and warns when an indicator is gone. A move that is meant, such as a new method, passes with `--accept-changes` on `atlas build` or `atlas qa`, which turns those failures into warnings. Between the bundles of a week of active work in November 2026 none of them fired.
 
 It is built ([the spec](../specs/2026-10-29-qa-report.md)). `atlas build` runs it on the bundle it has just written and moves `latest.json`, which publishes the bundle, only if no check failed. `atlas qa <region>` checks any built version again, in seconds, because it reads only the bundle. What it checks:
 

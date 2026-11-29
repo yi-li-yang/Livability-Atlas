@@ -23,6 +23,13 @@ DataDir = Annotated[
     Path | None,
     typer.Option("--data-dir", help="Where raw and published data live (default: ATLAS_DATA_DIR)."),
 ]
+AcceptChanges = Annotated[
+    bool,
+    typer.Option(
+        "--accept-changes",
+        help="A large move from the previous build is meant: warn instead of failing.",
+    ),
+]
 
 
 @app.callback()
@@ -77,6 +84,7 @@ def build(
             help="Keep the indicators from datasets that may not be published, and never publish.",
         ),
     ] = False,
+    accept_changes: AcceptChanges = False,
 ) -> None:
     """Build a region's data bundle from raw downloads, fetching what is missing.
 
@@ -98,11 +106,11 @@ def build(
     typer.echo(f"Built {cells} cells into {bundle}")
     catalogue = load_catalogue(CATALOGUE_DIR)
     if local_only:
-        _say(check(bundle, catalogue), bundle, publishing=False)
+        _say(check(bundle, catalogue, accept_changes=accept_changes), bundle, publishing=False)
         typer.echo("A local-only bundle is not published: it holds datasets that may not be.")
         return
     try:
-        report = release(bundle, catalogue)
+        report = release(bundle, catalogue, accept_changes=accept_changes)
     except ValueError as error:
         typer.echo(f"Cannot publish {region}: {error}", err=True)
         raise typer.Exit(code=1) from error
@@ -121,6 +129,7 @@ def qa(
         typer.Option("--publish", help="Publish the version if no check fails."),
     ] = False,
     data_dir_option: DataDir = None,
+    accept_changes: AcceptChanges = False,
 ) -> None:
     """Check a built bundle and write its QA report beside it."""
     region_dir = (data_dir_option or default_data_dir()) / "published" / region
@@ -137,7 +146,7 @@ def qa(
         raise typer.Exit(code=1)
     catalogue = load_catalogue(CATALOGUE_DIR)
     try:
-        report = release(bundle, catalogue) if publish else check(bundle, catalogue)
+        report = (release if publish else check)(bundle, catalogue, accept_changes=accept_changes)
     except ValueError as error:
         typer.echo(f"Cannot publish {region}: {error}", err=True)
         raise typer.Exit(code=1) from error
@@ -160,6 +169,16 @@ def travel_check(
         typer.echo(f"No published bundle of {region} in {region_dir}", err=True)
         raise typer.Exit(code=1)
     typer.echo(check_travel(region_dir / version, data_dir, region, sample))
+
+
+@app.command("travel-date")
+def travel_date() -> None:
+    """Print a Wednesday at least a week ahead, for ATLAS_TRAVEL_DATE in a fresh data refresh."""
+    from datetime import date
+
+    from atlas.datasets.cities.london.tfl_api import coming_wednesday
+
+    typer.echo(coming_wednesday(date.today()))
 
 
 @app.command("check-sources")
@@ -212,6 +231,12 @@ def _say(report: Report, bundle: Path, *, publishing: bool) -> None:
     for result in listed:
         typer.echo(f"- {describe(result)}", err=report.failed)
     if report.failed:
+        if any(r.group == "Changes" and r.status == "fail" for r in report.results):
+            typer.echo(
+                "It moved far from the previous build. If that is meant, run it again with "
+                "`--accept-changes`.",
+                err=True,
+            )
         if publishing:
             typer.echo(
                 f"After a correction, `atlas qa {region} --version {version} --publish` checks it "

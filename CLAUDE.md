@@ -18,7 +18,7 @@ The project is in **Phase 1**, the London MVP: the data pipeline and the web app
 - `docs/`: the living documents. The index is [docs/README.md](docs/README.md).
 - The planned layout (`catalogue/`, `pipeline/`, `web/`, `shared/`) is in [docs/architecture.md](docs/architecture.md#planned-layout). The current tree is in [docs/codemap.md](docs/codemap.md).
 - `AGENTS.md` bridges other agents to this file (D20). Put rules here, never there.
-- `data/` is gitignored. `ATLAS_DATA_DIR` overrides its location.
+- `data/` is gitignored. `ATLAS_DATA_DIR` overrides its location. `ATLAS_TRAVEL_DATE` (YYYYMMDD, from `atlas travel-date`) sets the day a fresh Journey Planner fetch asks about, since TfL refuses a day that has passed. `TFL_APP_KEY` (optional, in `.env` or the environment) makes the TfL fetches about four times quicker.
 
 ## Commands
 
@@ -29,7 +29,7 @@ Every command runs through `just` from the repo root. `just` lists them.
 - `just validate` checks the factor catalogue alone (`atlas validate`).
 - `just generate` rewrites the generated files, such as `shared/schemas/`. Never edit those by hand.
 - `just data london` builds London's data bundle into `data/published/`, fetching what is missing. It then checks the bundle, writes `qa.md` beside it, and publishes it only if no check failed.
-- `just qa london` checks a built bundle again (`--version <v>` for another version, `--publish` to publish it if it passes).
+- `just qa london` checks a built bundle again (`--version <v>` for another version, `--publish` to publish it if it passes). A build that moved far from the previous one fails; `--accept-changes` (also on `atlas build`) passes a move that is meant.
 - `just travel-check london` compares the travel estimate for a user's places with TfL's Journey Planner on a sample (slow: it asks TfL about 900 times).
 - `just dev`, `just build` and `just e2e` start, build and smoke-test the web app. The first `just e2e` downloads a browser.
 - `just docs` refreshes the factor explorer's copy of the catalogue after an edit to `catalogue/factors.yaml` or `catalogue/datasets.yaml`.
