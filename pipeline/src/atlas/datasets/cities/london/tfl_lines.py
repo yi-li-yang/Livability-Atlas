@@ -56,7 +56,7 @@ def fetch(data_dir: Path) -> Path:
         for line in _day_lines(f"Line/Mode/{modes}"):
             answer = kept / f"{kind}-{line}.json"
             if not answer.exists():
-                time.sleep(PAUSE)
+                time.sleep(tfl_api.pace(PAUSE))
                 answer.write_text(json.dumps(_get(f"Line/{line}/StopPoints")), encoding="utf-8")
             for point in json.loads(answer.read_text(encoding="utf-8")):
                 rows.append(

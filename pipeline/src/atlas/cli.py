@@ -138,6 +138,16 @@ def travel_check(
     typer.echo(check_travel(region_dir / version, data_dir, region, sample))
 
 
+@app.command("travel-date")
+def travel_date() -> None:
+    """Print a Wednesday at least a week ahead, for ATLAS_TRAVEL_DATE in a fresh data refresh."""
+    from datetime import date
+
+    from atlas.datasets.cities.london.tfl_api import coming_wednesday
+
+    typer.echo(coming_wednesday(date.today()))
+
+
 @app.command("check-sources")
 def check_sources_command(
     site: Annotated[
