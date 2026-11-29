@@ -56,8 +56,17 @@ The "From" column gives the step or phase in which a tool arrives.
 | [Google Antigravity](https://antigravity.google/docs/rules) | An optional second coding agent beside Claude Code | It loads the root `AGENTS.md`, which includes `CLAUDE.md`, so both follow one set of rules (D20) | Copies of the rules in `GEMINI.md`, which would drift | 0.2 |
 | [pre-commit](https://pre-commit.com/) with ruff, Biome, [gitleaks](https://github.com/gitleaks/gitleaks) and a large-file check | Checks before each commit | Stops secrets and data from reaching a public repo | Husky | 0.3 |
 | [GitHub Actions](https://docs.github.com/actions) | CI running `just check` | Free for public repos | — | 0.3 |
+| [Dependabot](https://docs.github.com/en/code-security/dependabot) | Dependency updates once a quarter, merged when CI is green (see [Dependency updates](#dependency-updates)) | Built into GitHub; supports npm, uv and Actions | Renovate | Maintenance |
 | [CLA Assistant](https://cla-assistant.io/) | CLA signatures on pull requests | The common choice on GitHub | — | Before the first outside contribution |
 | GitHub Pages or Cloudflare Pages; [Cloudflare R2](https://developers.cloudflare.com/r2/) | Hosting the static site; data bundles once they outgrow the site | Free tiers; R2 charges no egress fees | Netlify, Vercel, S3 | Phase 1 |
+
+## Dependency updates
+
+- Dependabot (`.github/dependabot.yml`) checks npm (`web/`), uv (`pipeline/`) and GitHub Actions once a quarter. It opens one pull request per ecosystem, with major versions included. Commit titles are `build(deps): …` (`build(deps-dev): …` when only development dependencies change), or `ci(deps): …` for Actions.
+- `.github/workflows/dependabot-merge.yml` turns on auto-merge for each such pull request, so it squash-merges when CI's `check` passes. A pull request whose CI fails stays open for the owner to fix or close.
+- This needs two repository settings: "Allow auto-merge", and the ruleset "main: require check" on `main`. The ruleset requires only the `check` status check, nothing else.
+- A merge made by the workflow uses `GITHUB_TOKEN`, so it does not start CI on `main` or the Site workflow. The monthly workflow dispatches Site, so merged updates reach the live site within a month.
+- To get updates now: the repository's Insights → Dependency graph → Dependabot → an ecosystem's "Check for updates".
 
 ## Later (Phase 4, when users need them)
 

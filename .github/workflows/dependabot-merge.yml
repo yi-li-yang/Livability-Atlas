@@ -1,0 +1,34 @@
+# Turns on auto-merge (squash) for Dependabot's pull requests, so each one merges when CI's `check`
+# passes. GitHub's pattern: https://docs.github.com/en/code-security/dependabot/working-with-dependabot/automating-dependabot-with-github-actions
+# It needs two repository settings: "Allow auto-merge", and a ruleset on `main` that requires `check`.
+#
+# A merge made with GITHUB_TOKEN does not start other workflows, so it starts neither CI on `main`
+# nor the Site workflow. The monthly workflow (monthly.yml) dispatches Site instead, so merged
+# updates reach the live site.
+name: Dependabot auto-merge
+
+on: pull_request
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    if: >-
+      github.actor == 'dependabot[bot]'
+      && github.event.pull_request.user.login == 'dependabot[bot]'
+      && github.repository == 'yi-li-yang/Livability-Atlas'
+    runs-on: ubuntu-latest
+    steps:
+      # Fails unless the pull request really comes from Dependabot.
+      - name: Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Turn on auto-merge
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
