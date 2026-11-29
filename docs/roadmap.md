@@ -62,7 +62,7 @@ A spike is a small experiment with throwaway code. It answers one question, stop
 
 ## Phase 1: London MVP (current)
 
-Goal: a public London map. Exit criteria: the MVP success criteria in [vision.md](vision.md#mvp-success-criteria-end-of-phase-1).
+Goal: a public London map, where anyone can find the London area that fits their life. Exit criteria: the MVP success criteria in [vision.md](vision.md#mvp-success-criteria-end-of-phase-1).
 
 Each milestone ends when its checks pass. The order follows what depends on what, and each is a set of pull requests that keep `just check` green. The decisions behind them are in the spike write-ups ([S1 to S8](spikes/S1-ptal.md)), the [MVP scope](specs/2026-10-28-mvp-scope.md) and the [scoring method](methodology/scoring.md).
 
@@ -105,13 +105,13 @@ Each milestone ends when its checks pass. The order follows what depends on what
 
 Goal: the Phase 2 items in the [backlog](backlog.md#phase-2-depth-and-trust), in priority order. Exit criteria: the top 20 factors are built, and a data refresh runs with one command.
 
-## Phase 3: more places
+## Phase 3: more places (not planned)
 
-Goal: the across-cities scale, drill-down from country to city to neighbourhood, a global-tier baseline for any city, and a second city built by the region recipe. Exit criteria: the second city needed no code outside its datasets, and the across-cities view works.
+Not planned: Livability Atlas is a map of London only. The goal was the across-cities scale, drill-down from country to city to neighbourhood, a global-tier baseline for any city, and a second city built by the region recipe. Its exit criteria would have been that the second city needed no code outside its datasets, and that the across-cities view works. Its items are in the backlog under [Not planned](backlog.md#not-planned).
 
-## Phase 4: product
+## Phase 4: product (not planned)
 
-Goal: the Phase 4 items in the backlog. Exit criteria: decided at the end of Phase 3.
+Not planned. The goal was the Phase 4 items in the [backlog](backlog.md#phase-4-product-not-planned), with exit criteria to be decided at the end of Phase 3.
 
 ## Cycles
 

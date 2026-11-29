@@ -9,6 +9,8 @@ The machine-readable factor catalogue. The [glossary](../docs/glossary.md) defin
 
 `regions/<id>.yaml` holds a region, and `presets/<id>.yaml` a preset (below).
 
+**Only London is built.** `regions/` holds London alone, and no other region is planned. The factors and datasets for the across-cities scale (`scales: [across-cities]`, and the `country` and `global` tiers) stay in the catalogue, because they cost nothing to keep.
+
 ## factors.yaml
 
 Every factor has these fields:

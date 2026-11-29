@@ -22,7 +22,7 @@ When you add a term, put it in the part where it is used. A contributor term tha
 | Colour strength | How solid the colours are over the map, from none (only the map) to full; the slider in the legend | 80% at first |
 | Rank in London | A way to colour the map: each colour is a fifth of the region's hex cells, from its lowest scores (the bottom fifth) to its highest (the top fifth). The legend's other choice, Score, colours by the score out of 100 | A cell in the top fifth scores higher than 80% of London's |
 | Within-city scale | Comparing small areas inside one city | Hex cells across London |
-| Across-cities scale | Comparing whole cities, across countries | London versus Lisbon |
+| Across-cities scale | Comparing whole cities, across countries. Not planned: only London is built | London versus Lisbon |
 | Comparable across regions | Whether a measured indicator means the same thing everywhere, so that places in different regions can be compared on it | Satellite PM2.5: yes. Crime counts: no, because countries record crime differently |
 | Fare zone | One of the numbered rings that London's public transport fares are priced by, from zone 1 in the centre outwards | Bank is in zone 1 |
 | Daytime noise level | The average noise level from 7 am to 11 pm, in decibels (dB) | 55 dB (daytime) from road traffic |
