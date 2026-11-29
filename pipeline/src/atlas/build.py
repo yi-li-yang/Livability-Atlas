@@ -88,14 +88,24 @@ from atlas.spatial.grid import (
     region_cells,
 )
 
-# The measured indicators that are built from a dataset without a licence for commercial use (D07),
-# with the datasets they are built from. The build is non-commercial and uses them; a commercial
-# build leaves them out.
+# The measured indicators that are built from a dataset without a licence for commercial use (D07)
+# or that may not be published, with the datasets they are built from. A public build leaves out
+# the ones from a dataset that may not be published; a commercial build also leaves out the ones
+# from a dataset without a licence for commercial use.
 BUILT_FROM = {
     "no2": ("laei",),
     "pm25": ("laei",),
     "buying-cost": ("hm-land-registry-price-paid", "epc-domestic"),
 }
+
+
+def built_from_others(
+    indicators: Sequence[str], built_from: Mapping[str, tuple[str, ...]], allowed: set[str]
+) -> list[str]:
+    """The indicators among `indicators` that are built from a dataset outside `allowed`.
+    `built_from` names the datasets of each indicator: this module's, and the families' (see
+    `atlas.families`)."""
+    return [i for i in indicators if i in built_from and not set(built_from[i]) <= allowed]
 
 
 def needs_commercial_licence(
@@ -104,10 +114,20 @@ def needs_commercial_licence(
     built_from: Mapping[str, tuple[str, ...]] = BUILT_FROM,
 ) -> list[str]:
     """The indicators among `indicators` that are built from a dataset without a licence for
-    commercial use. `built_from` names the datasets of each indicator: this module's, and the
-    families' (see `atlas.families`)."""
+    commercial use."""
     allowed = {d.id for d in catalogue.datasets.datasets if d.commercial_use}
-    return [i for i in indicators if i in built_from and not set(built_from[i]) <= allowed]
+    return built_from_others(indicators, built_from, allowed)
+
+
+def not_public(
+    catalogue: Catalogue,
+    indicators: Sequence[str],
+    built_from: Mapping[str, tuple[str, ...]] = BUILT_FROM,
+) -> list[str]:
+    """The indicators among `indicators` that are built from a dataset that may not go into the
+    public build (`public: false` in the catalogue)."""
+    allowed = {d.id for d in catalogue.datasets.datasets if d.public}
+    return built_from_others(indicators, built_from, allowed)
 
 
 TO_WGS84 = Transformer.from_crs("EPSG:27700", "EPSG:4326", always_xy=True)
@@ -119,13 +139,16 @@ def build_region(
     catalogue_dir: Path = CATALOGUE_DIR,
     data_dir: Path | None = None,
     commercial: bool = False,
+    public: bool = True,
     publish: bool = True,
 ) -> Path:
     """Fetches what the region needs (each download is cached), and builds its bundle.
 
     `data_dir` defaults to `ATLAS_DATA_DIR`, or `data/` in the repository. The build is
-    non-commercial, and uses every dataset. A `commercial` build leaves out the indicators from
-    datasets without a licence for commercial use (D07). With `publish` false the bundle is
+    non-commercial and public: it leaves out the indicators from datasets that may not be
+    published (`public: false`), unless `public` is false, for a build that stays on this
+    computer. A `commercial` build also leaves out the indicators from datasets without a licence
+    for commercial use (D07). With `publish` false the bundle is
     written but not published, for the QA report to check it first (the command does this).
     """
     data_dir = data_dir or default_data_dir()
@@ -172,11 +195,13 @@ def build_region(
         raise ValueError(f"{', '.join(sorted(again))} is built twice: here and by a family")
     columns.update(more_columns)
     choices.update(more_choices)
+    built_from = {**BUILT_FROM, **families.built_from(found)}
+    left_out = not_public(catalogue, [*columns, *choices], built_from) if public else []
     if commercial:
-        built_from = {**BUILT_FROM, **families.built_from(found)}
-        for indicator in needs_commercial_licence(catalogue, [*columns, *choices], built_from):
-            columns.pop(indicator, None)
-            choices.pop(indicator, None)
+        left_out += needs_commercial_licence(catalogue, [*columns, *choices], built_from)
+    for indicator in left_out:
+        columns.pop(indicator, None)
+        choices.pop(indicator, None)
     allowed = {d.id for d in catalogue.datasets.datasets if d.commercial_use}
     counted = None if commercial and not set(HOMES_FROM) <= allowed else _homes(ctx)
 

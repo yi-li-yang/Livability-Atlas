@@ -908,7 +908,7 @@ def test_the_bundle_holds_the_mean_nitrogen_dioxide_and_fine_particles_of_each_c
     monkeypatch, tmp_path
 ):
     use_synthetic_data(monkeypatch, tmp_path)
-    bundle = build_region("london", data_dir=tmp_path / "data")
+    bundle = build_region("london", data_dir=tmp_path / "data", public=False)
     table = pq.read_table(bundle / "cells.parquet").to_pandas()
     lng = pd.Series([h3.cell_to_latlng(c)[1] for c in table["cell"]], index=table.index)
     assert table["no2"].notna().all() and table["pm25"].notna().all()
@@ -916,6 +916,44 @@ def test_the_bundle_holds_the_mean_nitrogen_dioxide_and_fine_particles_of_each_c
     assert table["pm25"].round(6).eq(9.5).all()
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
     assert {"no2", "pm25"} <= {i["id"] for i in manifest["indicators"]}
+
+
+def test_a_public_build_leaves_out_the_indicators_whose_dataset_may_not_be_published(
+    monkeypatch, tmp_path
+):
+    use_synthetic_data(monkeypatch, tmp_path)
+    bundle = build_region("london", data_dir=tmp_path / "data")
+    table = pq.read_table(bundle / "cells.parquet")
+    assert "no2" not in table.column_names and "pm25" not in table.column_names
+    assert "buying_cost" in table.column_names  # not for commercial use, but public
+    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+    assert "laei" not in {d["id"] for d in manifest["datasets"]}
+    assert "air-quality" not in json.dumps(manifest["factors"])  # its factor is left out, empty
+
+
+def test_a_public_build_leaves_out_a_familys_indicator_whose_dataset_may_not_be_published(
+    monkeypatch, tmp_path
+):
+    use_synthetic_data(monkeypatch, tmp_path)
+    family = listing_family({"sunday-times-best-places": ("laei",)})
+    monkeypatch.setattr(build_module.families, "discover", lambda: [family])
+    public = build_region("london", data_dir=tmp_path / "public")
+    local = build_region("london", data_dir=tmp_path / "local", public=False)
+    assert "sunday_times_best_places" not in pq.read_table(public / "cells.parquet").column_names
+    assert "sunday_times_best_places" in pq.read_table(local / "cells.parquet").column_names
+
+
+def test_a_local_only_build_keeps_every_indicator_and_is_never_published(monkeypatch, tmp_path):
+    use_synthetic_data(monkeypatch, tmp_path)
+    args = ["build", "london", "--local-only", "--data-dir", str(tmp_path / "data")]
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0, result.output
+    region_dir = tmp_path / "data" / "published" / "london"
+    assert not (region_dir / "latest.json").exists()
+    (bundle,) = [d for d in region_dir.iterdir() if d.is_dir()]
+    assert "no2" in pq.read_table(bundle / "cells.parquet").column_names
+    assert (bundle / "qa.md").exists()
+    assert "not published" in result.output
 
 
 def test_a_commercial_build_leaves_out_the_indicators_whose_dataset_has_no_commercial_licence(

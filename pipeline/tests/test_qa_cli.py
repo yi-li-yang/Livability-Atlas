@@ -87,6 +87,23 @@ def test_publish_does_not_publish_a_version_that_fails(tmp_path):
     assert latest(tmp_path) == {"version": old.name}
 
 
+def test_publish_refuses_a_bundle_that_holds_a_dataset_that_may_not_be_published(tmp_path):
+    old = write_sample(published(tmp_path))
+
+    def with_laei(manifest):
+        laei = {**manifest["datasets"][0], "id": "laei"}
+        manifest["datasets"] = [*manifest["datasets"], laei]
+
+    new = spoil(
+        write_sample(published(tmp_path), columns={"diversity": [0.1] * 6 + [0.9]}, publish=False),
+        manifest=with_laei,
+    )
+    result = run(tmp_path, "--version", new.name, "--publish")
+    assert result.exit_code == 1
+    assert "laei" in result.output and "may not be published" in result.output
+    assert latest(tmp_path) == {"version": old.name}
+
+
 def test_there_must_be_a_bundle_to_check(tmp_path):
     result = run(tmp_path)
     assert result.exit_code == 1

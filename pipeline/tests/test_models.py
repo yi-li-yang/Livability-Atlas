@@ -245,3 +245,8 @@ def test_a_choice_cannot_start_counted():
     # A choice counts once the user picks something (D18), so it cannot count from the start.
     data = factor(**{**RESEARCHED, "preference_type": "user-choice"}, starts_counted=True)
     assert "choice" in problem(Factor, data)
+
+
+def test_a_dataset_may_go_into_the_public_build_unless_it_says_not():
+    assert Dataset.model_validate(dataset()).public is True
+    assert Dataset.model_validate(dataset(public=False)).public is False

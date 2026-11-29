@@ -81,6 +81,7 @@ A `user-range` measured indicator needs an `ideal-range` curve, because its user
 | `licence` | yes | An [SPDX licence id](https://spdx.org/licenses/), such as `OGL-UK-3.0`, or `unknown` until the licence is confirmed at the source. A licence that SPDX does not list takes a `LicenseRef-` id, such as `LicenseRef-TfL-Open-Data`. A dataset under several licences at once joins them with AND, such as `CDLA-Permissive-2.0 AND Apache-2.0` |
 | `licence_checked` | when `commercial_use` is true | The date the licence was last checked at the source |
 | `commercial_use` | yes | Whether its licence allows commercial use (D07). The build is non-commercial for now and uses every dataset, with its credit; a commercial build leaves out those marked `false` |
+| `public` | no (default `true`) | Whether it may go into the public build. `false` where no licence for redistribution is confirmed: the public build leaves out its indicators, and only a build made with `atlas build --local-only`, which is never published, keeps them |
 | `licence_note` | when `commercial_use` is false | Why it has no commercial licence, and what would change that |
 | `attribution` | when `commercial_use` is true | The credit the licence requires |
 | `tells` | yes | A list of what it can tell us |
