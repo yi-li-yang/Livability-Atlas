@@ -242,6 +242,9 @@ class Dataset(_Strict):
     licence: Text
     licence_checked: datetime.date | None = None
     commercial_use: StrictBool
+    # False where the dataset may not go into the public build (its licence is not confirmed for
+    # redistribution): a build that stays on this computer may still use it.
+    public: StrictBool = True
     licence_note: Text | None = None
     attribution: Text | None = None
     tells: list[Text] = Field(min_length=1)

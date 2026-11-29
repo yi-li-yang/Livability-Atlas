@@ -77,6 +77,11 @@
           "title": "Commercial Use",
           "type": "boolean"
         },
+        "public": {
+          "default": true,
+          "title": "Public",
+          "type": "boolean"
+        },
         "licence_note": {
           "anyOf": [
             {

@@ -1049,8 +1049,8 @@ factors:
               cell's addresses beats the mean over its area, but could not test
               it on air quality, so the area mean stays until it can. The data
               are modelled from emissions and monitoring, so the evidence type
-              is estimate. The LAEI has no stated licence, so commercial builds
-              leave this out. The LAEI's 20 m
+              is estimate. The LAEI has no stated licence, so the public and
+              commercial builds leave this out. The LAEI's 20 m
               grid resolves the higher concentrations beside roads. Defra's
               background maps leave out local sources such as roads, so they
               stand in only where no city dataset exists.
@@ -1082,8 +1082,8 @@ factors:
               cell's addresses beats the mean over its area, but could not test
               it on air quality, so the area mean stays until it can. The data
               are modelled from emissions and monitoring, so the evidence type
-              is estimate. The LAEI has no stated licence, so commercial builds
-              leave this out.
+              is estimate. The LAEI has no stated licence, so the public and
+              commercial builds leave this out.
             datasets: [laei, defra-background-maps]
       - id: noise
         name: Noise
@@ -2707,6 +2707,7 @@ datasets:
     licence: unknown
     licence_checked: 2026-10-28
     commercial_use: false
+    public: false
     licence_note: >-
       The London Datastore gives the licence as "Not Specified", for the 2022
       and 2019 editions alike, and its air quality page states none for any
@@ -2714,7 +2715,8 @@ datasets:
       name no licence and do not mention redistribution or commercial use. The
       files can be downloaded and used in a local build. Ask the GLA Air
       Quality Team, the dataset's contact, to confirm an open licence before a
-      commercial build.
+      commercial build. Until a licence is confirmed it stays out of the public
+      build (the owner, 2026-11-29), so the public site has no NO₂ or PM2.5.
     attribution: >-
       London Atmospheric Emissions Inventory 2022, Greater London Authority and
       Transport for London. The Greater London Authority cannot warrant the
@@ -2733,6 +2735,7 @@ datasets:
     date: 2021 reference year, projected to 2040
     licence: unknown
     commercial_use: false
+    public: false
     licence_note: >-
       Not yet checked at the source: UK-AIR, which hosts the files, was offline
       for security updates on 2026-10-24. Defra's user guide for the maps
@@ -2740,7 +2743,8 @@ datasets:
       v3.0. Nottingham City Council's copy of the maps credits them as Crown
       copyright under the Open Government Licence, but also calls them
       "specifically for LAQM purposes only". Check UK-AIR's terms before a
-      commercial build.
+      commercial build. Until then it stays out of the public build (the owner,
+      2026-11-29).
     attribution: © Crown copyright, Defra, via uk-air.defra.gov.uk.
     tells:
       - Modelled annual mean background concentrations of NOx, NO₂, PM10 and PM2.5, for each year from 2021 to 2040

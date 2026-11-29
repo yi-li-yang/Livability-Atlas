@@ -77,23 +77,43 @@ def build(
             help="Leave out indicators from datasets without a licence for commercial use (D07).",
         ),
     ] = False,
+    local_only: Annotated[
+        bool,
+        typer.Option(
+            "--local-only",
+            help="Keep the indicators from datasets that may not be published, and never publish.",
+        ),
+    ] = False,
     accept_changes: AcceptChanges = False,
 ) -> None:
     """Build a region's data bundle from raw downloads, fetching what is missing.
 
     The bundle is checked and its QA report written beside it. It is published only if no check
-    failed.
+    failed, and never with `--local-only`, which keeps the datasets that may not be published.
     """
     try:
         bundle = build_region(
-            region, data_dir=data_dir_option, commercial=commercial, publish=False
+            region,
+            data_dir=data_dir_option,
+            commercial=commercial,
+            public=not local_only,
+            publish=False,
         )
     except (KeyError, ValueError) as error:
         typer.echo(f"Cannot build {region}: {error}", err=True)
         raise typer.Exit(code=1) from error
     cells = len(pq.read_table(bundle / "cells.parquet"))
     typer.echo(f"Built {cells} cells into {bundle}")
-    report = release(bundle, load_catalogue(CATALOGUE_DIR), accept_changes=accept_changes)
+    catalogue = load_catalogue(CATALOGUE_DIR)
+    if local_only:
+        _say(check(bundle, catalogue, accept_changes=accept_changes), bundle, publishing=False)
+        typer.echo("A local-only bundle is not published: it holds datasets that may not be.")
+        return
+    try:
+        report = release(bundle, catalogue, accept_changes=accept_changes)
+    except ValueError as error:
+        typer.echo(f"Cannot publish {region}: {error}", err=True)
+        raise typer.Exit(code=1) from error
     _say(report, bundle, publishing=True)
 
 
@@ -125,7 +145,11 @@ def qa(
         typer.echo(f"Cannot check {region}: no bundle {version} in {region_dir}", err=True)
         raise typer.Exit(code=1)
     catalogue = load_catalogue(CATALOGUE_DIR)
-    report = (release if publish else check)(bundle, catalogue, accept_changes=accept_changes)
+    try:
+        report = (release if publish else check)(bundle, catalogue, accept_changes=accept_changes)
+    except ValueError as error:
+        typer.echo(f"Cannot publish {region}: {error}", err=True)
+        raise typer.Exit(code=1) from error
     _say(report, bundle, publishing=publish)
 
 

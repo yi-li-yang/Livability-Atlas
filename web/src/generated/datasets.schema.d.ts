@@ -11,6 +11,7 @@ export type Date = string | number;
 export type Licence = string;
 export type LicenceChecked = string | null;
 export type CommercialUse = boolean;
+export type Public = boolean;
 export type LicenceNote = string | null;
 export type Attribution = string | null;
 /**
@@ -36,6 +37,7 @@ export interface Dataset {
   licence: Licence;
   licence_checked?: LicenceChecked;
   commercial_use: CommercialUse;
+  public?: Public;
   licence_note?: LicenceNote;
   attribution?: Attribution;
   tells: Tells;

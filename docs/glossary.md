@@ -141,7 +141,7 @@ When you add a term, put it in the part where it is used. A contributor term tha
 | --- | --- | --- |
 | Factor catalogue | The YAML files that list the factor tree and every dataset | `catalogue/` (step 0.2) |
 | Research status | How far a measured indicator has got: idea, researched, spiked (tried in a spike) or built. A factor with sub-factors shows how many of its measured indicators are researched | NO₂ and PM2.5 are researched |
-| Public build | A data bundle built for the public site. It uses only datasets whose licences allow redistribution and commercial use (D07). A local build, for its builder's own use, may use any dataset | The London map, once it is public |
+| Public build | A data bundle built for the public site, the default of `atlas build`. It leaves out the indicators from datasets marked `public: false`, whose licence for redistribution is not confirmed (D07). A local-only build (`atlas build --local-only`), for its builder's own use, keeps them and is never published; a commercial build also leaves out datasets without a licence for commercial use | The London map on the live site |
 | SPDX licence id | The standard short name of a licence, from the SPDX licence list. A licence the list lacks takes an id that starts `LicenseRef-` | `OGL-UK-3.0` for the Open Government Licence v3.0 |
 | Data pipeline | The Python program that downloads datasets and computes measured indicators for every hex cell | `atlas build london` |
 | Data bundle | The files the data pipeline publishes for one region. The web app reads only these | `data/published/london/…` |
