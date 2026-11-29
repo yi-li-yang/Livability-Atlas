@@ -91,13 +91,12 @@ def anomalies(now: Snapshot, before: Snapshot, *, accepted: bool = False) -> lis
         if s.column in old and old[s.column].valued - s.valued >= COVERAGE_LOSS - 1e-9
     ]
     jumped = [
-        f"{s.label}: {number(was)} before, {number(s.median)} now."
+        f"{s.label}: {number(was)} before, {number(median)} now."
         for s in now.stats
         if s.column in old
-        and s.median is not None
+        and _jumped(old[s.column], s)
         and (was := old[s.column].median) is not None
-        and was != 0
-        and abs(s.median - was) >= MEDIAN_JUMP * abs(was) - 1e-12
+        and (median := s.median) is not None
     ]
     gone = [f"{s.label}." for s in before.stats if s.column not in new]
     cells = [] if now.cells == before.cells else [f"{before.cells:,} before, {now.cells:,} now."]
@@ -111,6 +110,19 @@ def anomalies(now: Snapshot, before: Snapshot, *, accepted: bool = False) -> lis
         _result(f"No measured indicator's median moved by {MEDIAN_JUMP:.0%} or more", jumped, bad),
         _result("No measured indicator is gone since the previous build", gone, "warn"),
     ]
+
+
+def _jumped(before: ColumnStats, now: ColumnStats) -> bool:
+    """Whether the median moved by `MEDIAN_JUMP` or more of what it is measured against: the median
+    itself for values of one sign, and their spread (p5 to p95) for values that cross zero, such
+    as a price trend, whose median can be near zero."""
+    if before.median is None or now.median is None:
+        return False
+    if before.p5 is not None and before.p95 is not None and before.p5 < 0 < before.p95:
+        scale = before.p95 - before.p5
+    else:
+        scale = abs(before.median)
+    return scale > 0 and abs(now.median - before.median) >= MEDIAN_JUMP * scale - 1e-12
 
 
 def _result(name: str, offenders: list[str], status: Status) -> Result:

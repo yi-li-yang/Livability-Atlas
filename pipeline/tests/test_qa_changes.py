@@ -175,3 +175,15 @@ def test_accepted_changes_are_warnings_not_failures():
     now, before = shot(stat(median=20.0), cells=90), shot(stat(median=10.0), cells=100)
     assert failed(now, before, accepted=True) == []
     assert "warn" in statuses(now, before, accepted=True).values()
+
+
+def test_a_median_of_values_that_cross_zero_is_compared_with_their_spread():
+    trend = {"p5": -5.0, "p95": 8.0}  # a price trend, in per cent a year
+    small = failed(shot(stat(median=0.6, **trend)), shot(stat(median=-0.4, **trend)))
+    large = failed(shot(stat(median=3.9, **trend)), shot(stat(median=-0.4, **trend)))
+    assert small == [] and large != []
+
+
+def test_a_median_of_values_of_one_sign_is_compared_with_itself():
+    walk = {"p5": 2.0, "p95": 40.0}
+    assert failed(shot(stat(median=12.6, **walk)), shot(stat(median=10.0, **walk))) != []

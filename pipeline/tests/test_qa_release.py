@@ -98,3 +98,13 @@ def test_a_bundle_that_moved_far_from_the_one_it_replaces_is_not_published(tmp_p
     assert report.failed
     assert "No measured indicator's median moved by 25% or more" in report.markdown()
     assert latest(tmp_path) == {"version": old.name}
+
+
+def test_a_published_bundle_that_moved_on_purpose_passes_when_checked_again(tmp_path, catalogue):
+    write_sample(tmp_path)
+    new = write_sample(
+        tmp_path, columns={"station-proximity": [12, 13, 14, 15, 16, 17, 18]}, publish=False
+    )
+    release(new, catalogue, regional=NOTHING_REGIONAL, accept_changes=True)
+    again = check(new, catalogue, regional=NOTHING_REGIONAL)
+    assert again.published and not again.failed

@@ -97,7 +97,8 @@ def check_bundle(
             now = Snapshot(cells.count, stats, cells.manifest.datasets)
             before = snapshot(read_cells(previous))
             changes = compare(now, before)
-            results += anomalies(now, before, accepted=accept_changes)
+            # A bundle that is published already had its move looked at when it was published.
+            results += anomalies(now, before, accepted=accept_changes or published)
     return Report(
         region=cells.manifest.region.name,
         version=cells.manifest.version,
