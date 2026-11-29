@@ -23,6 +23,13 @@ DataDir = Annotated[
     Path | None,
     typer.Option("--data-dir", help="Where raw and published data live (default: ATLAS_DATA_DIR)."),
 ]
+AcceptChanges = Annotated[
+    bool,
+    typer.Option(
+        "--accept-changes",
+        help="A large move from the previous build is meant: warn instead of failing.",
+    ),
+]
 
 
 @app.callback()
@@ -70,6 +77,7 @@ def build(
             help="Leave out indicators from datasets without a licence for commercial use (D07).",
         ),
     ] = False,
+    accept_changes: AcceptChanges = False,
 ) -> None:
     """Build a region's data bundle from raw downloads, fetching what is missing.
 
@@ -85,7 +93,7 @@ def build(
         raise typer.Exit(code=1) from error
     cells = len(pq.read_table(bundle / "cells.parquet"))
     typer.echo(f"Built {cells} cells into {bundle}")
-    report = release(bundle, load_catalogue(CATALOGUE_DIR))
+    report = release(bundle, load_catalogue(CATALOGUE_DIR), accept_changes=accept_changes)
     _say(report, bundle, publishing=True)
 
 
@@ -101,6 +109,7 @@ def qa(
         typer.Option("--publish", help="Publish the version if no check fails."),
     ] = False,
     data_dir_option: DataDir = None,
+    accept_changes: AcceptChanges = False,
 ) -> None:
     """Check a built bundle and write its QA report beside it."""
     region_dir = (data_dir_option or default_data_dir()) / "published" / region
@@ -116,7 +125,7 @@ def qa(
         typer.echo(f"Cannot check {region}: no bundle {version} in {region_dir}", err=True)
         raise typer.Exit(code=1)
     catalogue = load_catalogue(CATALOGUE_DIR)
-    report = release(bundle, catalogue) if publish else check(bundle, catalogue)
+    report = (release if publish else check)(bundle, catalogue, accept_changes=accept_changes)
     _say(report, bundle, publishing=publish)
 
 
@@ -198,6 +207,12 @@ def _say(report: Report, bundle: Path, *, publishing: bool) -> None:
     for result in listed:
         typer.echo(f"- {describe(result)}", err=report.failed)
     if report.failed:
+        if any(r.group == "Changes" and r.status == "fail" for r in report.results):
+            typer.echo(
+                "It moved far from the previous build. If that is meant, run it again with "
+                "`--accept-changes`.",
+                err=True,
+            )
         if publishing:
             typer.echo(
                 f"After a correction, `atlas qa {region} --version {version} --publish` checks it "
