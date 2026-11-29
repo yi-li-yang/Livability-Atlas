@@ -64,7 +64,7 @@ Livability-Atlas/
 │   │   └── generated/     # TypeScript types from shared/schemas (generated)
 │   ├── serve-bundles.ts   # serves data/published/ at /bundles/ in dev and preview
 │   ├── index.html         # the one page: its title, description, share preview tags, structured data (JSON-LD), and the words shown before the app loads
-│   ├── public/            # copied to the site as they are: favicon.svg, preview.png (the share preview), sitemap.xml, llms.txt (a summary for AI agents)
+│   ├── public/            # copied to the site as they are: favicon.svg, preview.png (the share preview), sitemap.xml, llms.txt (a summary for AI agents), google…html (Search Console's proof of ownership: keep it)
 │   ├── scripts/           # publish-site.mjs (`just site`), capture-share-preview.mjs (public/preview.png)
 │   └── e2e/               # the Playwright tests, and a small data bundle (fixtures/) to load
 ├── shared/

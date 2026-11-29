@@ -69,6 +69,10 @@ test("the sitemap, the summary for agents and the preview image are served", asy
 }) => {
   expect(await served(request, "/sitemap.xml")).toContain(`<loc>${SITE}</loc>`);
   expect(await served(request, "/llms.txt")).toMatch(/^# Livability Atlas\n/);
+  // Google Search Console's proof that the owner owns the site. Removing it ends their access.
+  expect(await served(request, "/google56f3d4443af7bee7.html")).toBe(
+    "google-site-verification: google56f3d4443af7bee7.html",
+  );
   const image = await request.get("/preview.png");
   expect(image.status()).toBe(200);
   expect(image.headers()["content-type"]).toBe("image/png");
