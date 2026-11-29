@@ -35,7 +35,6 @@ Features to add, grouped by target phase. Each item has a status: idea, planned,
 | A "pick your top few" step for a first visit, from the full list (Bond, Carlson and Keeney 2008; Netzer and Srinivasan 2011), if the essentials start leaves people with flat weights | idea |
 | Score by the amount, never by rank: a region ramp, a log scale, no percentile curve ([spec](specs/2026-11-23-score-by-the-amount.md), D25) | shipped |
 | The values at the ends of the legend, and the value of a hex cell in the quick look, when the map shows one measured indicator | shipped (with D25) |
-| Move an indicator with a national scale from a region ramp to a fixed ramp, so its score compares across regions (school league tables, years of good health), once a second region needs it | idea |
 | "Areas like X" search (ML) | idea |
 | Price and rent models, and value for money (ML) | idea |
 | Area types by clustering (ML) | idea |
@@ -47,27 +46,24 @@ Features to add, grouped by target phase. Each item has a status: idea, planned,
 | Your industry: jobs in a chosen industry within reach | idea |
 | Brand presence: brand groups checked against data | idea |
 | "Why we differ" view against published rankings | idea |
-| Known facts and relations as a data file in the catalogue, once a second city shows which shapes repeat (today they are code in `datasets/cities/<region>/facts.py`, [spec](specs/2026-10-29-qa-report.md)) | idea |
 | The QA report in the app's "About the data", with the version and the date of each dataset | idea |
 | No score where nobody lives: a hex cell with few or no homes (parks, airports, industrial land) is left clear and not ranked (D22) | shipped |
 | Walks measured from each hex cell's homes, not its centre. On the London bundle of 2026-11-22 the homes at a park's edge were a median of 48 m from their hex cell's centre, so the gain is small (D22) | idea |
 | A source of homes for a commercial edition, since the energy certificates' licence is not for commercial use: OS Open UPRN with a way to tell homes apart, or AddressBase (D22) | idea |
 | Measures that say the same thing share their weight (scoring.md, section 10). About 30% of the default weight measures what is within a walk, over 9 top-level factors, against about 7% for parks and nature, so a home beside a large park gains little. Changes every score and D14: for the owner to decide after seeing the map without the parks' scores | idea |
 
-## Phase 3: more places
+## Phase 3: more places (not planned)
+
+The roadmap marks Phase 3 as not planned. Its items for other cities are under [Not planned](#not-planned); these two would work for London alone.
 
 | Item | Status |
 | --- | --- |
-| Across-cities scale: GHS Urban Centre Database, global datasets, published city rankings | idea |
-| Global-tier baseline map for any city; more country adapters, open to contributors | idea |
-| Drill-down from country to city to neighbourhood | idea |
 | Street-photo and text-derived indicators for hard-to-measure factors (ML, LLM) | idea |
 | Finer air quality, noise and rent by ML downscaling | idea |
-| Localisation: currencies, units, UI languages | idea |
-| Your industry across cities: industry specialisation, firms, institutions, credible rankings | idea |
-| Climate for the across-cities scale: sunshine duration, daylight, wind, rain, temperature ranges | idea |
 
-## Phase 4: product
+## Phase 4: product (not planned)
+
+The roadmap marks Phase 4 as not planned. The items stay as ideas.
 
 | Item | Status |
 | --- | --- |
@@ -78,7 +74,6 @@ Features to add, grouped by target phase. Each item has a status: idea, planned,
 | Privacy policy, terms, and a review of how sensitive data is shown | idea |
 | A paid edition, if wanted (AGPL-3.0 with the CLA keeps this possible) | idea |
 | Analytics and a "this score looks wrong" feedback button | idea |
-| Licensed ratings data for food quality, e.g. OpenRice in Hong Kong | idea |
 
 ## Project setup
 
@@ -93,11 +88,27 @@ Features to add, grouped by target phase. Each item has a status: idea, planned,
 | --- | --- |
 | Property listings or live market data | A listings partner or open API exists |
 | User accounts | Users need their preference profiles on several devices |
-| Exact door-to-door routing for a user's own places | A routing service exists (Phase 4) |
+| Exact door-to-door routing for a user's own places | A routing service exists |
 | Native mobile apps | The web app works well on phones |
-| Within-city maps outside London | Phase 3, once the region recipe is proven |
 | Forecasts (prices, gentrification) | Trend data is in place |
 | A satellite basemap (D23) | A source with street-level detail and a licence that allows this use turns up; EOX's Sentinel-2 cloudless is too coarse, and Esri's free terms are for OpenStreetMap editing |
+
+## Not planned
+
+Livability Atlas is a map of London only (2026-11-29). These items need a place other than London. The catalogue keeps their factors and datasets.
+
+| Item | Needs |
+| --- | --- |
+| Within-city maps outside London, built by the region recipe | Another region |
+| Move an indicator with a national scale from a region ramp to a fixed ramp, so its score compares across regions (school league tables, years of good health), once a second region needs it | A second region |
+| Known facts and relations as a data file in the catalogue, once a second city shows which shapes repeat (today they are code in `datasets/cities/<region>/facts.py`, [spec](specs/2026-10-29-qa-report.md)) | A second city |
+| Across-cities scale: GHS Urban Centre Database, global datasets, published city rankings | Other cities |
+| Global-tier baseline map for any city; more country adapters, open to contributors | Other cities |
+| Drill-down from country to city to neighbourhood | Other countries |
+| Localisation: currencies, units, UI languages | Users outside the UK |
+| Your industry across cities: industry specialisation, firms, institutions, credible rankings | Other cities |
+| Climate for the across-cities scale: sunshine duration, daylight, wind, rain, temperature ranges | Other cities |
+| Licensed ratings data for food quality, e.g. OpenRice in Hong Kong | Hong Kong |
 
 ## Dropped
 

@@ -101,7 +101,7 @@ def _kept(path: Path, request: str, trim: Callable[[Any], Any]) -> Any:
             return json.loads(path.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             pass
-    time.sleep(PAUSE)
+    time.sleep(tfl_api.pace(PAUSE))
     trimmed = trim(tfl_api.get(request, missing=True))
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_name(path.name + ".part")

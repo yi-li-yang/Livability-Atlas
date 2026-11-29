@@ -4,7 +4,7 @@ Operating manual for the coding agents in this repository. Claude Code reads it 
 
 ## The project
 
-Livability Atlas is an open-source tool that answers "where should I live?". An offline Python data pipeline turns open datasets into measured indicators per hex cell and publishes a static data bundle per region. A React web app scores every hex cell in the browser by the user's preference profile. The first region is London. The repo owner is the first user, but everything is built for any user.
+Livability Atlas is an open-source map of London: **find the London area that fits your life**, by how you live, your stage of life and what you put first. An offline Python data pipeline turns open datasets into measured indicators per hex cell and publishes London's static data bundle. A React web app scores every hex cell in the browser by the user's preference profile. London is the only region, and no other city is planned; the code stays general, but text must not promise other cities. The repo owner is the first user, but everything is built for any user.
 
 The project is in **Phase 1**, the London MVP: the data pipeline and the web app run end to end, and the remaining work is in [docs/roadmap.md](docs/roadmap.md). Phase 0 (decisions, the factor catalogue, spikes and the scaffold) is done.
 
@@ -18,7 +18,7 @@ The project is in **Phase 1**, the London MVP: the data pipeline and the web app
 - `docs/`: the living documents. The index is [docs/README.md](docs/README.md).
 - The planned layout (`catalogue/`, `pipeline/`, `web/`, `shared/`) is in [docs/architecture.md](docs/architecture.md#planned-layout). The current tree is in [docs/codemap.md](docs/codemap.md).
 - `AGENTS.md` bridges other agents to this file (D20). Put rules here, never there.
-- `data/` is gitignored. `ATLAS_DATA_DIR` overrides its location.
+- `data/` is gitignored. `ATLAS_DATA_DIR` overrides its location. `ATLAS_TRAVEL_DATE` (YYYYMMDD, from `atlas travel-date`) sets the day a fresh Journey Planner fetch asks about, since TfL refuses a day that has passed. `TFL_APP_KEY` (optional, in `.env` or the environment) makes the TfL fetches about four times quicker.
 
 ## Commands
 

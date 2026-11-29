@@ -31,3 +31,13 @@ def test_validate_says_problem_in_the_singular(tmp_path):
     (tmp_path / "datasets.yaml").write_text("datasets: []\n", encoding="utf-8")
     result = runner.invoke(app, ["validate", "--catalogue-dir", str(tmp_path)])
     assert "1 problem in" in result.output
+
+
+def test_travel_date_gives_a_wednesday_at_least_a_week_ahead():
+    from datetime import date, datetime
+
+    result = runner.invoke(app, ["travel-date"])
+    assert result.exit_code == 0
+    day = datetime.strptime(result.output.strip(), "%Y%m%d").date()
+    assert day.weekday() == 2
+    assert 7 <= (day - date.today()).days < 14
