@@ -102,3 +102,46 @@ class TestComingWednesday:
     )
     def test_it_is_a_wednesday_at_least_a_week_ahead(self, today, wednesday):
         assert tfl_api.coming_wednesday(today) == wednesday
+
+
+def test_an_unpadded_day_is_refused_as_a_format(monkeypatch):
+    monkeypatch.setenv(tfl_api.TRAVEL_DATE, "2027113")
+    with pytest.raises(ValueError, match="a day as YYYYMMDD"):
+        tfl_api.journey_date("20261104")
+
+
+@pytest.mark.parametrize(
+    ("today", "wednesday"),
+    [
+        (date(2026, 12, 16), "20261223"),
+        (date(2026, 12, 17), "20270106"),
+        (date(2026, 12, 25), "20270106"),
+        (date(2027, 12, 22), "20280105"),
+    ],
+)
+def test_the_coming_wednesday_skips_christmas_and_new_year(today, wednesday):
+    assert tfl_api.coming_wednesday(today) == wednesday
+
+
+class TestAppKey:
+    def test_with_a_key_every_request_carries_it(self, monkeypatch):
+        monkeypatch.setenv(tfl_api.APP_KEY, "k3y")
+        asked = replies(monkeypatch, 200, 200)
+        tfl_api.get("Line/Mode/bus")
+        tfl_api.get("Journey/JourneyResults/a/to/b?date=20270113")
+        assert asked == [
+            "https://api.tfl.gov.uk/Line/Mode/bus?app_key=k3y",
+            "https://api.tfl.gov.uk/Journey/JourneyResults/a/to/b?date=20270113&app_key=k3y",
+        ]
+
+    def test_an_error_never_shows_the_key(self, monkeypatch):
+        monkeypatch.setenv(tfl_api.APP_KEY, "k3y")
+        replies(monkeypatch, 403)
+        with pytest.raises(requests.HTTPError) as error:
+            tfl_api.get("Line/x")
+        assert "k3y" not in str(error.value) and "Line/x" in str(error.value)
+
+    def test_with_a_key_the_pace_is_quicker(self, monkeypatch):
+        assert tfl_api.pace(1.3) == 1.3 and tfl_api.workers(3) == 3
+        monkeypatch.setenv(tfl_api.APP_KEY, "k3y")
+        assert tfl_api.pace(1.3) < 1.3 and tfl_api.workers(3) > 3

@@ -19,6 +19,7 @@ from typing import Any
 import pandas as pd
 
 from atlas.datasets.cities.london import tfl_api
+from atlas.datasets.cities.london.tfl_timetables import check_answered
 
 DATE = "20261104"  # a Wednesday: the day the kept answers were asked for (`tfl_api.journey_date`)
 TIME = "0830"
@@ -64,7 +65,7 @@ def fetch(
 
     def ask(pair: tuple[str, str, str, float, float]) -> tuple[str, str, float | None]:
         stop, origin, name, lat, lng = pair
-        time.sleep(PAUSE)
+        time.sleep(tfl_api.pace(PAUSE))
         answer = _get(
             f"Journey/JourneyResults/{origin}/to/{lat},{lng}"
             f"?date={day}&time={TIME}&timeIs=Departing&journeyPreference=LeastTime",
@@ -74,16 +75,25 @@ def fetch(
 
     with target.open("a", encoding="utf-8", newline="") as file:
         writer = csv.writer(file, lineterminator="\n")
-        pool = ThreadPoolExecutor(WORKERS)
+        pool = ThreadPoolExecutor(tfl_api.workers(WORKERS))
+        empty: list[tuple[str, str]] = []
         try:
             for future in as_completed([pool.submit(ask, pair) for pair in pairs]):
                 stop, name, minutes = future.result()
-                writer.writerow([stop, name, "" if minutes is None else minutes])
-                file.flush()
+                if minutes is None:
+                    empty.append((stop, name))
+                else:
+                    writer.writerow([stop, name, minutes])
+                    file.flush()
         except BaseException:
             pool.shutdown(wait=True, cancel_futures=True)  # no request still flying once we stop
             raise
         pool.shutdown()
+        # A pair with no journey is kept only once the fetch has ended, and only if most pairs
+        # had one: otherwise the day has passed, and nothing untrue is kept.
+        check_answered(len(pairs), len(empty))
+        for stop, name in sorted(empty):
+            writer.writerow([stop, name, ""])
     return target
 
 

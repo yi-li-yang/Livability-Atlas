@@ -161,7 +161,7 @@ def _ask(
 
     def ask(job: tuple[int, int, str]) -> tuple[int, int, str, float | None]:
         a, b, at = job
-        time.sleep(PAUSE)
+        time.sleep(tfl_api.pace(PAUSE))
         (la, lo), (lb, lg) = centres[a], centres[b]
         answer = tfl_api.get(
             f"Journey/JourneyResults/{la:.5f},{lo:.5f}/to/{lb:.5f},{lg:.5f}"
@@ -173,7 +173,7 @@ def _ask(
     empty: list[tuple[str, str, str]] = []
     with target.open("a", encoding="utf-8", newline="") as file:
         writer = csv.writer(file, lineterminator="\n")
-        pool = ThreadPoolExecutor(WORKERS)
+        pool = ThreadPoolExecutor(tfl_api.workers(WORKERS))
         try:
             for future in as_completed([pool.submit(ask, job) for job in wanted]):
                 a, b, at, minutes = future.result()

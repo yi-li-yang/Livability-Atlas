@@ -69,7 +69,7 @@ WORKERS = 3
 def _kept(path: Path, request: str) -> Any:
     """An answer of the API, asked once and then read from `path`."""
     if not path.exists():
-        time.sleep(PAUSE)
+        time.sleep(tfl_api.pace(PAUSE))
         answer = tfl_api.get(request, missing=True)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(answer), encoding="utf-8")
@@ -254,7 +254,7 @@ def _national_rail_minutes(
 
     def ask(pair: tuple[str, str]) -> tuple[str, str, float | None]:
         a, b = pair
-        time.sleep(PAUSE)
+        time.sleep(tfl_api.pace(PAUSE))
         answer = tfl_api.get(
             f"Journey/JourneyResults/{a}/to/{b}?date={day}&time={TIME}&timeIs=Departing"
             f"&journeyPreference=LeastTime&mode={NATIONAL_RAIL}",
@@ -265,7 +265,7 @@ def _national_rail_minutes(
     empty: list[tuple[str, str]] = []
     with target.open("a", encoding="utf-8", newline="") as file:
         writer = csv.writer(file, lineterminator="\n")
-        pool = ThreadPoolExecutor(WORKERS)
+        pool = ThreadPoolExecutor(tfl_api.workers(WORKERS))
         try:
             for future in as_completed([pool.submit(ask, pair) for pair in wanted]):
                 a, b, m = future.result()
