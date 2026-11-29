@@ -1,0 +1,115 @@
+# Looks after the site once a month, so it keeps working while nobody commits.
+#
+# 1. Keeps the scheduled workflows on. GitHub turns off the schedules of a public repository after
+#    60 days with no activity. This calls the REST API's "enable a workflow" for this workflow and
+#    for the quarterly data refresh, as the keepalive-workflow action does by default (its API
+#    mode) and liskin/gh-workflow-keepalive does, with no commit. GitHub's docs do not say that
+#    this resets the 60-day clock: the first quiet stretch of 60 days with no commit on main will
+#    show it (`gh workflow list --all` then shows both still "active"). The Site run below also
+#    pushes to gh-pages each month.
+# 2. Publishes the app, so dependency updates that Dependabot merged (a push by GITHUB_TOKEN, which
+#    starts no CI or Site run) reach the live site.
+# 3. Checks that the live site, its latest bundle and every dataset's page answer
+#    (`atlas check-sources`), and keeps one issue, "Data sources to check", listing what did not.
+#    The issue closes when everything answers again.
+name: Monthly
+
+on:
+  schedule:
+    - cron: "17 6 15 * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: monthly
+  cancel-in-progress: false
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Keep the scheduled workflows on
+        run: |
+          for workflow in monthly.yml data-refresh.yml; do
+            if ! state=$(gh api "repos/$GH_REPO/actions/workflows/$workflow" --jq .state 2>&1); then
+              if [ "$workflow" = data-refresh.yml ] && grep -q "HTTP 404" <<< "$state"; then
+                echo "$workflow is not in the repository yet: skipped"
+                continue
+              fi
+              echo "$state"
+              exit 1
+            fi
+            if [ "$state" = "disabled_manually" ]; then
+              echo "::warning::$workflow was turned off by hand, so it stays off"
+              continue
+            fi
+            if [ "$state" != "active" ]; then
+              echo "::warning::$workflow was $state: it is turned on again"
+            fi
+            gh api --method PUT "repos/$GH_REPO/actions/workflows/$workflow/enable"
+            echo "$workflow: $state, enabled"
+          done
+      - name: Publish the app
+        run: gh workflow run site.yml --ref main
+
+  sources:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PYTHONUTF8: "1"
+      TITLE: Data sources to check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: pipeline/uv.lock
+      - run: uv sync --frozen --no-dev
+        working-directory: pipeline
+      - name: Check the site and the datasets
+        id: check
+        working-directory: pipeline
+        run: |
+          site="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
+          status=0
+          uv run --no-sync atlas check-sources --site "$site" --report "$RUNNER_TEMP/report.md" || status=$?
+          # 1 with a report means something did not answer. Anything else is a fault in the check
+          # itself (an uncaught exception also exits with 1, but writes no report).
+          if [ "$status" -eq 0 ]; then
+            echo "failed=false" >> "$GITHUB_OUTPUT"
+          elif [ "$status" -eq 1 ] && [ -s "$RUNNER_TEMP/report.md" ]; then
+            echo "failed=true" >> "$GITHUB_OUTPUT"
+          else
+            exit "$status"
+          fi
+      - name: Keep the issue up to date
+        env:
+          FAILED: ${{ steps.check.outputs.failed }}
+        run: |
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          number=$(gh issue list --state open --limit 200 --json number,title \
+            --jq "map(select(.title == env.TITLE)) | first | .number // empty")
+          if [ "$FAILED" = "true" ]; then
+            printf '\nFrom [the monthly run](%s).\n' "$run" >> "$RUNNER_TEMP/report.md"
+            if [ -n "$number" ]; then
+              gh issue edit "$number" --body-file "$RUNNER_TEMP/report.md"
+              echo "updated issue #$number"
+            else
+              gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/report.md"
+            fi
+          elif [ -n "$number" ]; then
+            gh issue close "$number" --comment "Everything answers again ([the monthly run]($run))."
+            echo "closed issue #$number"
+          else
+            echo "Everything answers."
+          fi
