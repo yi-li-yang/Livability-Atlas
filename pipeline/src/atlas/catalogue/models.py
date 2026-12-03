@@ -55,6 +55,9 @@ OPEN_LICENCES: tuple[str, ...] = (
     "Apache-2.0",
     "LicenseRef-TfL-Open-Data",
     "LicenseRef-OPL-3.0",
+    # GEOLYTIX's Open Data License (version 6, September 2021): the Open Government Licence's
+    # terms (copy, publish, adapt, use commercially, with attribution) for Retail Points.
+    "LicenseRef-GEOLYTIX-Open-Data",
 )
 
 

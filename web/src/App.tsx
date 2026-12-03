@@ -207,7 +207,11 @@ export function App() {
     if (state.status !== "ready") return;
     const known = idsIn(state.bundle.manifest);
     setProfile((current) => {
-      const pruned = pruneProfile(current, known);
+      const pruned = pruneProfile(
+        current,
+        known,
+        new Set(state.bundle.manifest.indicators.map((i) => i.id)),
+      );
       return encodeProfile(pruned) === encodeProfile(current)
         ? current
         : pruned;

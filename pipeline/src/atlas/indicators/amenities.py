@@ -8,7 +8,7 @@ from atlas.spatial.walking import Network
 
 # The catalogue's indicator for the kind of place whose nearest one it measures.
 NEAREST = {
-    "groceries": "grocery",
+    "supermarket-walk": "supermarket",
     "pharmacies": "pharmacy",
     "gyms": "gym",
     "libraries": "library",
@@ -37,7 +37,7 @@ def nearest_minutes(
 
 WALK_MINUTES = 10  # a walk of 800 m at 4.8 km/h, the distance CIHT calls acceptable
 # The catalogue's indicator for the kind of place that it counts within a walk.
-COUNTED = {"cafes": "cafe", "restaurant-choice": "restaurant"}
+COUNTED = {"grocery-choice": "grocery", "cafes": "cafe", "restaurant-choice": "restaurant"}
 # The places within a walk of each cell: for each name, the indexes of the places in reach, by cell.
 Reach = dict[str, list[np.ndarray]]
 

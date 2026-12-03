@@ -55,6 +55,10 @@ qa region *options:
 travel-check region *options:
     cd pipeline; uv run atlas travel-check {{region}} {{options}}
 
+# Check the rule that tells a supermarket from a convenience shop against GEOLYTIX Retail Points (by hand): `just grocery-check <zip>`
+grocery-check path:
+    cd pipeline; uv run python notebooks/grocery_check.py {{path}}
+
 # Build the web app
 build:
     cd web; npm run build

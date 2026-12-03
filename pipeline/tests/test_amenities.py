@@ -24,21 +24,22 @@ class TestNearestMinutes:
     def test_each_kind_has_the_minutes_to_its_nearest_place(self):
         network, x, y = street_through_soho()
         found = {
-            "grocery": place_table(x + 160, y),
+            "supermarket": place_table(x + 160, y),
             "pharmacy": place_table(x + 320, y),
             "gym": place_table(x - 400, y),
             "library": place_table(x + 400, y),
         }
         minutes = amenities.nearest_minutes(network, found, [SOHO])
-        assert set(minutes) == {"groceries", "pharmacies", "gyms", "libraries"}
-        assert minutes["groceries"][SOHO] == pytest.approx(160 / SPEED, abs=0.2)
+        assert set(minutes) == {"supermarket-walk", "pharmacies", "gyms", "libraries"}
+        assert minutes["supermarket-walk"][SOHO] == pytest.approx(160 / SPEED, abs=0.2)
         assert minutes["pharmacies"][SOHO] == pytest.approx(320 / SPEED, abs=0.2)
         assert minutes["gyms"][SOHO] == pytest.approx(400 / SPEED, abs=0.2)
 
     def test_a_kind_with_no_place_gives_no_value(self):
         network, x, y = street_through_soho()
-        minutes = amenities.nearest_minutes(network, {"grocery": place_table(x, y)}, [SOHO])
-        assert np.isnan(minutes["libraries"][SOHO]) and np.isfinite(minutes["groceries"][SOHO])
+        minutes = amenities.nearest_minutes(network, {"supermarket": place_table(x, y)}, [SOHO])
+        assert np.isnan(minutes["libraries"][SOHO])
+        assert np.isfinite(minutes["supermarket-walk"][SOHO])
 
 
 def table(*rows: tuple) -> pd.DataFrame:
@@ -71,6 +72,19 @@ class TestCounts:
         found = {"cafe": table((x + 600, y, None), (x + 1200, y, None))}
         counts = amenities.counts_within_a_walk(long_street, found, [SOHO])
         assert counts["cafes"][SOHO] == 1  # 680 m and 1,280 m away along the street
+
+    def test_grocery_shops_are_counted_within_ten_minutes(self):
+        network, x, y = street_through_soho()
+        found = {"grocery": table((x - 80, y, None), (x + 240, y, None))}
+        counts = amenities.counts_within_a_walk(network, found, [SOHO])
+        assert counts["grocery-choice"][SOHO] == 2
+
+    def test_no_grocery_counts_zero_and_has_no_walk_to_a_supermarket(self):
+        network, x, y = street_through_soho()
+        counts = amenities.counts_within_a_walk(network, {}, [SOHO])
+        minutes = amenities.nearest_minutes(network, {}, [SOHO])
+        assert counts["grocery-choice"][SOHO] == 0
+        assert np.isnan(minutes["supermarket-walk"][SOHO])
 
     def test_a_kind_with_no_place_counts_zero(self):
         network, x, y = street_through_soho()

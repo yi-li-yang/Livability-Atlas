@@ -68,7 +68,7 @@ CRIMES = (
 ALL_CRIMES = (*CRIMES, "vehicle_crime")
 FLOODS = ("river_and_sea_flooding", "surface_water_flooding")
 NOISES = ("road_noise", "rail_noise", "aircraft_noise")
-AMENITIES = ("groceries", "pharmacies", "gyms", "libraries")
+AMENITIES = ("supermarket_walk", "pharmacies", "gyms", "libraries")
 FOOD = ("cafes", "restaurant_choice", "cuisine_variety")
 
 
@@ -510,9 +510,30 @@ def near_everything(cells: Cells) -> str:
     park = [cells.at("Richmond Park", c) for c in AMENITIES]
     expect(all(m < 6 for m in soho), f"Soho's walks are {soho}")
     expect(all(m > 15 for m in park), f"Richmond Park's walks are {park}")
-    order = [median(cells, c) for c in ("groceries", "pharmacies", "libraries")]
-    expect(order == sorted(order), f"median walks to groceries, pharmacies, libraries: {order}")
+    order = [median(cells, c) for c in ("pharmacies", "libraries")]
+    expect(order == sorted(order), f"median walks to pharmacies and libraries: {order}")
     return f"Soho within {max(soho):.1f} minutes of all four, Richmond Park beyond {min(park):.0f}"
+
+
+@FACTS.add(
+    "Soho has a choice of grocery shops and a supermarket close by, and one small shop is not a "
+    "choice",
+    needs=("grocery_choice", "supermarket_walk"),
+)
+def grocery_choice(cells: Cells) -> str:
+    everywhere(cells, "grocery_choice")
+    counts = present(cells, "grocery_choice")
+    soho = cells.at("Soho", "grocery_choice")
+    top = float(np.percentile(counts, 90))
+    expect(soho >= top, f"Soho has {soho:.0f} grocery shops; the top tenth of cells has {top:.0f}")
+    walk = cells.at("Soho", "supermarket_walk")
+    expect(walk < 6, f"Soho is {walk:.1f} minutes from a supermarket")
+    few = float(np.mean(counts <= 1))
+    expect(0.01 < few < 0.5, f"{share(few)} of cells have one grocery shop or none in reach")
+    return (
+        f"Soho has {soho:.0f} grocery shops and a supermarket {walk:.1f} minutes away; "
+        f"{share(few)} of cells have one or none"
+    )
 
 
 @FACTS.add(

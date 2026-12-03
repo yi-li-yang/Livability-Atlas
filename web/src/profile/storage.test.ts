@@ -209,6 +209,20 @@ describe("limits", () => {
     ]);
   });
 
+  it("on a factor that is no longer a measured indicator are dropped", () => {
+    const old = {
+      weights: {},
+      limits: [
+        { indicator: "groceries", max: 10 },
+        { indicator: "supermarket-walk", max: 8 },
+      ],
+    };
+    const known = new Set(["groceries", "supermarket-walk"]);
+    expect(
+      pruneProfile(old, known, new Set(["supermarket-walk"])).limits,
+    ).toEqual([{ indicator: "supermarket-walk", max: 8 }]);
+  });
+
   it("are pruned to the indicators that the bundle has", () => {
     const known = new Set(["renting-cost", "service-level"]);
     expect(pruneProfile(profile, known).limits).toEqual([
