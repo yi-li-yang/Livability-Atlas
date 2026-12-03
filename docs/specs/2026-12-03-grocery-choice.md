@@ -60,7 +60,9 @@ A place that both sources list counts once, by the pooling rule that already exi
   - the share of GEOLYTIX's larger stores (the size bands above convenience) that the rule calls a supermarket (how much the rule misses);
   - the share of the rule's supermarkets that GEOLYTIX lists as convenience size (how much it wrongly counts);
   - the fascia names behind both kinds of miss, so the list of formats can be fixed.
-- **The aim (the agent's call, for the owner to check):** 90% or more both ways. If the name rule cannot reach that, report it and stop. Moving to G3 is the owner's decision.
+- **What the shares count (the agent's call):** only GEOLYTIX stores that match a pooled place within 100 m. The places the sources miss altogether (spike S6: the two together hold about 76% of supermarkets and convenience shops) are a gap in coverage, not in the rule, so the script reports that share apart and it does not gate anything.
+- **The aim (the agent's call, for the owner to check):** 90% or more both ways among matched stores. If the name rule cannot reach that, the work does not merge: the numbers go to the owner, and moving to G3 is their decision.
+- **The first run:** the builder downloads the file from the blog's link; if the link does not answer from where they work, the owner downloads it. The merge waits for this first check, since the list of formats comes from it.
 - **When it runs:** at the first build, and when the owner updates by hand. `docs/maintenance.md` says how.
 
 ### The build, the QA report and publishing
@@ -68,6 +70,10 @@ A place that both sources list counts once, by the pooling rule that already exi
 - `build.py`'s `_amenity_columns` gives the two new columns, and the old `groceries` column goes.
 - `facts.py`: `AMENITIES` and the "near everything" fact use `supermarket-walk` in place of `groceries`. A new fact checks the feedback: Soho has many grocery shops, and a known cell with only small shops scores low. The builder picks the cell from the data.
 - The bundle's indicators change, so the first build after the merge needs `--accept-changes`, and the owner's go-ahead to publish (the repo is public). Publish it by hand soon after the merge, so that the January refresh compares against a live bundle with the same method.
+
+### Hard limits saved on `groceries`
+
+A hard limit on `groceries` saved in a browser or a link would point at a sub-factor with no column, and `checkLimits` would mark every cell "could not check". The app drops a limit whose measure is no longer a measured indicator of the bundle, when it reads the profile (the agent's call: the new measures mean something else, so moving the limit would mislead). A unit test covers it.
 
 ### Tests
 
