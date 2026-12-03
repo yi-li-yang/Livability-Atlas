@@ -82,7 +82,9 @@ def match(stores: pd.DataFrame, groceries: pd.DataFrame) -> np.ndarray:
     in the sources' coverage, not a test of the rule."""
     xy = np.column_stack([groceries["Easting"], groceries["Northing"]])
     tree = KDTree(xy)
-    names = [words(n) | words(b) for n, b in zip(groceries["name"], groceries["brand"], strict=True)]
+    names = [
+        words(n) | words(b) for n, b in zip(groceries["name"], groceries["brand"], strict=True)
+    ]
     found = np.full(len(stores), -1)
     for i, (x, y, retailer) in enumerate(
         zip(stores["bng_e"], stores["bng_n"], stores["retailer"], strict=True)
@@ -112,7 +114,10 @@ def main(path: Path, data_dir: Path) -> int:
     twin = match(stores, groceries)
     matched = twin >= 0
     print(f"GEOLYTIX stores in Greater London: {len(stores)}; pooled groceries: {len(groceries)}")
-    print(f"coverage: {matched.mean():.1%} of the stores have a pooled grocery of their chain within 100 m")
+    print(
+        f"coverage: {matched.mean():.1%} of the stores have a pooled grocery "
+        "of their chain within 100 m"
+    )
 
     called = np.zeros(len(stores), dtype=bool)
     called[matched] = rule[twin[matched]]
@@ -126,7 +131,9 @@ def main(path: Path, data_dir: Path) -> int:
     judged = pd.DataFrame({"grocery": twin[matched], "large": large[matched]})
     judged = judged.loc[rule[judged["grocery"].to_numpy()]].drop_duplicates("grocery")
     right_share = judged["large"].mean()
-    print(f"right: {right_share:.1%} of {len(judged)} matched groceries the rule calls supermarkets")
+    print(
+        f"right: {right_share:.1%} of {len(judged)} matched groceries the rule calls supermarkets"
+    )
     wrong = stores.loc[matched & ~large & called]
     print("  wrongly counted, by fascia:", wrong["fascia"].value_counts().head(15).to_dict())
     names = groceries.loc[judged.loc[~judged["large"], "grocery"], "name"]
@@ -134,7 +141,9 @@ def main(path: Path, data_dir: Path) -> int:
 
     print(f"the rule's lists were last checked against {supermarkets.CHECKED_AGAINST}")
     passed = found_share >= AIM_FOUND and right_share >= AIM_RIGHT
-    print("PASS" if passed else f"FAIL: the aims are {AIM_FOUND:.0%} found and {AIM_RIGHT:.0%} right")
+    print(
+        "PASS" if passed else f"FAIL: the aims are {AIM_FOUND:.0%} found and {AIM_RIGHT:.0%} right"
+    )
     return 0 if passed else 1
 
 

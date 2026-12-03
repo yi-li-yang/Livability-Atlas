@@ -71,6 +71,8 @@ def supermarkets(groceries: pd.DataFrame) -> pd.DataFrame:
     supermarkets."""
     keep = [
         is_supermarket(c if isinstance(c, str) else None, n, b)
-        for c, n, b in zip(groceries["category"], groceries["name"], groceries["brand"], strict=True)
+        for c, n, b in zip(
+            groceries["category"], groceries["name"], groceries["brand"], strict=True
+        )
     ]
     return groceries.loc[keep].reset_index(drop=True)
