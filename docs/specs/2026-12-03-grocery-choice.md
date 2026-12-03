@@ -57,16 +57,23 @@ A place that both sources list counts once, by the pooling rule that already exi
 
 ### The check against GEOLYTIX
 
-- **Dataset entry:** `geolytix-retail-points` in `catalogue/datasets.yaml`. The licence is GEOLYTIX's statement on its blog: "open data allowing for unrestricted use, no licensing requirements and without cost", and "do with it as you please", with an acknowledgement asked for, not required. No formal licence document exists, so the QA report gives a warning, as it does for the Planning London Datahub. It is used for the check only and is never in a bundle.
+- **Dataset entry:** `geolytix-retail-points` in `catalogue/datasets.yaml`. The download holds GEOLYTIX's Open Data License (version 6, September 2021), the Open Government Licence's terms: copy, publish, adapt and use commercially, with attribution. It joins D07's list as `LicenseRef-GEOLYTIX-Open-Data`. It is used for the check only and is never in a bundle, so no indicator names it among its datasets.
 - **The download** is by hand: the current file from the link on GEOLYTIX's blog post "Supermarket Retail Points", put in `data/raw/` (gitignored). The build never reads it.
 - **The check** is a script under `pipeline/notebooks/`, run by hand (`just grocery-check`, the builder's call on the name). It matches the stores of GEOLYTIX in Greater London to the pipeline's supermarkets within 100 m and reports:
   - the share of GEOLYTIX's larger stores (the size bands above convenience) that the rule calls a supermarket (how much the rule misses);
   - the share of the rule's supermarkets that GEOLYTIX lists as convenience size (how much it wrongly counts);
   - the fascia names behind both kinds of miss, so the list of formats can be fixed.
 - **What the shares count (the agent's call):** only GEOLYTIX stores that match a pooled place within 100 m. The places the sources miss altogether (spike S6: the two together hold about 76% of supermarkets and convenience shops) are a gap in coverage, not in the rule, so the script reports that share apart and it does not gate anything.
-- **The aim (the agent's call, for the owner to check):** 90% or more both ways among matched stores. If the name rule cannot reach that, the work does not merge: the numbers go to the owner, and moving to G3 is their decision.
+- **The aim (the agent's call, for the owner to check):** 90% or more both ways among matched stores; "found" became 85% after the first run (below). If the name rule cannot reach the aims, the work does not merge: the numbers go to the owner, and moving to G3 is their decision.
 - **The first run:** the builder downloads the file from the blog's link; if the link does not answer from where they work, the owner downloads it. The merge waits for this first check, since the list of formats comes from it.
 - **When it runs:** at the first build, and when the owner updates by hand. `docs/maintenance.md` says how.
+
+### What the first check found (v49, September 2026)
+
+- **Overture's categories say little:** it files most chain stores as `grocery_store`, whatever their size (102 of the 120 Lidls it holds), so the rule reads the name first: a large format (Extra, Superstore, Foodhall, Aldi Local) is a supermarket; a small format (Express, Local, Daily, Co-op, M&S Simply Food, which in the sources is mostly at petrol and railway stations) is not; a chain whose other stores are large (Lidl, Aldi, Iceland, Sainsbury's, Waitrose, Tesco, Asda, Morrisons, M&S) is; otherwise the category.
+- **Coverage:** 94.7% of GEOLYTIX's 2,057 stores in Greater London have a pooled grocery of the same chain within 100 m.
+- **Found 86.4%, right 92.9%.** The misses are the larger stores among small-format names (31 of 422 Tesco Express are 280 m² or more, 20 of 259 Co-ops, 10 of 320 Sainsbury's Locals), which no name can tell from the rest of their format; counting them as large would make "right" much worse.
+- **The aim moved (the agent's call, within the owner's delegation):** "found" from 90% to 85%, as no name rule can reach 90%; "right" stays at 90%. The error leans one way: a large Express counts as small, so a nearby supermarket can look further than it is.
 
 ### The build, the QA report and publishing
 

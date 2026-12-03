@@ -459,7 +459,7 @@ The living list of project decisions. Each entry holds the current choice and wh
 ## D27 Maintenance mode
 
 - **Status:** accepted
-- **Choice:** Livability Atlas is a London map, kept running by automation. No new features, factors or regions are planned. What stays:
+- **Choice:** Livability Atlas is a London map, kept running by automation. No new features, factors or regions are planned, except small changes that answer the feedback of people who use it, each with the owner's go-ahead. What stays:
   - CI on every pull request, and a ruleset on `main` that requires its `check` job.
   - Dependabot once a quarter for npm, uv and GitHub Actions. Its pull requests merge themselves when CI passes, majors included.
   - A data refresh once a quarter on GitHub Actions. It rebuilds the bundle from fresh downloads, compares it with the live bundle, and publishes it only if no check failed. A failed run e-mails the owner, keeps one open issue, and publishes nothing.
@@ -476,3 +476,4 @@ The living list of project decisions. Each entry holds the current choice and wh
 - **Revisit when:** the owner wants new work. Reverse this decision and move items from the backlog into "Next".
 - **History:**
   - 2026-11-29: accepted, with the owner's choices: London only, NO₂ and PM2.5 out of the public build, the refresh on GitHub Actions once a quarter, and every dependency update merged on green CI.
+  - 2026-12-03: colleagues of the owner tried the app, and two pieces of feedback came back: the first screen does not say where to start, and Groceries scored high near one Tesco Express. The owner asked for both to be fixed, so maintenance mode now allows small changes that answer feedback, each with their go-ahead: a short guide on the first visit ([spec](specs/2026-12-03-first-visit-guide.md)) and Groceries by choice and a supermarket ([spec](specs/2026-12-03-grocery-choice.md)).
