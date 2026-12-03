@@ -18,7 +18,8 @@ Features to add, grouped by target phase. Each item has a status: idea, planned,
 | A search for a postcode or an area on the map, in the browser only (D08), from the map critique | idea |
 | A way back to all of London after the map flies to a place, from the map critique | idea |
 | Keyboard access to the hex cells, beyond the list of top neighbourhoods, from the map critique | idea |
-| A short "how to read the map", from the map critique | idea |
+| A short "how to read the map", from the map critique | shipped in part: the first step of the first-visit guide |
+| A short guide on the first visit, four steps over the real page, with "How it works" to show it again, from the feedback of colleagues who found the first screen complex ([spec](specs/2026-12-03-first-visit-guide.md)) | shipped |
 | More factors, in catalogue priority order | planned |
 | The slope of the streets for cycling, from an open elevation model (such as the Environment Agency's LIDAR composite or OS Terrain 50) | idea |
 | Placeholders at WCAG AA contrast (they were 3.9:1), found by `impeccable detect` (2026-11-23; its "card inside a card" was a false positive: a bordered toggle) | shipped: 4.7:1 |
