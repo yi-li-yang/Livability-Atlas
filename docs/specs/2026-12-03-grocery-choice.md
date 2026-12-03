@@ -77,7 +77,7 @@ A place that both sources list counts once, by the pooling rule that already exi
 
 ### Documents to change
 
-`catalogue/factors.yaml` (with `method`, `curve_reason`, datasets), `catalogue/datasets.yaml`, `docs/glossary.md` (the two names in "In the app"), `docs/decisions.md` (D27: maintenance, plus changes from the feedback of users; a dated history line), `docs/maintenance.md` (the manual check), `docs/backlog.md`, `docs/progress.md`, and `just docs` for the factor explorer.
+`catalogue/factors.yaml` (with `method`, `curve_reason`, datasets), `catalogue/datasets.yaml`, `docs/glossary.md` (the two names in "In the app"), `docs/decisions.md` (D27's choice gains a clause: small changes that answer the feedback of users, each with the owner's go-ahead, are allowed; a dated history line; the agent's call), `docs/maintenance.md` (the manual check), `docs/backlog.md`, `docs/progress.md`, and `just docs` for the factor explorer.
 
 ## Left to the builder
 
