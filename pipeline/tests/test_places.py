@@ -178,3 +178,20 @@ class TestCuisine:
         found = places.pool(overture(("Pad Thai House", "restaurant", 0, 0)), row)
         assert found["restaurant"]["cuisine"].tolist() == ["thai"]
         assert np.size(found["restaurant"]) > 0
+
+
+class TestCategoryAndBrand:
+    def test_pooled_groceries_keep_their_category_and_brand(self):
+        shops = osm(("Lidl", "shop", "supermarket", 1000, 0))
+        shops["brand"] = "Lidl"
+        found = places.pool(overture(("Tesco Express", "convenience_store", 0, 0)), shops)
+        grocery = found["grocery"]
+        assert grocery["category"].tolist() == ["convenience_store", "supermarket"]
+        assert [b if isinstance(b, str) else None for b in grocery["brand"]] == [None, "Lidl"]
+
+    def test_a_twin_keeps_the_overture_category(self):
+        found = places.pool(
+            overture(("Tesco Express", "convenience_store", 0, 0)),
+            osm(("Tesco Express", "shop", "supermarket", 10, 0)),
+        )
+        assert found["grocery"]["category"].tolist() == ["convenience_store"]
