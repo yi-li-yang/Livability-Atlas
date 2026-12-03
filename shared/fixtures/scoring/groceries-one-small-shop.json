@@ -1,0 +1,41 @@
+{
+  "id": "groceries-one-small-shop",
+  "description": "The feedback of 2026-12-03: one small shop nearby is not a good choice of groceries. Groceries weighs two parts the same: the grocery shops within a walk, on a log ramp with offset 1 from 0 to 15, where one shop scores ln(2) / ln(16) = 0.25; and the walk to a supermarket, on a ramp from 15 minutes (0) to 5 (1), where 20 minutes scores 0. Groceries scores (3 x 0.25 + 3 x 0) / 6 = 0.125, so 12.5, where the walk to the nearest shop alone (4 minutes) scored 1.",
+  "tree": {
+    "id": "root",
+    "weight": 1,
+    "children": [
+      {
+        "id": "groceries",
+        "weight": 3,
+        "children": [
+          {
+            "id": "grocery-choice",
+            "weight": 3,
+            "curve": {"shape": "ramp", "t0": 0, "t1": 15, "log": true, "offset": 1},
+            "value": 1
+          },
+          {
+            "id": "supermarket-walk",
+            "weight": 3,
+            "curve": {"shape": "ramp", "t0": 15, "t1": 5},
+            "value": 20
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "score": 12.5,
+    "coverage": 1,
+    "low_coverage": false,
+    "excluded": false,
+    "limits": {},
+    "nodes": {
+      "root": {"score": 0.125, "share": 1, "effective_share": 1, "contribution": 12.5},
+      "groceries": {"score": 0.125, "share": 1, "effective_share": 1, "contribution": 12.5},
+      "grocery-choice": {"score": 0.25, "share": 0.5, "effective_share": 0.5, "contribution": 12.5},
+      "supermarket-walk": {"score": 0, "share": 0.5, "effective_share": 0.5, "contribution": 0}
+    }
+  }
+}

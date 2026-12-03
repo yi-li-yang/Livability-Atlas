@@ -114,8 +114,11 @@ def located(
 
 
 def pool(overture: pd.DataFrame, osm: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    """The places of each kind, from both sources, as tables with `Easting`, `Northing`, `name` and
-    `cuisine` (restaurants only; missing where unknown). Kinds with no place are left out."""
+    """The places of each kind, from both sources, as tables with `Easting`, `Northing`, `name`,
+    `cuisine` (restaurants only; missing where unknown), `category` (Overture's category, or
+    OpenStreetMap's `shop`, `amenity` or `leisure` value) and `brand` (OpenStreetMap's only), and
+    `twin_name`, `twin_category` and `twin_brand`: those of the OpenStreetMap place that was the
+    same place and left out (None where there was none). Kinds with no place are left out."""
     rows = []
     for source, frame in (("overture", overture), ("osm", osm)):
         if frame.empty:
@@ -126,12 +129,16 @@ def pool(overture: pd.DataFrame, osm: pd.DataFrame) -> dict[str, pd.DataFrame]:
                 _overture_cuisine(c) if isinstance(c, str) else None for c in frame["category"]
             ]
             name = frame["name"]
+            category = frame["category"]
+            brand = pd.Series([None] * len(frame), index=frame.index, dtype=object)
         else:
             kinds = pd.Series([None] * len(frame), index=frame.index, dtype=object)
             for (key, value), kind in OSM_KINDS.items():
                 kinds = kinds.mask(frame[key] == value, kind)
             cuisine = [_osm_cuisine(c) for c in frame["cuisine"]]
             name = frame["name"].where(frame["name"].notna(), frame["brand"])
+            category = frame["shop"].fillna(frame["amenity"]).fillna(frame["leisure"])
+            brand = frame["brand"]
         xy = to_metres(frame["lng"].to_numpy(dtype=float), frame["lat"].to_numpy(dtype=float))
         rows.append(
             pd.DataFrame(
@@ -139,6 +146,8 @@ def pool(overture: pd.DataFrame, osm: pd.DataFrame) -> dict[str, pd.DataFrame]:
                     "kind": kinds,
                     "name": name.to_numpy(),
                     "cuisine": cuisine,
+                    "category": category.to_numpy(dtype=object),
+                    "brand": brand.to_numpy(dtype=object),
                     "Easting": xy[:, 0],
                     "Northing": xy[:, 1],
                     "source": source,
@@ -164,6 +173,7 @@ def _without_duplicates(group: pd.DataFrame) -> pd.DataFrame:
     xy = np.column_stack([group["Easting"].to_numpy(), group["Northing"].to_numpy()])
     names = [tokens(n) for n in group["name"]]
     drop = np.zeros(len(group), dtype=bool)
+    twins = np.full(len(group), -1)
     if len(first) and len(second):
         tree = KDTree(xy[first])
         for j, near in zip(second, tree.query_ball_point(xy[second], DUPLICATE), strict=True):
@@ -171,14 +181,25 @@ def _without_duplicates(group: pd.DataFrame) -> pd.DataFrame:
             if twin is None:
                 continue
             drop[j] = True
+            twins[twin] = j
             if cuisine[twin] is None:
                 cuisine[twin] = cuisine[j]
     keep = ~drop
+
+    def of_twin(column: str) -> np.ndarray:
+        values = np.array(group[column].tolist() + [None], dtype=object)
+        return values[twins[keep]]  # -1 picks the None at the end
+
     return pd.DataFrame(
         {
             "Easting": xy[keep, 0],
             "Northing": xy[keep, 1],
             "name": np.array(group["name"].tolist(), dtype=object)[keep],
             "cuisine": np.array(cuisine, dtype=object)[keep],
+            "category": np.array(group["category"].tolist(), dtype=object)[keep],
+            "brand": np.array(group["brand"].tolist(), dtype=object)[keep],
+            "twin_name": of_twin("name"),
+            "twin_category": of_twin("category"),
+            "twin_brand": of_twin("brand"),
         }
     )

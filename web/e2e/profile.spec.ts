@@ -27,14 +27,16 @@ test("a weight the user sets is still there after a reload", async ({
 
 test("the link carries the weights, so that sharing it shares them", async ({
   page,
+  storageState,
 }) => {
   await page.goto("/");
   await ready(page);
   await page.getByRole("slider", { name: "Weight of Environment" }).fill("1");
   await expect.poll(() => page.url()).toContain("w=environment:1");
 
-  // A new browser context has no storage: the link alone must carry the weights.
-  const friend = await page.context().browser()?.newContext();
+  // A new browser context has no storage of the weights: the link alone must carry them. It has
+  // seen the guide, like every test's (playwright.config.ts).
+  const friend = await page.context().browser()?.newContext({ storageState });
   if (!friend) throw new Error("no browser");
   const theirs = await friend.newPage();
   await theirs.goto(page.url());

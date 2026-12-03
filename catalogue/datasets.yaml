@@ -525,6 +525,30 @@ datasets:
     tells:
       - Shops, cafés, restaurants, gyms, libraries and other places, each with a category and often a brand
 
+  - id: geolytix-retail-points
+    name: GEOLYTIX Retail Points
+    publisher: GEOLYTIX
+    url: https://geolytix.com/blog/supermarket-retail-points/
+    tier: country
+    area: Great Britain
+    resolution: points, one for each grocery store, with its fascia and size band
+    date: quarterly; v49 (September 2026) used
+    licence: LicenseRef-GEOLYTIX-Open-Data
+    licence_checked: 2026-12-03
+    commercial_use: true
+    licence_note: >-
+      The download holds "GEOLYTIX Retail Points Open Data License" (version 6,
+      September 2021), which takes the Open Government Licence's terms: copy,
+      publish, distribute, adapt and use commercially, with attribution and a
+      link to the licence where possible. Its README says CC0. No bundle holds
+      the data: it is used by hand, to check the rule that tells a supermarket
+      from a convenience shop (pipeline/notebooks/grocery_check.py).
+    attribution: >-
+      Retail Points © GEOLYTIX copyright and database right. Contains public
+      sector information licensed under the Open Government Licence v3.0.
+    tells:
+      - Each grocery store's fascia (such as Tesco Express or Tesco Extra) and size band, from 280 m² up
+
   - id: fsa-food-hygiene-ratings
     name: Food Hygiene Rating Scheme ratings (Food Standards Agency)
     publisher: Food Standards Agency, with local authorities

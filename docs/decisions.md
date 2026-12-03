@@ -141,6 +141,7 @@ The living list of project decisions. Each entry holds the current choice and wh
   - `ODbL-1.0`, `CDLA-Permissive-1.0`, `CDLA-Permissive-2.0` and `Apache-2.0`
   - TfL's open data licence, `LicenseRef-TfL-Open-Data`: version 2.0 of the Open Government Licence with TfL's amendments, which SPDX does not list
   - the Open Parliament Licence v3.0, `LicenseRef-OPL-3.0`, which SPDX does not list
+  - GEOLYTIX's Open Data License, `LicenseRef-GEOLYTIX-Open-Data`: the Open Government Licence's terms for GEOLYTIX Retail Points, which SPDX does not list
 
   Datasets under non-commercial licences (e.g. Ookla's speed tests), restrictive terms or a licence not yet confirmed are marked `commercial_use: false` with a note, and are used in the build. `atlas build --commercial` leaves out the indicators built from them. A dataset whose licence for redistribution is not confirmed is also marked `public: false`, and the public build, the default, leaves out its indicators: today the LAEI and Defra's background maps, so the public site has no NO₂ or PM2.5. Only `atlas build --local-only` keeps them, and such a bundle is never published. Proprietary data that forbids redistribution, such as the published rankings, is still not copied into bundles: only ranks, with a citation. The catalogue's checks enforce the marking: a dataset with `commercial_use: true` needs a licence from the list, the date it was checked at the source, and its attribution ([catalogue/README.md](../catalogue/README.md#datasetsyaml)).
 - **Why:** The owner decided on 2026-10-28 to build everything that is possible now and to pay for licences later, if there is ever a commercial edition, turning what they unlock into paid features. Marking each dataset keeps that edition possible.
@@ -155,6 +156,7 @@ The living list of project decisions. Each entry holds the current choice and wh
   - 2026-10-28: the owner pointed at the London Datastore's air quality page and downloads were allowed. The LAEI 2022 files can be downloaded and are used in local builds, but neither the page nor the dataset page nor the Datastore's terms name a licence ("Not Specified"; the terms let anyone use the data for any lawful purpose and say nothing of redistribution or commercial use). So the LAEI stays out of public builds: `atlas build --public` leaves out the indicators from datasets that are not cleared, which today are NO₂ and PM2.5. (Since 2026-11-29 the public build is the default, without an option, and `--local-only` is its opposite.)
   - 2026-10-28: the owner decided that the project is non-commercial for now. The rule that a public build used only commercially licensed datasets became the marking `commercial_use` (renamed from `public_build`), and the build uses every dataset. Specs and logs written before this date say "public builds" for what is now "commercial builds".
   - 2026-11-29: the owner chose to leave NO₂ and PM2.5 out of the public build while the LAEI's and Defra's licences are unconfirmed, which closes Phase 1. The marking `public: false` (default true) does it for any dataset, `atlas build --local-only` keeps such indicators for a build on the owner's computer, and `atlas qa --publish` refuses a bundle that holds one.
+  - 2026-12-03: GEOLYTIX's Open Data License (version 6, September 2021) joined the allowed list, for Retail Points, which checks the rule that tells a supermarket from a convenience shop. The licence in the download takes the Open Government Licence's terms: copy, publish, adapt and use commercially, with attribution. GEOLYTIX's blog calls the data open with no licensing requirements, and the download's README says CC0. I added it on my own judgement, within the owner's delegation.
 
 ## D08 Sensitive data and privacy
 
@@ -457,7 +459,7 @@ The living list of project decisions. Each entry holds the current choice and wh
 ## D27 Maintenance mode
 
 - **Status:** accepted
-- **Choice:** Livability Atlas is a London map, kept running by automation. No new features, factors or regions are planned. What stays:
+- **Choice:** Livability Atlas is a London map, kept running by automation. No new features, factors or regions are planned, except small changes that answer the feedback of people who use it, each with the owner's go-ahead. What stays:
   - CI on every pull request, and a ruleset on `main` that requires its `check` job.
   - Dependabot once a quarter for npm, uv and GitHub Actions. Its pull requests merge themselves when CI passes, majors included.
   - A data refresh once a quarter on GitHub Actions. It rebuilds the bundle from fresh downloads, compares it with the live bundle, and publishes it only if no check failed. A failed run e-mails the owner, keeps one open issue, and publishes nothing.
@@ -474,3 +476,4 @@ The living list of project decisions. Each entry holds the current choice and wh
 - **Revisit when:** the owner wants new work. Reverse this decision and move items from the backlog into "Next".
 - **History:**
   - 2026-11-29: accepted, with the owner's choices: London only, NO₂ and PM2.5 out of the public build, the refresh on GitHub Actions once a quarter, and every dependency update merged on green CI.
+  - 2026-12-03: colleagues of the owner tried the app, and two pieces of feedback came back: the first screen does not say where to start, and Groceries scored high near one Tesco Express. The owner asked for both to be fixed, so maintenance mode now allows small changes that answer feedback, each with their go-ahead: a short guide on the first visit ([spec](specs/2026-12-03-first-visit-guide.md)) and Groceries by choice and a supermarket ([spec](specs/2026-12-03-grocery-choice.md)).

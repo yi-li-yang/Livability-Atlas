@@ -35,7 +35,10 @@ test("picking a faith counts the faith, which started out not counted", async ({
   ).toContainText("Chosen: 1");
 });
 
-test("a choice stays in this browser and out of the link", async ({ page }) => {
+test("a choice stays in this browser and out of the link", async ({
+  page,
+  storageState,
+}) => {
   await page.goto("/");
   await ready(page);
   await pickHindu(page);
@@ -52,7 +55,8 @@ test("a choice stays in this browser and out of the link", async ({ page }) => {
   ).toContainText("Chosen: 1");
 
   // A friend who opens the link has no choice of their own.
-  const friend = await page.context().browser()?.newContext();
+  // A new browser, which has seen the guide like every test's (playwright.config.ts).
+  const friend = await page.context().browser()?.newContext({ storageState });
   if (!friend) throw new Error("no browser");
   const theirs = await friend.newPage();
   await theirs.goto(page.url());

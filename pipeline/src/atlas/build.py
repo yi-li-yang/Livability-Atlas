@@ -3,9 +3,9 @@
 London so far has the service level (PTAL), the crime rates of Safety, the flood shares of
 Natural hazards, the walks to a station, a school, a GP practice and a park, the air quality, the
 noise, the rent and council tax of the borough, the broadband and 5G, and the amenities: the walks
-to a grocery, a pharmacy, a gym and a library, and the cafés, restaurants, cuisines and food
-hygiene near each cell. Each indicator that arrives later adds its columns here, through the
-factor recipe.
+to a supermarket, a pharmacy, a gym and a library, and the grocery shops, cafés, restaurants,
+cuisines and food hygiene near each cell. Each indicator that arrives later adds its columns here,
+through the factor recipe.
 """
 
 from collections.abc import Mapping, Sequence
@@ -73,6 +73,7 @@ from atlas.indicators import (
     prices,
     station_access,
     station_matrix,
+    supermarkets,
     transport,
 )
 from atlas.indicators import places as place_pool
@@ -519,13 +520,16 @@ def _noise_columns(
 def _amenity_columns(
     region_id: str, network: walking.Network, cells: list[str], data_dir: Path
 ) -> dict[str, Sequence[Any]]:
-    """Daily amenities (spikes S6 and S8): the minutes on foot to the nearest grocery, pharmacy, gym
-    and library, the cafés and restaurants and cuisines within a 10-minute walk, from Overture's
-    places and OpenStreetMap's pooled, and the share of nearby food businesses rated good."""
+    """Daily amenities (spikes S6 and S8): the minutes on foot to the nearest supermarket, pharmacy,
+    gym and library, the grocery shops, cafés, restaurants and cuisines within a 10-minute walk,
+    from Overture's places and OpenStreetMap's pooled, and the share of nearby food businesses
+    rated good."""
     found = place_pool.pool(
         overture.read_places(overture.fetch(data_dir, region_id, lonlat_box(cells, margin=0.05))),
         openstreetmap.places(data_dir, region_id),
     )
+    if "grocery" in found:
+        found["supermarket"] = supermarkets.supermarkets(found["grocery"])
     columns: dict[str, Sequence[Any]] = {
         indicator: [None if pd.isna(m) else float(m) for m in walk]
         for indicator, walk in amenities.nearest_minutes(network, found, cells).items()
@@ -535,6 +539,7 @@ def _amenity_columns(
     reach = amenities.reach_of(
         network,
         {
+            "grocery": found.get("grocery", empty),
             "cafe": found.get("cafe", empty),
             "restaurant": found.get("restaurant", empty),
             "ratings": ratings,

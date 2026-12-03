@@ -417,7 +417,7 @@ def synthetic_places(tmp_path: Path) -> tuple[Path, pd.DataFrame]:
     a gym in the west and a library in the east."""
     west, east = (-0.1495, 51.5120), (-0.1255, 51.5120)
     rows = [
-        ("g", west, "West Grocer", "grocery_store"),
+        ("g", west, "West Grocer", "supermarket"),
         ("p", east, "East Pharmacy", "pharmacy"),
         ("c1", east, "East Cafe", "cafe"),
         ("c2", east, "East Coffee", "coffee_shop"),
@@ -1052,7 +1052,7 @@ def test_the_bundle_holds_the_noise_of_roads_railways_and_aircraft(monkeypatch, 
     assert {"road-noise", "rail-noise", "aircraft-noise"} <= ids
 
 
-def test_the_bundle_holds_the_walks_to_a_grocery_a_pharmacy_a_gym_and_a_library(
+def test_the_bundle_holds_the_walks_to_a_supermarket_a_pharmacy_a_gym_and_a_library(
     monkeypatch, tmp_path
 ):
     use_synthetic_data(monkeypatch, tmp_path)
@@ -1061,7 +1061,7 @@ def test_the_bundle_holds_the_walks_to_a_grocery_a_pharmacy_a_gym_and_a_library(
     lng = pd.Series([h3.cell_to_latlng(c)[1] for c in table["cell"]], index=table.index)
     west, east = lng < -0.145, lng > -0.130
     for column, nearer_in_the_west in (
-        ("groceries", True),
+        ("supermarket_walk", True),
         ("gyms", True),
         ("pharmacies", False),
         ("libraries", False),
@@ -1071,9 +1071,10 @@ def test_the_bundle_holds_the_walks_to_a_grocery_a_pharmacy_a_gym_and_a_library(
         near, far = (west, east) if nearer_in_the_west else (east, west)
         assert walks[near].median() < walks[far].median()
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
-    assert {"groceries", "pharmacies", "gyms", "libraries"} <= {
-        i["id"] for i in manifest["indicators"]
-    }
+    ids = {i["id"] for i in manifest["indicators"]}
+    assert {"supermarket-walk", "grocery-choice", "pharmacies", "gyms", "libraries"} <= ids
+    assert "groceries" not in ids and "groceries" not in table.columns
+    assert table["grocery_choice"].max() == 1  # the one grocery, in the west
 
 
 def test_the_bundle_holds_the_counts_cuisines_and_hygiene_near_each_cell(monkeypatch, tmp_path):

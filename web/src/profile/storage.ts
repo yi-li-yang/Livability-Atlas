@@ -162,11 +162,13 @@ export function decodeProfile(text: string): Profile {
 
 /**
  * Keeps only the weights, directions, choices, limits and bands of ids that the region's factor tree has. An
- * option is known as `indicator:option`.
+ * option is known as `indicator:option`. Given the ids of the measured indicators, a limit must be on one
+ * of them: a factor that was measured once and now has sub-factors (Groceries, 2026-12-03) has no values.
  */
 export function pruneProfile(
   profile: Profile,
   known: ReadonlySet<string>,
+  indicators: ReadonlySet<string> = known,
 ): Profile {
   const weights = Object.fromEntries(
     Object.entries(profile.weights).filter(([id]) => known.has(id)),
@@ -181,8 +183,8 @@ export function pruneProfile(
       ])
       .filter(([, options]) => options.length > 0),
   );
-  const limits = (profile.limits ?? []).filter((limit) =>
-    known.has(limit.indicator),
+  const limits = (profile.limits ?? []).filter(
+    (limit) => known.has(limit.indicator) && indicators.has(limit.indicator),
   );
   const ranges = Object.fromEntries(
     Object.entries(profile.ranges ?? {}).filter(([id]) => known.has(id)),

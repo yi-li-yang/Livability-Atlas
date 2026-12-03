@@ -24,6 +24,17 @@ export default defineConfig({
   },
   use: {
     baseURL: `http://localhost:${port}`,
+    // The short guide on the first visit would stand over every new page: each test's browser
+    // starts as if it had been seen. e2e/guide.spec.ts clears this.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: `http://localhost:${port}`,
+          localStorage: [{ name: "atlas.guide.v1", value: "seen" }],
+        },
+      ],
+    },
     launchOptions: {
       // With the GPU, SwiftShader stays allowed as the fallback if the GPU cannot be used.
       args: gpu

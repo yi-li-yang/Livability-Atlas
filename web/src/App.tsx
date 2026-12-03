@@ -8,6 +8,12 @@ import { atStart } from "./features/factors/level";
 import { ModeSwitch } from "./features/factors/ModeSwitch";
 import { QuickLook } from "./features/factors/QuickLook";
 import { WhyPanel } from "./features/factors/WhyPanel";
+import { Guide } from "./features/guide/Guide";
+import {
+  GUIDE_STEPS,
+  markGuideSeen,
+  shouldShowGuide,
+} from "./features/guide/guide";
 import { LimitsPanel } from "./features/limits/LimitsPanel";
 import { rangeOf } from "./features/limits/limits";
 import { CELL_OPACITY } from "./features/map/colour";
@@ -161,6 +167,49 @@ export function App() {
         weights.getBoundingClientRect().top - body.getBoundingClientRect().top;
     }
   }, [sheet]);
+  // The short guide on the first visit: the step it is at, or null when it is not showing. It
+  // starts once the map data has loaded, unless this browser has skipped or finished it.
+  const [guideStep, setGuideStep] = useState<number | null>(null);
+  const guideTarget =
+    guideStep === null ? null : (GUIDE_STEPS[guideStep]?.target ?? null);
+  // On a phone the guide opens the sheet to show the factors and "Start from", closing a cell's
+  // reasons, which hide the sheet, and shuts it again to show the map.
+  useEffect(() => {
+    if (!phone || guideTarget === null) return;
+    if (guideTarget === "factors" || guideTarget === "start-from") {
+      setSelected(null);
+      setSheet((now) => (now === "shut" ? "half" : now));
+    } else if (guideTarget === "map") {
+      setSheet("shut");
+    }
+  }, [phone, guideTarget]);
+  // A step in the preferences scrolls its part into view once it shows: after the sheet has opened
+  // and brought the sliders to its top (above), and after a cell's reasons have closed.
+  const guideScroll = useRef(false);
+  useEffect(() => {
+    guideScroll.current =
+      guideTarget === "factors" || guideTarget === "start-from";
+  }, [guideTarget]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: it tries again when the sheet opens or the reasons close.
+  useEffect(() => {
+    if (!guideScroll.current || !guideTarget) return;
+    const target = document.querySelector(`[data-guide="${guideTarget}"]`);
+    if (!target || target.getClientRects().length === 0) return;
+    // Only the panel scrolls: the page itself must not move, or the header leaves the window.
+    for (let panel = target.parentElement; panel; panel = panel.parentElement) {
+      if (!["auto", "scroll"].includes(getComputedStyle(panel).overflowY)) {
+        continue;
+      }
+      panel.scrollTop +=
+        target.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+      break;
+    }
+    guideScroll.current = false;
+  }, [guideTarget, sheet, selected]);
+  const endGuide = () => {
+    markGuideSeen(browserStorage());
+    setGuideStep(null);
+  };
   // The user's own places, kept in this browser only, and the travel files they need.
   const [places, setPlaces] = useState<Place[]>(() =>
     loadPlaces(browserStorage()),
@@ -192,6 +241,9 @@ export function App() {
   // group) are kept in the storage only, so that a link does not say who sent it (D08).
   const loaded = state.status === "ready";
   useEffect(() => {
+    if (loaded && shouldShowGuide(browserStorage())) setGuideStep(0);
+  }, [loaded]);
+  useEffect(() => {
     if (!loaded) return;
     saveProfile(profile, browserStorage());
     const text = encodeProfile(profile);
@@ -207,7 +259,11 @@ export function App() {
     if (state.status !== "ready") return;
     const known = idsIn(state.bundle.manifest);
     setProfile((current) => {
-      const pruned = pruneProfile(current, known);
+      const pruned = pruneProfile(
+        current,
+        known,
+        new Set(state.bundle.manifest.indicators.map((i) => i.id)),
+      );
       return encodeProfile(pruned) === encodeProfile(current)
         ? current
         : pruned;
@@ -476,57 +532,61 @@ export function App() {
             }));
           }}
         />
-        <PresetPicker
-          presets={presets}
-          current={preset}
-          onChoose={(chosen) => {
-            setBeforePreset((before) => (preset ? before : profile));
-            setProfile(
-              fromPreset(profile, chosen, state.bundle.manifest.factors),
-            );
-          }}
-          onUndo={
-            beforePreset
-              ? () => {
-                  setProfile(
-                    undoPreset(
-                      profile,
-                      beforePreset,
-                      state.bundle.manifest.factors,
-                    ),
-                  );
-                  setBeforePreset(null);
-                }
-              : undefined
-          }
-        />
-        <FactorTree
-          factors={state.bundle.manifest.factors}
-          indicators={state.bundle.manifest.indicators}
-          extents={extents}
-          profile={profile}
-          layout={layout}
-          heading={!phone}
-          onChange={setProfile}
-          onLayout={(next) => {
-            setLayout(next);
-            saveLayout(next, browserStorage());
-          }}
-          onReset={() => {
-            setBeforeReset({ profile, beforePreset });
-            setProfile({ weights: {} });
-            setBeforePreset(null);
-          }}
-          onUndoReset={
-            beforeReset
-              ? () => {
-                  setProfile(beforeReset.profile);
-                  setBeforePreset(beforeReset.beforePreset);
-                  setBeforeReset(null);
-                }
-              : undefined
-          }
-        />
+        <div data-guide="start-from">
+          <PresetPicker
+            presets={presets}
+            current={preset}
+            onChoose={(chosen) => {
+              setBeforePreset((before) => (preset ? before : profile));
+              setProfile(
+                fromPreset(profile, chosen, state.bundle.manifest.factors),
+              );
+            }}
+            onUndo={
+              beforePreset
+                ? () => {
+                    setProfile(
+                      undoPreset(
+                        profile,
+                        beforePreset,
+                        state.bundle.manifest.factors,
+                      ),
+                    );
+                    setBeforePreset(null);
+                  }
+                : undefined
+            }
+          />
+        </div>
+        <div data-guide="factors">
+          <FactorTree
+            factors={state.bundle.manifest.factors}
+            indicators={state.bundle.manifest.indicators}
+            extents={extents}
+            profile={profile}
+            layout={layout}
+            heading={!phone}
+            onChange={setProfile}
+            onLayout={(next) => {
+              setLayout(next);
+              saveLayout(next, browserStorage());
+            }}
+            onReset={() => {
+              setBeforeReset({ profile, beforePreset });
+              setProfile({ weights: {} });
+              setBeforePreset(null);
+            }}
+            onUndoReset={
+              beforeReset
+                ? () => {
+                    setProfile(beforeReset.profile);
+                    setBeforePreset(beforeReset.beforePreset);
+                    setBeforeReset(null);
+                  }
+                : undefined
+            }
+          />
+        </div>
         <div className="mt-4 border-t border-rule pt-3">
           <ModeSwitch
             mode={profile.mode ?? "mean"}
@@ -560,21 +620,32 @@ export function App() {
   return (
     <div className="flex h-dvh flex-col">
       <header className="border-b border-rule px-4 py-2">
-        <h1 className="text-[20px] font-semibold leading-[1.15]">
-          Livability Atlas
-          {/* The project's mark: a square full stop in its accent (DESIGN.md). */}
-          <span
-            aria-hidden="true"
-            className="ml-[0.1em] inline-block size-[0.22em] bg-[var(--accent)]"
-          />
-        </h1>
+        <div className="flex items-center justify-between gap-4">
+          <h1 className="text-[20px] font-semibold leading-[1.15]">
+            Livability Atlas
+            {/* The project's mark: a square full stop in its accent (DESIGN.md). */}
+            <span
+              aria-hidden="true"
+              className="ml-[0.1em] inline-block size-[0.22em] bg-[var(--accent)]"
+            />
+          </h1>
+          {state.status === "ready" && (
+            <button
+              type="button"
+              className="shrink-0 text-sm underline"
+              onClick={() => setGuideStep(0)}
+            >
+              How it works
+            </button>
+          )}
+        </div>
         {state.status === "failed" && (
           <p role="alert" className="text-sm font-medium text-ink">
             The map data could not be loaded. Try again in a moment.
           </p>
         )}
       </header>
-      <main ref={mapArea} className="relative min-h-0 flex-1">
+      <main ref={mapArea} data-guide="map" className="relative min-h-0 flex-1">
         <HexMap
           // The basemap is painted for one theme, so a new theme makes a new map.
           key={scheme}
@@ -718,6 +789,25 @@ export function App() {
             spread={spread}
             topMarked={!viewName && top.length > 0}
             leftOut={leftOut}
+          />
+        )}
+        {guideStep !== null && (
+          <Guide
+            step={guideStep}
+            steps={GUIDE_STEPS}
+            phone={phone}
+            onNext={() =>
+              setGuideStep((now) =>
+                now === null ? null : Math.min(now + 1, GUIDE_STEPS.length - 1),
+              )
+            }
+            onBack={() =>
+              setGuideStep((now) =>
+                now === null ? null : Math.max(now - 1, 0),
+              )
+            }
+            onSkip={endGuide}
+            onDone={endGuide}
           />
         )}
       </main>

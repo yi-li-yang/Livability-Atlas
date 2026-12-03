@@ -60,6 +60,16 @@ To move one: change the constant, run `just data london`, read `qa.md`, look at 
 
 On the owner's computer, a refresh with `ATLAS_TRAVEL_DATE` set asks the Journey Planner afresh. The TfL timetables it kept earlier stay as they were, so a local refresh mixes two days. A refresh on GitHub starts with nothing kept, so this does not happen there.
 
+## The supermarket rule
+
+`supermarket-walk` picks the supermarkets (280 m² or more) by name, with a rule in `pipeline/src/atlas/indicators/supermarkets.py`, so every build, the unattended refresh included, uses the same method. GEOLYTIX Retail Points gives each chain store's size band, and checks the rule by hand, with each manual update and when Overture's release moves:
+
+1. Download the newest Retail Points zip from GEOLYTIX's blog post "Supermarket Retail Points" (a Google Drive link) into `data/raw/`.
+2. Run `just grocery-check data/raw/<the zip>`. It needs London's places in the data folder, and fetches them if they are missing.
+3. It prints how many of GEOLYTIX's larger stores the rule finds (aim 85%) and how many of the rule's supermarkets are larger stores (aim 90%), with the names behind each miss. If either is below its aim, fix the lists in `supermarkets.py`, run it again, and set `CHECKED_AGAINST` to the release.
+
+The first run, on v49 (September 2026), found 86.3% and was right for 95.2%. It also lists the supermarkets that are not a large chain, which GEOLYTIX cannot check: look at their names. The rest of the misses are the larger stores among small-format names, such as a large Tesco Express or Co-op, which no name can tell apart.
+
 ## NO₂ and PM2.5
 
 The LAEI and Defra's background maps are marked `public: false`, so the public build leaves out NO₂ and PM2.5 (D07). When the GLA Air Quality Team and Defra confirm an open licence, set `public: true` with the licence and its check date, run `just data london`, and let the next refresh publish it. A local build with them is `atlas build london --local-only`, which is never published.
