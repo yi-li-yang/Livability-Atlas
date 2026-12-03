@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/Livability-Atlas/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- The visual system's faces (visual-preference 1.0.0, web/fonts.css): Albert Sans for text, IBM Plex Mono for numbers. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"
+    />
+    <!-- What search engines, share previews and AI agents read: none of them run the app. The live
+         address is written in full, because a share preview needs an absolute link.
+         e2e/search.spec.ts checks these tags in the built page. -->
+    <title>Livability Atlas: find the London area that fits your life</title>
+    <meta
+      name="description"
+      content="Find the London area that fits how you live: your stage of life, your routine and what matters most, from rent and schools to green space and commute."
+    />
+    <link rel="canonical" href="https://yi-li-yang.github.io/Livability-Atlas/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Livability Atlas" />
+    <meta property="og:locale" content="en_GB" />
+    <meta property="og:url" content="https://yi-li-yang.github.io/Livability-Atlas/" />
+    <meta property="og:title" content="Livability Atlas: find the London area that fits your life" />
+    <meta
+      property="og:description"
+      content="A free map that scores every part of Greater London by how you live and what you put first. It runs in your browser, on open data."
+    />
+    <meta property="og:image" content="https://yi-li-yang.github.io/Livability-Atlas/preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="A map of London in small hexagons, coloured by a score built from one person's priorities, with the ten best areas numbered"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Livability Atlas: find the London area that fits your life" />
+    <meta
+      name="twitter:description"
+      content="A free map that scores every part of Greater London by how you live and what you put first. It runs in your browser, on open data."
+    />
+    <meta name="twitter:image" content="https://yi-li-yang.github.io/Livability-Atlas/preview.png" />
+    <meta
+      name="twitter:image:alt"
+      content="A map of London in small hexagons, coloured by a score built from one person's priorities, with the ten best areas numbered"
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "@id": "https://yi-li-yang.github.io/Livability-Atlas/#app",
+            "name": "Livability Atlas",
+            "url": "https://yi-li-yang.github.io/Livability-Atlas/",
+            "description": "A free map that helps you find the London area that fits your life. You say how you live, your stage of life and what you put first, and it scores every part of Greater London for you, from rent and schools to green space, safety and the travel time to your own places.",
+            "applicationCategory": "LifestyleApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "Runs in a web browser with JavaScript and WebGL",
+            "inLanguage": "en-GB",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "GBP" },
+            "areaServed": { "@type": "AdministrativeArea", "name": "Greater London" },
+            "image": "https://yi-li-yang.github.io/Livability-Atlas/preview.png",
+            "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+            "author": { "@id": "https://github.com/yi-li-yang#person" },
+            "sameAs": "https://github.com/yi-li-yang/Livability-Atlas",
+            "isBasedOn": { "@id": "https://yi-li-yang.github.io/Livability-Atlas/#data" }
+          },
+          {
+            "@type": "Dataset",
+            "@id": "https://yi-li-yang.github.io/Livability-Atlas/#data",
+            "name": "Livability Atlas: London data bundle",
+            "description": "Measured indicators of how it is to live in each of about 16,700 small hexagonal cells covering Greater London: housing and cost, transport, daily amenities, environment, natural hazards, safety, health care, education, community, culture and leisure, work, broadband and more. Built from open public datasets (ONS, TfL, NHS, Department for Education, Environment Agency, police.uk, HM Land Registry, OpenStreetMap and others), each under its own licence (mostly the Open Government Licence v3.0, and ODbL for OpenStreetMap; the factor catalogue lists every one), by an open-source pipeline that checks every build.",
+            "url": "https://yi-li-yang.github.io/Livability-Atlas/",
+            "creator": { "@id": "https://github.com/yi-li-yang#person" },
+            "license": [
+              "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+              "https://opendatacommons.org/licenses/odbl/1-0/"
+            ],
+            "isAccessibleForFree": true,
+            "inLanguage": "en-GB",
+            "spatialCoverage": {
+              "@type": "Place",
+              "name": "Greater London, United Kingdom",
+              "geo": { "@type": "GeoShape", "box": "51.28 -0.51 51.70 0.34" }
+            },
+            "keywords": ["London", "neighbourhoods", "livability", "housing", "open data", "H3"],
+            "distribution": {
+              "@type": "DataDownload",
+              "contentUrl": "https://yi-li-yang.github.io/Livability-Atlas/bundles/london/latest.json",
+              "encodingFormat": "application/json",
+              "description": "Names the newest bundle version. The bundle itself is in bundles/london/<version>/: manifest.json and Parquet files."
+            }
+          },
+          {
+            "@type": "Person",
+            "@id": "https://github.com/yi-li-yang#person",
+            "name": "Yili Yang",
+            "url": "https://github.com/yi-li-yang"
+          }
+        ]
+      }
+    </script>
+    <!-- The text below shows before the app loads, and to anyone who does not run it. -->
+    <style>.atlas-about{color:#e8e7e3;max-width:40rem;margin:0 auto;padding:3rem 1rem;font-family:Albert Sans,system-ui,sans-serif;line-height:1.5}.atlas-about h1{font-size:2rem;font-weight:600}.atlas-about h2{font-size:1.25rem;font-weight:600}body:has(.atlas-about){background:#141413;margin:0}@media (prefers-color-scheme:light){.atlas-about{color:#1b1c1a}body:has(.atlas-about){background:#f4f2f0}}</style>
+    <script type="module" crossorigin src="/Livability-Atlas/assets/index-Ckq0pHnB.js"></script>
+    <link rel="modulepreload" crossorigin href="/Livability-Atlas/assets/array-utils-flat-BL8Cekj1.js">
+    <link rel="modulepreload" crossorigin href="/Livability-Atlas/assets/get-attribute-from-layouts-Dd2gixpo.js">
+    <link rel="modulepreload" crossorigin href="/Livability-Atlas/assets/expression-C4x9yiMU.js">
+    <link rel="stylesheet" crossorigin href="/Livability-Atlas/assets/index-BEXPnVkt.css">
+  </head>
+  <body>
+    <div id="root">
+      <main class="atlas-about">
+        <h1>Livability Atlas</h1>
+        <p>
+          <strong>Find the London area that fits your life.</strong> Tell the map how you live,
+          your stage of life and what you put first. It scores every part of Greater London for
+          you, on a grid of about 16,700 small hexagons. The best areas light up, a list names them, and
+          every score explains itself.
+        </p>
+        <p>
+          It is free and it runs in your browser: your preferences and your places stay on your
+          device. Start from a family with children, a renter who works in the centre, a retired
+          person or a student, then change what matters to you. The data comes from open public
+          datasets, such as the ONS, TfL, the NHS, the Environment Agency, police.uk and
+          OpenStreetMap.
+        </p>
+        <h2>What it measures</h2>
+        <ul>
+          <li>Housing and cost: rent, the cost of buying, council tax and energy efficiency</li>
+          <li>Transport: stations, Tube, rail and bus lines, night services, cycling, and the travel time to your own places</li>
+          <li>Daily amenities: groceries, pharmacies, cafés, gyms, libraries and restaurants</li>
+          <li>Environment: green space, tree cover, water nearby, and road, rail and aircraft noise</li>
+          <li>Safety and hazards: crime, road collisions and flood risk</li>
+          <li>Health care and education: GPs, dentists, A&amp;E, nurseries, schools and their results</li>
+          <li>Community, culture and work: diversity, community spaces, venues, nightlife, jobs and broadband</li>
+        </ul>
+        <noscript><p>The map needs JavaScript and WebGL.</p></noscript>
+      </main>
+    </div>
+  </body>
+</html>
