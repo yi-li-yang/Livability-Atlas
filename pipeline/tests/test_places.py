@@ -189,9 +189,18 @@ class TestCategoryAndBrand:
         assert grocery["category"].tolist() == ["convenience_store", "supermarket"]
         assert [b if isinstance(b, str) else None for b in grocery["brand"]] == [None, "Lidl"]
 
-    def test_a_twin_keeps_the_overture_category(self):
-        found = places.pool(
-            overture(("Tesco Express", "convenience_store", 0, 0)),
-            osm(("Tesco Express", "shop", "supermarket", 10, 0)),
+    def test_a_twin_keeps_the_overture_category_and_the_other_ones_details(self):
+        shops = osm(
+            ("M&S Foodhall", "shop", "supermarket", 10, 0), ("Lidl", "shop", "supermarket", 900, 0)
         )
-        assert found["grocery"]["category"].tolist() == ["convenience_store"]
+        shops["brand"] = ["Marks & Spencer", "Lidl"]
+        found = places.pool(overture(("M&S Simply Food", "convenience_store", 0, 0)), shops)
+        grocery = found["grocery"]
+        assert grocery["category"].tolist() == ["convenience_store", "supermarket"]
+
+        def text(column: str) -> list[str | None]:
+            return [v if isinstance(v, str) else None for v in grocery[column]]
+
+        assert text("twin_name") == ["M&S Foodhall", None]
+        assert text("twin_category") == ["supermarket", None]
+        assert text("twin_brand") == ["Marks & Spencer", None]

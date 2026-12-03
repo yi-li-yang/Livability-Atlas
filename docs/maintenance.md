@@ -68,7 +68,7 @@ On the owner's computer, a refresh with `ATLAS_TRAVEL_DATE` set asks the Journey
 2. Run `just grocery-check data/raw/<the zip>`. It needs London's places in the data folder, and fetches them if they are missing.
 3. It prints how many of GEOLYTIX's larger stores the rule finds (aim 85%) and how many of the rule's supermarkets are larger stores (aim 90%), with the names behind each miss. If either is below its aim, fix the lists in `supermarkets.py`, run it again, and set `CHECKED_AGAINST` to the release.
 
-The first run, on v49 (September 2026), found 86.4% and was right for 92.9%. The rest of the misses are the larger stores among small-format names, such as a large Tesco Express or Co-op, which no name can tell apart.
+The first run, on v49 (September 2026), found 86.3% and was right for 95.2%. It also lists the supermarkets that are not a large chain, which GEOLYTIX cannot check: look at their names. The rest of the misses are the larger stores among small-format names, such as a large Tesco Express or Co-op, which no name can tell apart.
 
 ## NO₂ and PM2.5
 

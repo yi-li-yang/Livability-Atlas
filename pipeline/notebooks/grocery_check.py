@@ -103,14 +103,7 @@ def main(path: Path, data_dir: Path) -> int:
         openstreetmap.places(data_dir, "london"),
     )
     groceries = found["grocery"]
-    rule = np.array(
-        [
-            supermarkets.is_supermarket(c if isinstance(c, str) else None, n, b)
-            for c, n, b in zip(
-                groceries["category"], groceries["name"], groceries["brand"], strict=True
-            )
-        ]
-    )
+    rule = np.array(supermarkets.supermarket_mask(groceries))
     twin = match(stores, groceries)
     matched = twin >= 0
     print(f"GEOLYTIX stores in Greater London: {len(stores)}; pooled groceries: {len(groceries)}")
@@ -139,6 +132,22 @@ def main(path: Path, data_dir: Path) -> int:
     names = groceries.loc[judged.loc[~judged["large"], "grocery"], "name"]
     print("  their pooled names:", names.value_counts().head(15).to_dict())
 
+    chains = np.array(
+        [
+            bool(
+                supermarkets.LARGE_CHAINS.search(
+                    f"{supermarkets._words(n)} {supermarkets._words(b)}"
+                )
+            )
+            for n, b in zip(groceries["name"], groceries["brand"], strict=True)
+        ]
+    )
+    independent = rule & ~chains
+    print(
+        f"independents: {int(independent.sum())} of the rule's {int(rule.sum())} supermarkets are "
+        "not a large chain (GEOLYTIX cannot check them); the commonest names:",
+        groceries.loc[independent, "name"].value_counts().head(15).to_dict(),
+    )
     print(f"the rule's lists were last checked against {supermarkets.CHECKED_AGAINST}")
     passed = found_share >= AIM_FOUND and right_share >= AIM_RIGHT
     print(

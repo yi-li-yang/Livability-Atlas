@@ -116,8 +116,9 @@ def located(
 def pool(overture: pd.DataFrame, osm: pd.DataFrame) -> dict[str, pd.DataFrame]:
     """The places of each kind, from both sources, as tables with `Easting`, `Northing`, `name`,
     `cuisine` (restaurants only; missing where unknown), `category` (Overture's category, or
-    OpenStreetMap's `shop`, `amenity` or `leisure` value) and `brand` (OpenStreetMap's only).
-    Kinds with no place are left out."""
+    OpenStreetMap's `shop`, `amenity` or `leisure` value) and `brand` (OpenStreetMap's only), and
+    `twin_name`, `twin_category` and `twin_brand`: those of the OpenStreetMap place that was the
+    same place and left out (None where there was none). Kinds with no place are left out."""
     rows = []
     for source, frame in (("overture", overture), ("osm", osm)):
         if frame.empty:
@@ -172,6 +173,7 @@ def _without_duplicates(group: pd.DataFrame) -> pd.DataFrame:
     xy = np.column_stack([group["Easting"].to_numpy(), group["Northing"].to_numpy()])
     names = [tokens(n) for n in group["name"]]
     drop = np.zeros(len(group), dtype=bool)
+    twins = np.full(len(group), -1)
     if len(first) and len(second):
         tree = KDTree(xy[first])
         for j, near in zip(second, tree.query_ball_point(xy[second], DUPLICATE), strict=True):
@@ -179,9 +181,15 @@ def _without_duplicates(group: pd.DataFrame) -> pd.DataFrame:
             if twin is None:
                 continue
             drop[j] = True
+            twins[twin] = j
             if cuisine[twin] is None:
                 cuisine[twin] = cuisine[j]
     keep = ~drop
+
+    def of_twin(column: str) -> np.ndarray:
+        values = np.array(group[column].tolist() + [None], dtype=object)
+        return values[twins[keep]]  # -1 picks the None at the end
+
     return pd.DataFrame(
         {
             "Easting": xy[keep, 0],
@@ -190,5 +198,8 @@ def _without_duplicates(group: pd.DataFrame) -> pd.DataFrame:
             "cuisine": np.array(cuisine, dtype=object)[keep],
             "category": np.array(group["category"].tolist(), dtype=object)[keep],
             "brand": np.array(group["brand"].tolist(), dtype=object)[keep],
+            "twin_name": of_twin("name"),
+            "twin_category": of_twin("category"),
+            "twin_brand": of_twin("brand"),
         }
     )

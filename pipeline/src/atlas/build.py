@@ -3,9 +3,9 @@
 London so far has the service level (PTAL), the crime rates of Safety, the flood shares of
 Natural hazards, the walks to a station, a school, a GP practice and a park, the air quality, the
 noise, the rent and council tax of the borough, the broadband and 5G, and the amenities: the walks
-to a grocery, a pharmacy, a gym and a library, and the cafés, restaurants, cuisines and food
-hygiene near each cell. Each indicator that arrives later adds its columns here, through the
-factor recipe.
+to a supermarket, a pharmacy, a gym and a library, and the grocery shops, cafés, restaurants,
+cuisines and food hygiene near each cell. Each indicator that arrives later adds its columns here,
+through the factor recipe.
 """
 
 from collections.abc import Mapping, Sequence
