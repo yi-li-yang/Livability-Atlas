@@ -2,7 +2,7 @@
 
 ## Now
 
-- **Livability Atlas is in maintenance mode (D27).** It is a London map: "find the London area that fits your life". No new features, factors or regions are planned. [maintenance.md](maintenance.md) says what runs, what each failure means and what to do; the backlog keeps the ideas for a later change of mind.
+- **Livability Atlas is in maintenance mode (D27).** It is a London map: "find the London area that fits your life". No new features, factors or regions are planned, except small changes that answer the feedback of people who use it, with the owner's go-ahead (2026-12-03: a first-visit guide, and Groceries by choice and a supermarket). [maintenance.md](maintenance.md) says what runs, what each failure means and what to do; the backlog keeps the ideas for a later change of mind.
 - **Phase 1 is done** (2026-11-29). Its last criterion closed when NO₂ and PM2.5 left the public build, because the licences of the LAEI and Defra's background maps are unconfirmed (D07: `public: false`; `atlas build --local-only` keeps them on the owner's computer and is never published). The live site has the public bundle `01eb396a5f73` (QA: 87 checks, 2 warnings, 0 failed), published on 2026-11-29 with the owner's go-ahead.
 - **What runs by itself:** CI on every pull request, with a ruleset on `main` that requires it; the site after every merge and once a month; Dependabot once a quarter, merged when CI passes; the data refresh once a quarter (1 January, April, July and October), which publishes a bundle only if its QA report passes against the live one; and a monthly check that keeps the schedules on and that the site and every dataset's address answer. A failure e-mails the owner and keeps one open issue.
 - **The QA report stops a build that moved far from the previous one** (#144): the cells change, a measure loses 5 points or more of its cells with a value, or its median moves by 25% or more (against the spread, for values that cross zero). `--accept-changes` passes a move that is meant.
@@ -13,10 +13,11 @@
 
 Nothing is planned. What the owner may still do:
 
-1. Set the repository secrets `EPC_TOKEN` (needed by the data refresh) and `TFL_APP_KEY` (recommended), as [maintenance.md](maintenance.md#secrets-and-settings) says.
-2. Add the site to Google Search Console, verify it with a meta tag, and submit `sitemap.xml` (the spec of #141 has the steps).
-3. Ask the GLA Air Quality Team and Defra to confirm the licences of the LAEI and the background maps; then NO₂ and PM2.5 can return to the public build.
-4. Optionally, ask TfL's WebCAT team for newer PTAL data (the open release is from 2015).
+1. **Publish a bundle with the new Groceries:** on GitHub, Actions → Data refresh → Run workflow, with "accept_changes" ticked. Until then the site has the new app with the old bundle, so Groceries is still the walk to the nearest shop. Without it, the refresh of 1 January fails its change check, because `groceries` is gone and two measures are new.
+2. Set the repository secrets `EPC_TOKEN` (needed by the data refresh) and `TFL_APP_KEY` (recommended), as [maintenance.md](maintenance.md#secrets-and-settings) says.
+3. Add the site to Google Search Console, verify it with a meta tag, and submit `sitemap.xml` (the spec of #141 has the steps).
+4. Ask the GLA Air Quality Team and Defra to confirm the licences of the LAEI and the background maps; then NO₂ and PM2.5 can return to the public build.
+5. Optionally, ask TfL's WebCAT team for newer PTAL data (the open release is from 2015).
 
 ## Blocked
 
@@ -61,6 +62,11 @@ Status: `todo`, `in progress`, `PR open`, `merged`, `deferred`. **Order of work 
 | 5 | Across-cities scale: global-tier baseline, Governance and rights, country adapters | not planned (London only, D27) | |
 
 ## Log
+
+### 2026-12-03
+
+- **Feedback from the owner's colleagues, answered** (D27 now allows small changes from feedback, with the owner's go-ahead). Two specs and plans: [first-visit guide](specs/2026-12-03-first-visit-guide.md), [groceries](specs/2026-12-03-grocery-choice.md).
+- **Groceries by choice and a supermarket.** A colleague lives near one Tesco Express and nothing else, and scored high: Groceries was the walk to the nearest grocery of any size. Groceries is now a sub-factor of two equal parts, both counted at the start: `grocery-choice`, the grocery shops within a 10-minute walk on a log region ramp, and `supermarket-walk`, the walk to the nearest supermarket of 280 m² or more (the Sunday Trading line), on the CIHT ramp of 15 to 5 minutes. A name rule (`indicators/supermarkets.py`) picks the supermarkets, because Overture files most chain stores as `grocery_store` whatever their size. Checked by hand against GEOLYTIX Retail Points v49 (`just grocery-check`): 94.7% of its 2,057 London stores are in the pooled places, the rule finds 86.4% of the larger ones and 92.9% of its supermarkets are larger ones; the misses are large stores with small-format names (a big Tesco Express), which no name can tell. GEOLYTIX's Open Data License joined D07's list. On real London data: Soho has 111 grocery shops and a supermarket 1.6 minutes away; the median cell has 4 shops and a supermarket 13.3 minutes away; a cell with one shop scores about 16 on Groceries, where it scored up to 100 before. A golden case pins the arithmetic in both engines; a QA fact checks Soho and the share of cells with one shop or none (35%); old hard limits on `groceries` are dropped. The Geofabrik extract would not download here, so the check used openstreetmap.fr's copy of the same Greater London extract.
 
 ### 2026-11-29
 
