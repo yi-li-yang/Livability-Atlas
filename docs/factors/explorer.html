@@ -802,18 +802,87 @@ factors:
         children:
           - id: groceries
             name: Groceries
-            description: Walking minutes to the nearest supermarket, convenience shop or greengrocer.
+            description: >-
+              How many grocery shops are within an easy walk, and how far the
+              nearest supermarket is.
             default_weight: 3
             starts_counted: true
+            scales: [within-city]
+            children:
+              - id: grocery-choice
+                name: Grocery shops nearby
+                description: >-
+                  The number of supermarkets, convenience shops, grocery stores
+                  and greengrocers within a 10-minute walk.
+                default_weight: 3
+                status: built
+                unit: shops
+                preference_type: fixed
+                curve: {shape: region-ramp, better: higher, log: true, offset: 1}
+                curve_reason: >-
+                  No standard says how many grocery shops are enough, so the
+                  ends of the ramp come from the region's own counts (D25): none
+                  scores 0, and the top end leaves out the few busiest cells.
+                  The counts are skewed, so the score follows the log of the
+                  count plus one: the first few count most, and one shop alone
+                  scores low (users' feedback, 2026-12-03: one small shop
+                  nearby is not a good choice of groceries).
+                evidence_type: direct
+                comparable_across_regions: true
+                method: >-
+                  The number of grocery shops (supermarkets, convenience shops,
+                  grocery stores and greengrocers) within a 10-minute walk along
+                  streets and paths: 800 m at 4.8 km/h, the walking distance
+                  CIHT calls acceptable for trips other than commuting. Places
+                  come from Overture (leaving out those it marks permanently
+                  closed) and OpenStreetMap together, counting a place once
+                  when both list it. Spike S6 found that the two together match
+                  76% of the Food Standards Agency's supermarkets and
+                  convenience shops by name within 100 m, a lower bound, since
+                  the register holds legal names.
+                datasets: &place-datasets [overture-places, openstreetmap]
+              - id: supermarket-walk
+                name: Walk to a supermarket
+                description: >-
+                  Walking minutes to the nearest supermarket, leaving out
+                  convenience shops such as a Tesco Express or a Sainsbury's
+                  Local.
+                default_weight: 3
+                status: built
+                unit: minutes on foot
+                preference_type: fixed
+                curve: {shape: ramp, t0: 15, t1: 5}
+                curve_reason: &walk-to-amenity-reason >-
+                  1 within 5 minutes and 0 at 15 minutes: about 400 m and 1,200 m
+                  at 4.8 km/h, the desirable and the preferred maximum walking
+                  distances for trips other than commuting in Table 3.2 of the
+                  CIHT's Guidelines for Providing for Journeys on Foot (2000).
+                evidence_type: direct
+                comparable_across_regions: true
+                method: >-
+                  The walking time along streets and paths from the hex cell's
+                  centre to the nearest supermarket, at 4.8 km/h. A supermarket
+                  is a grocery store of 280 m² or more, the line of the Sunday
+                  Trading Act 1994 and of GEOLYTIX's smallest size band. The
+                  places name no size, so a rule reads their category, name and
+                  brand: a place that Overture or OpenStreetMap calls a
+                  supermarket counts, unless its name marks a small format (a
+                  Tesco Express, a Sainsbury's Local, a Co-op and the like); a
+                  name that marks a large format (a Tesco Extra, a superstore)
+                  counts whatever its category. The rule is checked by hand
+                  against GEOLYTIX Retail Points, which gives each store's size
+                  band. Places come from Overture (leaving out those it marks
+                  permanently closed) and OpenStreetMap together.
+                datasets: *place-datasets
+          - id: pharmacies
+            name: Pharmacies
+            description: Walking minutes to the nearest pharmacy.
+            default_weight: 3
             status: built
             unit: minutes on foot
             preference_type: fixed
             curve: {shape: ramp, t0: 15, t1: 5}
-            curve_reason: &walk-to-amenity-reason >-
-              1 within 5 minutes and 0 at 15 minutes: about 400 m and 1,200 m
-              at 4.8 km/h, the desirable and the preferred maximum walking
-              distances for trips other than commuting in Table 3.2 of the
-              CIHT's Guidelines for Providing for Journeys on Foot (2000).
+            curve_reason: *walk-to-amenity-reason
             evidence_type: direct
             comparable_across_regions: true
             method: &walk-to-amenity-method >-
@@ -828,19 +897,6 @@ factors:
               the Food Standards Agency's supermarkets and convenience shops by
               name within 100 m (Overture 67%, OpenStreetMap 61%), a lower
               bound, since the register holds legal names.
-            datasets: &place-datasets [overture-places, openstreetmap]
-          - id: pharmacies
-            name: Pharmacies
-            description: Walking minutes to the nearest pharmacy.
-            default_weight: 3
-            status: built
-            unit: minutes on foot
-            preference_type: fixed
-            curve: {shape: ramp, t0: 15, t1: 5}
-            curve_reason: *walk-to-amenity-reason
-            evidence_type: direct
-            comparable_across_regions: true
-            method: *walk-to-amenity-method
             datasets: *place-datasets
           - id: cafes
             name: Cafés
@@ -3208,6 +3264,30 @@ datasets:
       others. Copyright 2024 Foursquare Labs, Inc. All rights reserved.
     tells:
       - Shops, cafés, restaurants, gyms, libraries and other places, each with a category and often a brand
+
+  - id: geolytix-retail-points
+    name: GEOLYTIX Retail Points
+    publisher: GEOLYTIX
+    url: https://geolytix.com/blog/supermarket-retail-points/
+    tier: country
+    area: Great Britain
+    resolution: points, one for each grocery store, with its fascia and size band
+    date: quarterly; v49 (September 2026) used
+    licence: LicenseRef-GEOLYTIX-Open-Data
+    licence_checked: 2026-12-03
+    commercial_use: true
+    licence_note: >-
+      The download holds "GEOLYTIX Retail Points Open Data License" (version 6,
+      September 2021), which takes the Open Government Licence's terms: copy,
+      publish, distribute, adapt and use commercially, with attribution and a
+      link to the licence where possible. Its README says CC0. No bundle holds
+      the data: it is used by hand, to check the rule that tells a supermarket
+      from a convenience shop (pipeline/notebooks/grocery_check.py).
+    attribution: >-
+      Retail Points © GEOLYTIX copyright and database right. Contains public
+      sector information licensed under the Open Government Licence v3.0.
+    tells:
+      - Each grocery store's fascia (such as Tesco Express or Tesco Extra) and size band, from 280 m² up
 
   - id: fsa-food-hygiene-ratings
     name: Food Hygiene Rating Scheme ratings (Food Standards Agency)
