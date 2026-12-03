@@ -1,6 +1,6 @@
 # Groceries: choice, and a real supermarket
 
-Status: approaches approved by the owner on 2026-12-03 (G1 with GEOLYTIX as the check). This document waits for their approval.
+Status: approved by the owner on 2026-12-03 (G1, with GEOLYTIX as the check; a supermarket is 280 m² or more; the two parts weigh the same).
 
 ## The problem
 
@@ -40,6 +40,8 @@ The owner's rule: a high score means **many grocery shops, close by**. One shop,
 - **`grocery-choice`** counts every grocery place (supermarkets, grocery stores, convenience shops, greengrocers: today's kind `grocery`) within a 10-minute walk along streets, with `amenities.counts_within_a_walk` and the shared `reach_of` searches.
 - **`supermarket-walk`** is the walk along streets to the nearest place of a new kind, `supermarket`, with `amenities.nearest_minutes`. The owner chose the walk over a straight line, as for every other walk to an amenity.
 
+**The two parts weigh the same (the owner's choice).** A cell with many small shops and no supermarket within 15 minutes scores about 50 on Groceries; in London such cells are few, and a user can move the two weights.
+
 A rough check of the reporter's case: if the region's top end is about 30 shops, one shop scores ln 2 / ln 31, about 0.2, and with no supermarket within 15 minutes the second child scores 0, so Groceries scores about 10 out of 100.
 
 ### What counts as a supermarket
@@ -47,7 +49,8 @@ A rough check of the reporter's case: if the region's top end is about 30 shops,
 A new module, `pipeline/src/atlas/indicators/supermarkets.py`, decides from a place's category, name and brand:
 
 - **A candidate:** Overture's `supermarket` (and `hypermarket` or another large-store category, if the kept table has one), or OpenStreetMap's `shop=supermarket`.
-- **Not a supermarket:** a candidate whose name or brand marks a convenience format, such as Tesco Express, Tesco Metro, Sainsbury's Local, Little Waitrose, Morrisons Daily, Asda Express, M&S Simply Food and the like. The list of such formats is a constant in the module, with a comment that names the GEOLYTIX release it was last checked against.
+- **The line (the owner's choice):** a supermarket has a sales area of 280 m² or more, the line of the Sunday Trading Act 1994 and GEOLYTIX's lowest size band. So Tesco Express, Sainsbury's Local and their like are not supermarkets, and Tesco Metro, most M&S Simply Food and the larger Little Waitrose are. In the check, GEOLYTIX's bands above the lowest are the supermarkets.
+- **Not a supermarket:** a candidate whose name or brand marks a convenience format, such as Tesco Express, Sainsbury's Local, Morrisons Daily, Asda Express, Co-op and the like (Tesco Metro, M&S Simply Food and Little Waitrose are left to the check, as their stores sit either side of the line). The list of such formats is a constant in the module, with a comment that names the GEOLYTIX release it was last checked against.
 - **A supermarket despite its category:** a `convenience_store` or `grocery_store` whose name is a full-size format (for example "Tesco Extra" or "Superstore"), if the check below shows such cases.
 
 A place that both sources list counts once, by the pooling rule that already exists (`places.pool`, 50 m and shared words). The places table must carry the name and brand that the rule reads. OpenStreetMap's table keeps both. Whether the pooled table keeps Overture's names and brands is for the builder to check.

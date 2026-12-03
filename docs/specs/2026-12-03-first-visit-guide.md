@@ -1,6 +1,6 @@
 # A short guide on the first visit
 
-Status: approaches approved by the owner on 2026-12-03 (T1, built by hand). This document waits for their approval.
+Status: approved by the owner on 2026-12-03 (T1, built by hand).
 
 ## The problem
 
