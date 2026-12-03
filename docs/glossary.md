@@ -86,6 +86,7 @@ When you add a term, put it in the part where it is used. A contributor term tha
 | Preset | A ready-made preference profile to start from | Family with children |
 | No weak spots | A way of scoring that lets a low score pull a factor down harder, so that one weak area cannot be made up for by strong ones | A cell with great schools and the worst air scores lower than with the default |
 | Stability of the top | How many of the best neighbourhoods stay among the best when the user's weights change a little | 8 of 10 stay when a weight moves by a fifth |
+| How it works | The button at the top of the page that shows the short guide again: four steps that point at the legend, what matters to you, Start from and the map. The guide shows by itself on a first visit, until the user skips or finishes it | "2 of 4: Tell it what matters to you." |
 
 ### Data and sources
 

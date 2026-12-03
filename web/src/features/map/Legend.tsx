@@ -226,6 +226,7 @@ export function Legend({
     <section
       aria-label="Legend"
       data-covers-map
+      data-guide="legend"
       className={
         phone
           ? "absolute left-2 right-2 top-2 z-10 bg-raised p-2 text-sm shadow-float"
