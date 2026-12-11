@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from atlas import fetch
 from atlas.datasets.countries.gb import fsa
 from atlas.indicators import amenities
 from atlas.spatial.grid import cell_centres_bng
@@ -12,8 +13,10 @@ SOHO = h3.latlng_to_cell(51.5136, -0.1337, 9)
 
 
 class Reply:
-    def __init__(self, payload):
+    def __init__(self, payload, status_code=200):
         self.payload = payload
+        self.status_code = status_code
+        self.headers: dict = {}
 
     def raise_for_status(self):
         return None
@@ -61,7 +64,7 @@ class TestFetch:
         self, tmp_path, monkeypatch
     ):
         calls = []
-        monkeypatch.setattr(fsa.requests, "get", self.fake_get(calls))
+        monkeypatch.setattr(fetch.requests, "get", self.fake_get(calls))
         path = fsa.fetch(tmp_path, "london")
         businesses = fsa.read_ratings(path)
         assert businesses["rating"].tolist() == [5]
@@ -70,18 +73,36 @@ class TestFetch:
     def test_businesses_awaiting_inspection_and_other_schemes_are_not_rated(
         self, tmp_path, monkeypatch
     ):
-        monkeypatch.setattr(fsa.requests, "get", self.fake_get([]))
+        monkeypatch.setattr(fetch.requests, "get", self.fake_get([]))
         businesses = fsa.read_ratings(fsa.fetch(tmp_path, "london"))
         assert businesses["rating"].tolist() == [5]
         assert businesses["lng"].tolist() == [-0.13]
 
     def test_the_file_is_fetched_once(self, tmp_path, monkeypatch):
         calls = []
-        monkeypatch.setattr(fsa.requests, "get", self.fake_get(calls))
+        monkeypatch.setattr(fetch.requests, "get", self.fake_get(calls))
         fsa.fetch(tmp_path, "london")
         first = len(calls)
         fsa.fetch(tmp_path, "london")
         assert len(calls) == first
+
+
+class TestSlowDown:
+    def test_a_borough_is_asked_again_when_the_api_says_slow_down(self, tmp_path, monkeypatch):
+        answers = iter([429, 200])
+        waits = []
+        good = TestFetch().fake_get([])
+
+        def get(url, headers, timeout, params=None):
+            if params and next(answers) == 429:
+                return Reply({}, status_code=429)
+            return good(url, headers, timeout, params)
+
+        monkeypatch.setattr(fetch.requests, "get", get)
+        monkeypatch.setattr(fetch.time, "sleep", waits.append)
+        businesses = fsa.read_ratings(fsa.fetch(tmp_path, "london"))
+        assert waits == [fetch.WAIT]
+        assert businesses["rating"].tolist() == [5]
 
 
 def street_through_soho() -> tuple[Network, float, float]:

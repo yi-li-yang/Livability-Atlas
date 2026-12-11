@@ -2,12 +2,16 @@ import json
 
 import pytest
 
+from atlas import fetch
 from atlas.datasets.countries.gb import arcgis
 
 BOUNDS = (500000.0, 150000.0, 560000.0, 200000.0)
 
 
 class Reply:
+    status_code = 200
+    headers: dict = {}
+
     def __init__(self, body: dict):
         self.body = body
 
@@ -29,7 +33,7 @@ def serve(monkeypatch, pages: list[dict]) -> list[dict]:
         asked.append({"url": url, **params})
         return Reply(pages.pop(0))
 
-    monkeypatch.setattr(arcgis.requests, "get", fake_get)
+    monkeypatch.setattr(fetch.requests, "get", fake_get)
     return asked
 
 
@@ -55,7 +59,7 @@ def test_it_follows_the_pages_until_the_service_has_sent_everything(tmp_path, mo
 def test_a_file_already_kept_is_not_fetched_again(tmp_path, monkeypatch):
     serve(monkeypatch, [{"features": [feature("A")]}])
     first = arcgis.fetch_features(tmp_path, "msoa", "https://example/query", "CODE", BOUNDS)
-    monkeypatch.setattr(arcgis.requests, "get", lambda *a, **k: pytest.fail("asked again"))
+    monkeypatch.setattr(fetch.requests, "get", lambda *a, **k: pytest.fail("asked again"))
     assert arcgis.fetch_features(tmp_path, "msoa", "https://example/query", "CODE", BOUNDS) == first
 
 
@@ -72,7 +76,7 @@ def test_a_failed_download_leaves_no_file(tmp_path, monkeypatch):
     def broken(url, params, timeout):
         raise RuntimeError("the service is down")
 
-    monkeypatch.setattr(arcgis.requests, "get", broken)
+    monkeypatch.setattr(fetch.requests, "get", broken)
     with pytest.raises(RuntimeError):
         arcgis.fetch_features(tmp_path, "msoa", "https://example/query", "CODE", BOUNDS)
     assert not list((tmp_path / "raw" / "census").glob("*"))

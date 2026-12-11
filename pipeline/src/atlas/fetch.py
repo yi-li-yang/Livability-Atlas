@@ -1,11 +1,37 @@
 """Downloads raw data into `data/raw`, caching each file with its checksum beside it."""
 
 import hashlib
+import time
 from pathlib import Path
+from typing import Any
 
 import requests
 
 CHUNK = 1 << 20
+RETRIES = 8  # tries of one request when the service asks us to slow down or fails at its end
+WAIT = 30.0  # seconds before the first try again, longer each time after
+
+
+def get_patiently(url: str, **kwargs: Any) -> requests.Response:
+    """`requests.get`, waiting and trying again when the service asks us to slow down (429), fails
+    at its end (500 and above) or cannot be reached. The wait is the one the service names in
+    Retry-After, or else grows with each try. What still fails after the last try is raised."""
+    attempt = 0
+    while True:
+        last = attempt == RETRIES - 1
+        try:
+            reply = requests.get(url, **kwargs)
+        except (requests.ConnectionError, requests.Timeout):
+            if last:
+                raise
+            named = ""
+        else:
+            if not (reply.status_code == 429 or reply.status_code >= 500) or last:
+                reply.raise_for_status()
+                return reply
+            named = reply.headers.get("Retry-After", "")
+        attempt += 1
+        time.sleep(float(named) if named.isdigit() else WAIT * attempt)
 
 
 def _sha256(path: Path) -> str:
@@ -30,11 +56,9 @@ def download(url: str, target: Path) -> str:
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_name(target.name + ".part")
     try:
-        with requests.get(url, stream=True, timeout=120) as reply:
-            reply.raise_for_status()
-            with partial.open("wb") as file:
-                for chunk in reply.iter_content(CHUNK):
-                    file.write(chunk)
+        with get_patiently(url, stream=True, timeout=120) as reply, partial.open("wb") as file:
+            for chunk in reply.iter_content(CHUNK):
+                file.write(chunk)
         partial.replace(target)
     finally:
         partial.unlink(missing_ok=True)

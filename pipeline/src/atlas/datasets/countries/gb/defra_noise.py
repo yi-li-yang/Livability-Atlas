@@ -11,21 +11,19 @@ that `pack` made on a computer the service answers (D28).
 """
 
 import tarfile
-import time
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import rasterio
-import requests
+
+from atlas.fetch import get_patiently
 
 TILE = 10_000  # metres: the size of a tile asked of the service
 ORIGIN = (3_000, 5_000)  # a corner of the tile grid: Greater London's tiles start at 503000, 155000
 PIXEL = 10.0
 FLOOR = 40.0  # the maps' cut-off: anything below counts as this
 HUGE = 1e30  # a value this large is the airport maps' "no value"
-RETRIES = 8  # tries of one tile when the service asks us to slow down or fails at its end
-WAIT = 30.0  # seconds before the first try again, longer each time after
 
 
 @dataclass(frozen=True)
@@ -64,9 +62,9 @@ def fetch(data_dir: Path, kind: str, bounds: tuple[float, float, float, float]) 
             path = folder / f"{kind}-laeq16-{x}-{y}.tif"
             if not path.exists():
                 folder.mkdir(parents=True, exist_ok=True)
-                reply = _get_tile(
+                reply = get_patiently(
                     source.wcs,
-                    {
+                    params={
                         "service": "WCS",
                         "version": "2.0.1",
                         "request": "GetCoverage",
@@ -74,6 +72,7 @@ def fetch(data_dir: Path, kind: str, bounds: tuple[float, float, float, float]) 
                         "format": "image/tiff",
                         "subset": [f"E({x},{x + TILE})", f"N({y},{y + TILE})"],
                     },
+                    timeout=300,
                 )
                 path.write_bytes(reply.content)
             paths.append(path)
@@ -88,22 +87,6 @@ def pack(paths: list[Path], out: Path) -> Path:
         for path in sorted(paths):
             archive.add(path, arcname=path.name)
     return out
-
-
-def _get_tile(url: str, params: dict) -> requests.Response:
-    """The service's answer for one tile, waiting and trying again when it asks us to slow down
-    (429) or fails at its end (500 and above). The wait is the one the service names in
-    Retry-After, or else grows with each try."""
-    attempt = 0
-    while True:
-        reply = requests.get(url, params=params, timeout=300)
-        refused = reply.status_code == 429 or reply.status_code >= 500
-        if not refused or attempt == RETRIES - 1:
-            reply.raise_for_status()
-            return reply
-        named = reply.headers.get("Retry-After", "")
-        attempt += 1
-        time.sleep(float(named) if named.isdigit() else WAIT * attempt)
 
 
 @dataclass
