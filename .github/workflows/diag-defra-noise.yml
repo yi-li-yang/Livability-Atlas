@@ -1,0 +1,29 @@
+# Temporary: does Defra's noise WCS refuse GitHub's runners by address or by User-Agent?
+# Runs only on pushes to this branch; the branch is deleted after the test and never merged.
+name: Diagnose Defra noise 429
+on:
+  push:
+    branches: [diag/defra-noise-user-agent]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask for one road-noise tile with different names
+        run: |
+          U='https://environment.data.gov.uk/spatialdata/road-noise-all-metrics-england-round-4/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageId=562c9d56-7c2d-4d42-83bb-578d6e97a517__Road_Noise_LAeq16hr_England_Round_4_All&format=image%2Ftiff&subset=E(503000,513000)&subset=N(155000,165000)'
+          curl -s https://api.ipify.org; echo " is this runner's address"
+          probe() {
+            code=$(curl -s -o /tmp/t.bin -D /tmp/h.txt -w '%{http_code} %{size_download}' -A "$1" "$U" --max-time 120)
+            echo "[$2] $code retry-after=$(grep -i '^retry-after' /tmp/h.txt | tr -d '\r' | cut -d' ' -f2) server=$(grep -i '^server' /tmp/h.txt | tr -d '\r' | cut -d' ' -f2-)"
+          }
+          probe "python-requests/2.32.3" "python-requests"
+          sleep 5
+          probe "livability-atlas-pipeline (+https://github.com/yi-li-yang/Livability-Atlas)" "named"
+          sleep 5
+          probe "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" "browser"
+          sleep 5
+          probe "python-requests/2.32.3" "python-requests again"
+          echo "--- headers of the last answer"; cat /tmp/h.txt
+          head -c 400 /tmp/t.bin | strings | head -5
