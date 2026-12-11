@@ -14,10 +14,9 @@
 Nothing is planned. What the owner may still do:
 
 1. **Publish a bundle with the new Groceries:** on GitHub, Actions → Data refresh → Run workflow, with "accept_changes" ticked. Until then the site has the new app with the old bundle, so Groceries is still the walk to the nearest shop. Without it, the refresh of 1 January fails its change check, because `groceries` is gone and two measures are new.
-2. Set the repository secrets `EPC_TOKEN` (needed by the data refresh) and `TFL_APP_KEY` (recommended), as [maintenance.md](maintenance.md#secrets-and-settings) says.
-3. Add the site to Google Search Console, verify it with a meta tag, and submit `sitemap.xml` (the spec of #141 has the steps).
-4. Ask the GLA Air Quality Team and Defra to confirm the licences of the LAEI and the background maps; then NO₂ and PM2.5 can return to the public build.
-5. Optionally, ask TfL's WebCAT team for newer PTAL data (the open release is from 2015).
+2. Add the site to Google Search Console, verify it with a meta tag, and submit `sitemap.xml` (the spec of #141 has the steps).
+3. Ask the GLA Air Quality Team and Defra to confirm the licences of the LAEI and the background maps; then NO₂ and PM2.5 can return to the public build.
+4. Optionally, ask TfL's WebCAT team for newer PTAL data (the open release is from 2015).
 
 ## Blocked
 
@@ -62,6 +61,10 @@ Status: `todo`, `in progress`, `PR open`, `merged`, `deferred`. **Order of work 
 | 5 | Across-cities scale: global-tier baseline, Governance and rights, country adapters | not planned (London only, D27) | |
 
 ## Log
+
+### 2026-12-11
+
+- **The ONS retired three boundary services, and the data refresh failed on them.** The owner set `EPC_TOKEN` and `TFL_APP_KEY` and started Data refresh with "accept_changes" ticked; "Build and check London" stopped after 2 minutes with `Cannot build london: 'features'`. The ONS's 2011 LSOA, 2021 MSOA and 2021 output area generalised, clipped (BGC) services now answer every query with an error object ("Token Required", HTTP 200); on 9 December 2026 it republished its 2021 areas joined with the Rural Urban Classification, with BGC only for output areas (BFE and BSC for LSOAs and MSOAs) and no 2011 LSOAs. Now: output areas come from `OA_2021_EW_BGC_V2_RUC` (the same boundaries); each LSOA is the union of its output areas from that layer, which names each one's 2021 LSOA, so LSOAs keep the 20 m generalisation and the clipping to the coastline; MSOAs come from `MSOA_2021_EW_BFE_V8_RUC` (full resolution, not clipped, so cells on the Thames now get a neighbourhood). A service that answers with an error now stops the build with its own address and message. **The LSOAs move from 2011 to 2021, which is also a fix:** Nomis's BRES table (`TYPE151`) lists 35,672 areas with the codes that only 2021 has, so it was always 2021 LSOAs, and the 2021-only codes found no 2011 boundary before: 385 of the 5,815 LSOAs around London, whose jobs were left out. Jobs per cell, job density, Your industry, jobs within reach and the crime rates per resident and worker will move; the refresh runs with "accept_changes".
 
 ### 2026-12-03
 

@@ -52,8 +52,8 @@ def residents_by_cell(areas: gpd.GeoDataFrame, residents: pd.Series, cells: list
 
 def workers_by_cell(areas: gpd.GeoDataFrame, jobs: pd.Series, cells: list[str]) -> pd.Series:
     """Each cell's jobs: every area's count shared by the area of overlap, as the residents are.
-    `areas` holds the 2011 LSOAs in a column `LSOA11CD`, which the survey's jobs are counted in."""
-    shared = counts_shared_by_cell(areas, jobs.to_frame("jobs"), cells, code="LSOA11CD")
+    `areas` holds the 2021 LSOAs in a column `LSOA21CD`, which the survey's jobs are counted in."""
+    shared = counts_shared_by_cell(areas, jobs.to_frame("jobs"), cells, code="LSOA21CD")
     return cast(pd.Series, shared["jobs"])
 
 

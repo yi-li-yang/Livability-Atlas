@@ -1,7 +1,7 @@
 """Work and economy: the industries a user can choose (`your-industry`).
 
 For each industry section, the jobs a square kilometre over a cell and the cells within two steps,
-from the Business Register and Employment Survey's open table of jobs by 2011 LSOA, shared between
+from the Business Register and Employment Survey's open table of jobs by 2021 LSOA, shared between
 cells by area. A cell scores the best of the industries the user picks. See the indicator's method
 in the catalogue.
 """
@@ -51,7 +51,7 @@ def choices(ctx: Context) -> dict[str, list[Choice]]:
     jobs = pd.DataFrame(
         {letter: bres.read_jobs(bres.fetch_industry(ctx.data_dir, letter)) for letter in INDUSTRIES}
     )
-    shared = crime.counts_shared_by_cell(lsoas, jobs, ctx.cells, code="LSOA11CD").reindex(ctx.cells)
+    shared = crime.counts_shared_by_cell(lsoas, jobs, ctx.cells, code="LSOA21CD").reindex(ctx.cells)
     options = []
     for letter, name in INDUSTRIES.items():
         density = per_km2(pd.Series(shared[letter]).dropna(), ctx.cells, STEPS)

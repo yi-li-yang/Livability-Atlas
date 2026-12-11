@@ -136,7 +136,7 @@ class TestWorkers:
         import geopandas as gpd
 
         whole = polygon(A).union(polygon(B))
-        lsoa = gpd.GeoDataFrame({"LSOA11CD": ["l1"]}, geometry=[whole], crs="EPSG:27700")
+        lsoa = gpd.GeoDataFrame({"LSOA21CD": ["l1"]}, geometry=[whole], crs="EPSG:27700")
         result = crime.workers_by_cell(lsoa, pd.Series({"l1": 800.0}), [A, B])
         assert result[A] == pytest.approx(400, rel=1e-3)
         assert result[B] == pytest.approx(400, rel=1e-3)

@@ -104,7 +104,7 @@ def test_the_context_gives_each_cells_residents_workers_and_people_present(tmp_p
     to_bng = Transformer.from_crs("EPSG:4326", "EPSG:27700", always_xy=True).transform
     outline = transform(to_bng, Polygon([(lng, lat) for lat, lng in h3.cell_to_boundary(cell)]))
     areas = gpd.GeoDataFrame({"OA21CD": ["o1"]}, geometry=[outline], crs="EPSG:27700")
-    lsoas = gpd.GeoDataFrame({"LSOA11CD": ["l1"]}, geometry=[outline], crs="EPSG:27700")
+    lsoas = gpd.GeoDataFrame({"LSOA21CD": ["l1"]}, geometry=[outline], crs="EPSG:27700")
     monkeypatch.setattr(output_areas, "fetch", lambda data_dir, bounds: tmp_path / "oa")
     monkeypatch.setattr(output_areas, "read_boundaries", lambda path: areas)
     monkeypatch.setattr(census_residents, "fetch", lambda data_dir: tmp_path / "ts001")

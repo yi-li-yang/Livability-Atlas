@@ -3,8 +3,9 @@
 
 The ONS's open-access table on Nomis (NM_189_1): the number of jobs (employees and working
 owners) at each workplace area, rounded by the ONS to the nearest 25 and suppressed where a figure
-could identify a business. The areas are the 2011 LSOAs. Open Government Licence v3.0, through
-Nomis. The survey's confidential figures are not used: only this open table.
+could identify a business. The areas are the 2021 LSOAs: Nomis lists 35,672 of them, with the codes
+that only 2021 has. Open Government Licence v3.0, through Nomis. The survey's confidential figures
+are not used: only this open table.
 """
 
 from pathlib import Path
@@ -60,12 +61,12 @@ def fetch_industry(data_dir: Path, letter: str) -> list[Path]:
 
 
 def read_jobs(paths: list[Path]) -> pd.Series:
-    """The jobs at each area, indexed by its code (`LSOA11CD`). An area with no figure (the ONS
+    """The jobs at each area, indexed by its code (`LSOA21CD`). An area with no figure (the ONS
     suppresses small ones) is left out."""
     table = pd.concat([pd.read_csv(p, encoding="utf-8") for p in paths], ignore_index=True)
     table = table.dropna(subset=["OBS_VALUE"])
     return pd.Series(
         table["OBS_VALUE"].to_numpy(dtype=float),
-        index=pd.Index(table["GEOGRAPHY_CODE"], name="LSOA11CD"),
+        index=pd.Index(table["GEOGRAPHY_CODE"], name="LSOA21CD"),
         name="jobs",
     )

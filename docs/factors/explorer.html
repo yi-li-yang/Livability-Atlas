@@ -1463,7 +1463,7 @@ factors:
               them work or visit: counted per resident alone, the City topped
               every rate (spike S2). Residents come from Census 2021's output
               areas and workers from the Business Register and Employment
-              Survey's jobs (2024, rounded to the nearest 25, by 2011 LSOA),
+              Survey's jobs (2024, rounded to the nearest 25, by 2021 LSOA),
               each shared between the hex cells it overlaps in proportion to
               the overlap, then added. A cell's rate pools the crimes and the
               people of the cell and its neighbours within two steps (about an
@@ -2369,7 +2369,7 @@ factors:
         comparable_across_regions: true
         method: >-
           The jobs in and around the hex cell for each square kilometre: the
-          Business Register and Employment Survey's jobs by 2011 LSOA (2024,
+          Business Register and Employment Survey's jobs by 2021 LSOA (2024,
           rounded to 25), shared between hex cells by area, then taken as the
           mean over the cell and the cells within two steps that the region has.
           The register counts a job where the employer's site is, so a large
@@ -2402,7 +2402,7 @@ factors:
           the ride between stations from TfL's timetables (with half the time
           between trains as a wait), and the other cell's own way from one of
           its stations. The jobs are the Business Register and Employment
-          Survey's by 2011 LSOA (2024, rounded to 25), shared between cells by
+          Survey's by 2021 LSOA (2024, rounded to 25), shared between cells by
           area, as for job density. It is a weekday-morning estimate, with the
           estimate's bias (a median 5.5 minutes too long on 300 random
           journeys, spike S9), and it counts only the jobs inside the region,
@@ -2454,7 +2454,7 @@ factors:
         method: >-
           The jobs of the chosen industry for each square kilometre in and around
           the hex cell: the Business Register and Employment Survey's open table
-          of jobs by 2011 LSOA and by section of the 2007 Standard Industrial
+          of jobs by 2021 LSOA and by section of the 2007 Standard Industrial
           Classification (2024, rounded by the ONS to the nearest 25 and left out
           where a figure could identify a business), shared between hex cells by
           area, then the mean over the cell and the cells within two steps. The
@@ -3311,7 +3311,7 @@ datasets:
       - The food hygiene rating of each food business, from 0 (urgent improvement necessary) to 5 (very good), with the date of its inspection
 
   - id: ons-output-area-boundaries
-    name: Output Areas (December 2021) Boundaries EW BGC
+    name: Output Areas (December 2021) Boundaries EW BGC (V2) and Rural Urban Classification
     publisher: Office for National Statistics (ONS)
     url: https://www.data.gov.uk/dataset/4d4e021d-fe98-4a0e-88e2-3ead84538537/output-areas-december-2021-boundaries-ew-bgc-v21
     tier: country
@@ -3332,12 +3332,12 @@ datasets:
       - The boundary of each census output area, clipped to the coastline
 
   - id: ons-msoa-boundaries
-    name: Middle layer Super Output Areas (December 2021) Boundaries EW BGC
+    name: Middle layer Super Output Areas (December 2021) Boundaries EW BFE (V8) and Rural Urban Classification
     publisher: Office for National Statistics (ONS)
     url: https://geoportal.statistics.gov.uk/
     tier: country
     area: England and Wales
-    resolution: census middle layer super output areas (MSOAs), generalised to 20 m
+    resolution: census middle layer super output areas (MSOAs), full resolution
     date: 2021
     licence: OGL-UK-3.0
     licence_checked: 2026-10-29
@@ -3349,7 +3349,7 @@ datasets:
       Source: Office for National Statistics licensed under the Open Government
       Licence v.3.0. Contains OS data © Crown copyright and database right 2026.
     tells:
-      - The boundary of each MSOA, an area of 7,000 to 10,000 residents, clipped to the coastline
+      - The boundary of each MSOA, an area of 7,000 to 10,000 residents, to the extent of the realm (not clipped to the coastline, so it covers the tidal Thames)
 
   - id: gla-planning-london-datahub
     name: Planning London Datahub
@@ -3414,26 +3414,27 @@ datasets:
     tells:
       - The boundary, code and name of each electoral ward, with its local authority
   - id: ons-lsoa-boundaries
-    name: Lower layer Super Output Areas (December 2011) Boundaries EW BGC
+    name: Lower layer Super Output Areas (December 2021), joined from the Output Areas (December 2021) Boundaries EW BGC (V2)
     publisher: Office for National Statistics (ONS)
     url: https://geoportal.statistics.gov.uk/
     tier: country
     area: England and Wales
-    resolution: census lower layer super output areas (LSOAs) of 2011, generalised to 20 m
-    date: 2011
+    resolution: census lower layer super output areas (LSOAs) of 2021, generalised to 20 m
+    date: 2021
     licence: OGL-UK-3.0
     licence_checked: 2026-10-30
     commercial_use: true
     licence_note: >-
       The ONS supplies its digital boundary products under the Open Government
-      Licence v3.0, with credits to the ONS and to Ordnance Survey. The
-      Business Register and Employment Survey is published for these 2011
-      areas, not for the 2021 ones.
+      Licence v3.0, with credits to the ONS and to Ordnance Survey. Each LSOA
+      is the union of its output areas, because the ONS retired its
+      generalised, clipped LSOAs in December 2026. The Business Register and
+      Employment Survey is published for these 2021 areas.
     attribution: >-
       Source: Office for National Statistics licensed under the Open Government
       Licence v.3.0. Contains OS data © Crown copyright and database right 2026.
     tells:
-      - The boundary of each 2011 LSOA, an area of about 1,500 residents, clipped to the coastline
+      - The boundary of each 2021 LSOA, an area of about 1,500 residents, clipped to the coastline
 
   - id: ons-bres
     name: Business Register and Employment Survey, open access (jobs by LSOA)
@@ -3441,7 +3442,7 @@ datasets:
     url: https://www.nomisweb.co.uk/sources/bres
     tier: country
     area: Great Britain
-    resolution: 2011 lower layer super output areas, counts rounded to the nearest 25
+    resolution: 2021 lower layer super output areas, counts rounded to the nearest 25
     date: 2024
     licence: OGL-UK-3.0
     licence_checked: 2026-10-30

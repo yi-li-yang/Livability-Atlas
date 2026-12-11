@@ -76,3 +76,10 @@ def test_a_failed_download_leaves_no_file(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError):
         arcgis.fetch_features(tmp_path, "msoa", "https://example/query", "CODE", BOUNDS)
     assert not list((tmp_path / "raw" / "census").glob("*"))
+
+
+def test_a_service_that_answers_with_an_error_is_named_and_leaves_no_file(tmp_path, monkeypatch):
+    serve(monkeypatch, [{"error": {"code": 499, "message": "Token Required"}}])
+    with pytest.raises(ValueError, match="https://example/query.*Token Required"):
+        arcgis.fetch_features(tmp_path, "msoa", "https://example/query", "CODE", BOUNDS)
+    assert not list((tmp_path / "raw" / "census").glob("*"))
