@@ -1,8 +1,10 @@
 """The 2021 middle layer super output areas (MSOAs) of England and Wales (dataset
 `ons-msoa-boundaries`).
 
-The ONS's generalised, clipped boundaries (BGC), served by its ArcGIS service in British National
-Grid. Each MSOA has about 7,000 to 10,000 residents. Open Government Licence v3.0, with OS data
+The ONS's full-resolution boundaries to the extent of the realm (BFE, version 8), served by its
+ArcGIS service in British National Grid. They are not clipped to the coastline, so they cover the
+tidal Thames: the ONS retired its generalised, clipped MSOAs in December 2026. Each MSOA has about
+7,000 to 10,000 residents. Open Government Licence v3.0, with OS data
 under Crown copyright.
 """
 
@@ -15,7 +17,7 @@ from atlas.datasets.countries.gb.arcgis import Bounds, fetch_features
 
 SERVICE = (
     "https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/"
-    "Middle_layer_Super_Output_Areas_December_2021_Boundaries_EW_BGC_V3/FeatureServer/0/query"
+    "MSOA_2021_EW_BFE_V8_RUC/FeatureServer/3/query"
 )
 
 

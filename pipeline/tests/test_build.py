@@ -105,11 +105,11 @@ def synthetic_output_areas(tmp_path: Path) -> Path:
 
 
 def synthetic_lsoas(tmp_path: Path) -> Path:
-    """The same two halves of AREA as 2011 lower layer super output areas."""
+    """The same two halves of AREA as 2021 lower layer super output areas."""
     path = synthetic_output_areas(tmp_path)
     data = json.loads(path.read_text(encoding="utf-8"))
     for feature in data["features"]:
-        feature["properties"] = {"LSOA11CD": feature["properties"]["OA21CD"]}
+        feature["properties"] = {"LSOA21CD": feature["properties"]["OA21CD"]}
     out = tmp_path / "lsoa.geojson"
     out.write_text(json.dumps(data), encoding="utf-8")
     return out

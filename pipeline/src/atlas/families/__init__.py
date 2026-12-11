@@ -98,7 +98,7 @@ class Context:
 
     @cached_property
     def workers(self) -> pd.Series:
-        """Each cell's jobs (the Business Register and Employment Survey), shared from the 2011
+        """Each cell's jobs (the Business Register and Employment Survey), shared from the 2021
         LSOAs by area."""
         lsoas = ons_lsoa.read_boundaries(
             ons_lsoa.fetch(self.data_dir, bounds_bng(self.cells, margin=2000))

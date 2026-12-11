@@ -1196,7 +1196,7 @@ factors:
               them work or visit: counted per resident alone, the City topped
               every rate (spike S2). Residents come from Census 2021's output
               areas and workers from the Business Register and Employment
-              Survey's jobs (2024, rounded to the nearest 25, by 2011 LSOA),
+              Survey's jobs (2024, rounded to the nearest 25, by 2021 LSOA),
               each shared between the hex cells it overlaps in proportion to
               the overlap, then added. A cell's rate pools the crimes and the
               people of the cell and its neighbours within two steps (about an
@@ -2102,7 +2102,7 @@ factors:
         comparable_across_regions: true
         method: >-
           The jobs in and around the hex cell for each square kilometre: the
-          Business Register and Employment Survey's jobs by 2011 LSOA (2024,
+          Business Register and Employment Survey's jobs by 2021 LSOA (2024,
           rounded to 25), shared between hex cells by area, then taken as the
           mean over the cell and the cells within two steps that the region has.
           The register counts a job where the employer's site is, so a large
@@ -2135,7 +2135,7 @@ factors:
           the ride between stations from TfL's timetables (with half the time
           between trains as a wait), and the other cell's own way from one of
           its stations. The jobs are the Business Register and Employment
-          Survey's by 2011 LSOA (2024, rounded to 25), shared between cells by
+          Survey's by 2021 LSOA (2024, rounded to 25), shared between cells by
           area, as for job density. It is a weekday-morning estimate, with the
           estimate's bias (a median 5.5 minutes too long on 300 random
           journeys, spike S9), and it counts only the jobs inside the region,
@@ -2187,7 +2187,7 @@ factors:
         method: >-
           The jobs of the chosen industry for each square kilometre in and around
           the hex cell: the Business Register and Employment Survey's open table
-          of jobs by 2011 LSOA and by section of the 2007 Standard Industrial
+          of jobs by 2021 LSOA and by section of the 2007 Standard Industrial
           Classification (2024, rounded by the ONS to the nearest 25 and left out
           where a figure could identify a business), shared between hex cells by
           area, then the mean over the cell and the cells within two steps. The

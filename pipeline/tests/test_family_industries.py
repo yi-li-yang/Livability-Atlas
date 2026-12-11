@@ -42,7 +42,7 @@ def test_a_user_can_pick_among_the_industries_with_many_jobs_in_plain_words():
 
 def test_a_cell_gets_the_jobs_a_square_kilometre_of_each_industry_around_it(tmp_path, monkeypatch):
     outline = transform(TO_BNG, Polygon([(lng, lat) for lat, lng in h3.cell_to_boundary(CELL)]))
-    lsoas = gpd.GeoDataFrame({"LSOA11CD": ["l1"]}, geometry=[outline], crs="EPSG:27700")
+    lsoas = gpd.GeoDataFrame({"LSOA21CD": ["l1"]}, geometry=[outline], crs="EPSG:27700")
     region = load_catalogue(CATALOGUE_DIR).regions["london"]
     ctx = Context("london", region, [CELL], tmp_path, pd.DataFrame(), None)  # type: ignore[arg-type]
     monkeypatch.setattr(ons_lsoa, "fetch", lambda data_dir, bounds: tmp_path / "l")

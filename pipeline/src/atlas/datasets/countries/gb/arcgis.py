@@ -45,6 +45,8 @@ def fetch_features(data_dir: Path, name: str, service: str, field: str, bounds: 
         )
         reply.raise_for_status()
         body = reply.json()
+        if "error" in body:  # a retired or locked service answers 200 with an error inside
+            raise ValueError(f"the ONS service {service} refused the query: {body['error']}")
         batch = body["features"]
         features += batch
         if not batch or not body.get("properties", {}).get("exceededTransferLimit"):
