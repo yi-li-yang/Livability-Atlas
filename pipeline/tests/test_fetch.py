@@ -72,16 +72,17 @@ def test_a_failed_download_leaves_nothing_behind(server, tmp_path):
 
 
 def test_a_request_is_tried_again_when_the_service_is_out_of_reach_or_busy(monkeypatch):
-    answers = iter(["unreachable", (429, {"Retry-After": "7"}), (502, {}), (200, {})])
+    statuses = iter([0, 429, 502, 200])  # 0: the network is unreachable
+    named = iter([{"Retry-After": "7"}, {}, {}])
     waits = []
 
     def fake_get(url, **kwargs):
-        answer = next(answers)
-        if answer == "unreachable":
+        status = next(statuses)
+        if status == 0:
             raise requests.ConnectionError("Network is unreachable")
         reply = requests.Response()
-        reply.status_code, reply._content = answer[0], b"ok"
-        reply.headers.update(answer[1])
+        reply.status_code, reply._content = status, b"ok"
+        reply.headers.update(next(named))
         return reply
 
     monkeypatch.setattr(fetch.requests, "get", fake_get)
