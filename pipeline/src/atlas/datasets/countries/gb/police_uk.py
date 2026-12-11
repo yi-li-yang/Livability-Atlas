@@ -10,9 +10,8 @@ import zipfile
 from pathlib import Path
 
 import pandas as pd
-import requests
 
-from atlas.fetch import download
+from atlas.fetch import download, get_patiently
 
 FORCES = ("metropolitan", "city-of-london")
 MONTHS = 12  # a year, so that the seasons average out
@@ -33,8 +32,7 @@ def months_up_to(latest: str, count: int = MONTHS) -> list[str]:
 
 def latest_month() -> str:
     """The newest month that data.police.uk has published."""
-    reply = requests.get(LAST_UPDATED, timeout=60)
-    reply.raise_for_status()
+    reply = get_patiently(LAST_UPDATED, timeout=60)
     return reply.json()["date"][:7]
 
 

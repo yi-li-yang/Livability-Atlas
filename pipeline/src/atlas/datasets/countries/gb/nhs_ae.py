@@ -13,7 +13,8 @@ import time
 from pathlib import Path
 
 import pandas as pd
-import requests
+
+from atlas.fetch import get_patiently
 
 URL = "https://www.nhs.uk/service-search/find-an-accident-and-emergency-service/results?location={}"
 HEADERS = {
@@ -25,8 +26,7 @@ ALL_DAY = "Open 24 hours"  # NHS England's definition of a type 1 department: op
 
 
 def _page(postcode: str) -> str:
-    reply = requests.get(URL.format(postcode.replace(" ", "%20")), headers=HEADERS, timeout=60)
-    reply.raise_for_status()
+    reply = get_patiently(URL.format(postcode.replace(" ", "%20")), headers=HEADERS, timeout=60)
     return reply.text
 
 

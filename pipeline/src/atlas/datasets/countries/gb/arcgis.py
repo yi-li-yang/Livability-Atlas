@@ -9,7 +9,7 @@ import hashlib
 import json
 from pathlib import Path
 
-import requests
+from atlas.fetch import get_patiently
 
 PAGE = 1000  # the services send at most this many features at a time
 
@@ -26,7 +26,7 @@ def fetch_features(data_dir: Path, name: str, service: str, field: str, bounds: 
         return target
     features: list[dict] = []
     while True:
-        reply = requests.get(
+        reply = get_patiently(
             service,
             params={
                 "where": "1=1",
@@ -43,7 +43,6 @@ def fetch_features(data_dir: Path, name: str, service: str, field: str, bounds: 
             },
             timeout=120,
         )
-        reply.raise_for_status()
         body = reply.json()
         if "error" in body:  # a retired or locked service answers 200 with an error inside
             raise ValueError(f"the ONS service {service} refused the query: {body['error']}")

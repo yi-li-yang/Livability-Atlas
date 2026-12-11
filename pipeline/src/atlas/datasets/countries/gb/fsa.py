@@ -1,17 +1,19 @@
 """Food hygiene ratings of food businesses, from the Food Standards Agency's Food Hygiene Rating
 Scheme (dataset `fsa-food-hygiene-ratings`). Open Government Licence v3.0.
 
-The register is served by an API, one local authority at a time. The first fetch is kept, so a
-build reads the same ratings until the file is deleted. Ratings run from 0 to 5 in England, Wales
-and Northern Ireland; a business awaiting inspection, or exempt, has none.
+The register is served by an API, one local authority at a time, which can ask us to slow down.
+The first fetch is kept, so a build reads the same ratings until the file is deleted. Ratings run
+from 0 to 5 in England, Wales and Northern Ireland; a business awaiting inspection, or exempt, has
+none.
 """
 
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import requests
 from pyproj import Transformer
+
+from atlas.fetch import get_patiently
 
 BASE = "https://api.ratings.food.gov.uk"
 HEADERS = {"x-api-version": "2", "accept": "application/json"}
@@ -26,19 +28,17 @@ def fetch(data_dir: Path, region_id: str) -> Path:
     if path.exists():
         return path
     path.parent.mkdir(parents=True, exist_ok=True)
-    reply = requests.get(f"{BASE}/Authorities", headers=HEADERS, timeout=60)
-    reply.raise_for_status()
+    reply = get_patiently(f"{BASE}/Authorities", headers=HEADERS, timeout=60)
     rows = []
     for authority in reply.json()["authorities"]:
         if authority.get("RegionName") != REGIONS[region_id]:
             continue
-        establishments = requests.get(
+        establishments = get_patiently(
             f"{BASE}/Establishments",
             headers=HEADERS,
             timeout=300,
             params={"localAuthorityId": authority["LocalAuthorityId"], "pageSize": 0},
         )
-        establishments.raise_for_status()
         for e in establishments.json()["establishments"]:
             geo = e.get("geocode") or {}
             try:

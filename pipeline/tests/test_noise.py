@@ -9,6 +9,7 @@ import requests
 from pyproj import Transformer
 from rasterio.transform import from_origin
 
+from atlas import fetch
 from atlas.datasets.countries.gb import defra_noise
 from atlas.indicators import noise
 
@@ -81,7 +82,7 @@ class TestFetch:
 
             return Reply()
 
-        monkeypatch.setattr(defra_noise.requests, "get", fake_get)
+        monkeypatch.setattr(fetch.requests, "get", fake_get)
         bounds = (503_500.0, 155_500.0, 513_500.0, 156_000.0)
         paths = defra_noise.fetch(tmp_path, "rail", bounds)
         assert [p.name for p in paths] == [
@@ -104,10 +105,10 @@ class TestFetch:
             reply.headers.update(headers)
             return reply
 
-        monkeypatch.setattr(defra_noise.requests, "get", fake_get)
-        monkeypatch.setattr(defra_noise.time, "sleep", waits.append)
+        monkeypatch.setattr(fetch.requests, "get", fake_get)
+        monkeypatch.setattr(fetch.time, "sleep", waits.append)
         paths = defra_noise.fetch(tmp_path, "road", (503_500.0, 155_500.0, 504_000.0, 156_000.0))
-        assert waits == [7.0, 2 * defra_noise.WAIT]
+        assert waits == [7.0, 2 * fetch.WAIT]
         assert paths[0].read_bytes() == b"tiff"
 
     def test_a_tile_the_service_keeps_refusing_is_named_and_not_kept(self, tmp_path, monkeypatch):
@@ -116,8 +117,8 @@ class TestFetch:
             reply.status_code, reply.url = 429, url
             return reply
 
-        monkeypatch.setattr(defra_noise.requests, "get", fake_get)
-        monkeypatch.setattr(defra_noise.time, "sleep", lambda seconds: None)
+        monkeypatch.setattr(fetch.requests, "get", fake_get)
+        monkeypatch.setattr(fetch.time, "sleep", lambda seconds: None)
         with pytest.raises(requests.HTTPError):
             defra_noise.fetch(tmp_path, "road", (503_500.0, 155_500.0, 504_000.0, 156_000.0))
         assert not list((tmp_path / "raw" / "noise").glob("*.tif"))
@@ -185,7 +186,7 @@ class TestPack:
         def refuse(*args, **kwargs):
             raise AssertionError("a restored tile is not asked for again")
 
-        monkeypatch.setattr(defra_noise.requests, "get", refuse)
+        monkeypatch.setattr(fetch.requests, "get", refuse)
         bounds = (503_500.0, 155_500.0, 504_000.0, 156_000.0)
         paths = defra_noise.fetch(tmp_path / "second", "road", bounds)
         assert [p.read_bytes() for p in paths] == [b"tiff"]
