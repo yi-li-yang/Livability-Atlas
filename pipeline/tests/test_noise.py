@@ -1,3 +1,4 @@
+import tarfile
 from pathlib import Path
 
 import h3
@@ -166,3 +167,25 @@ class TestMeanLevel:
 
         mean = noise.mean_level(Nowhere(), address_points(SOHO, 3), [SOHO], 9)
         assert np.isnan(mean[SOHO])
+
+
+class TestPack:
+    def test_the_unpacked_tiles_are_the_ones_fetch_keeps(self, tmp_path, monkeypatch):
+        folder = tmp_path / "first" / "raw" / "noise"
+        folder.mkdir(parents=True)
+        tile = folder / "road-laeq16-503000-155000.tif"
+        tile.write_bytes(b"tiff")
+        archive = defra_noise.pack([tile], tmp_path / "noise.tar.gz")
+
+        restored = tmp_path / "second" / "raw" / "noise"
+        restored.mkdir(parents=True)
+        with tarfile.open(archive) as packed:
+            packed.extractall(restored, filter="data")
+
+        def refuse(*args, **kwargs):
+            raise AssertionError("a restored tile is not asked for again")
+
+        monkeypatch.setattr(defra_noise.requests, "get", refuse)
+        bounds = (503_500.0, 155_500.0, 504_000.0, 156_000.0)
+        paths = defra_noise.fetch(tmp_path / "second", "road", bounds)
+        assert [p.read_bytes() for p in paths] == [b"tiff"]

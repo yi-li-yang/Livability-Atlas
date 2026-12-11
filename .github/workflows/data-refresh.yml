@@ -74,6 +74,20 @@ jobs:
           cp -r "live-site/bundles/london/$version" "$ATLAS_DATA_DIR/published/london/"
           echo "{\"version\": \"$version\"}" > "$ATLAS_DATA_DIR/published/london/latest.json"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Defra's noise maps, from their release
+        # Defra's noise service refuses GitHub's runners, so its tiles come from a release asset
+        # made on a computer it answers (D28). Without the asset the build asks Defra itself.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: noise-london-r4
+        run: |
+          mkdir -p "$ATLAS_DATA_DIR/raw/noise"
+          if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$TAG.tar.gz" --dir "$RUNNER_TEMP"; then
+            tar -xzf "$RUNNER_TEMP/$TAG.tar.gz" --no-same-owner -C "$ATLAS_DATA_DIR/raw/noise"
+            echo "Restored $(ls "$ATLAS_DATA_DIR/raw/noise" | wc -l) noise tiles from the release $TAG"
+          else
+            echo "::warning::No release $TAG: the build asks Defra for the noise tiles."
+          fi
       - name: Build and check London
         working-directory: pipeline
         env:
