@@ -4,6 +4,7 @@ import h3
 import numpy as np
 import pytest
 import rasterio
+import requests
 from pyproj import Transformer
 from rasterio.transform import from_origin
 
@@ -71,6 +72,8 @@ class TestFetch:
 
             class Reply:
                 content = b"tiff"
+                status_code = 200
+                headers: dict = {}
 
                 def raise_for_status(self):
                     return None
@@ -88,6 +91,35 @@ class TestFetch:
         assert asked[0][2] == ["E(503000,513000)", "N(155000,165000)"]
         defra_noise.fetch(tmp_path, "rail", bounds)
         assert len(asked) == 2  # the second call used the files kept
+
+    def test_a_tile_is_asked_again_when_the_service_says_slow_down(self, tmp_path, monkeypatch):
+        answers = iter([(429, {"Retry-After": "7"}), (503, {}), (200, {})])
+        waits = []
+
+        def fake_get(url, params, timeout):
+            status, headers = next(answers)
+            reply = requests.Response()
+            reply.status_code, reply._content = status, b"tiff"
+            reply.headers.update(headers)
+            return reply
+
+        monkeypatch.setattr(defra_noise.requests, "get", fake_get)
+        monkeypatch.setattr(defra_noise.time, "sleep", waits.append)
+        paths = defra_noise.fetch(tmp_path, "road", (503_500.0, 155_500.0, 504_000.0, 156_000.0))
+        assert waits == [7.0, 2 * defra_noise.WAIT]
+        assert paths[0].read_bytes() == b"tiff"
+
+    def test_a_tile_the_service_keeps_refusing_is_named_and_not_kept(self, tmp_path, monkeypatch):
+        def fake_get(url, params, timeout):
+            reply = requests.Response()
+            reply.status_code, reply.url = 429, url
+            return reply
+
+        monkeypatch.setattr(defra_noise.requests, "get", fake_get)
+        monkeypatch.setattr(defra_noise.time, "sleep", lambda seconds: None)
+        with pytest.raises(requests.HTTPError):
+            defra_noise.fetch(tmp_path, "road", (503_500.0, 155_500.0, 504_000.0, 156_000.0))
+        assert not list((tmp_path / "raw" / "noise").glob("*.tif"))
 
     def test_each_kind_has_its_own_service(self):
         assert set(defra_noise.SOURCES) == {"road", "rail", "aircraft"}
