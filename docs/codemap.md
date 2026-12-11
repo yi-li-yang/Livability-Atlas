@@ -28,7 +28,7 @@ Livability-Atlas/
 │   ├── CLAUDE.md          # its rules for agents (AGENTS.md beside it includes this)
 │   ├── pyproject.toml     # dependencies, ruff, pyright and pytest settings
 │   ├── src/atlas/
-│   │   ├── cli.py         # the `atlas` command: validate, schemas, build (which checks the bundle before publishing it), qa, travel-check, check-sources
+│   │   ├── cli.py         # the `atlas` command: validate, schemas, build (which checks the bundle before publishing it), qa, travel-check, travel-date, noise-snapshot (D28), check-sources
 │   │   ├── paths.py       # the repository's folders
 │   │   ├── secrets.py     # reads a token from the environment or the git-ignored `.env`, and never prints it
 │   │   ├── scoring/       # engine.py: the reference scorer, which reproduces the golden test cases; travel.py: the reference travel estimate to a user's place, for one cell and for a region

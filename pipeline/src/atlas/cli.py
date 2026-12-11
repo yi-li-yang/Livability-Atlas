@@ -181,6 +181,25 @@ def travel_date() -> None:
     typer.echo(coming_wednesday(date.today()))
 
 
+@app.command("noise-snapshot")
+def noise_snapshot(
+    region: Annotated[str, typer.Argument(help="The region whose noise tiles to pack.")],
+    out: Annotated[Path, typer.Option("--out", help="The file to write, a .tar.gz.")],
+    data_dir_option: DataDir = None,
+) -> None:
+    """Download a region's noise tiles from Defra and pack them into one file.
+
+    Defra's service refuses GitHub's runners, so run this on a computer it answers and upload the
+    file as the release asset the data refresh restores the tiles from (D28).
+    """
+    from atlas.build import noise_tiles
+    from atlas.datasets.countries.gb import defra_noise
+
+    tiles = noise_tiles(region, data_dir=data_dir_option)
+    defra_noise.pack(tiles, out)
+    typer.echo(f"Packed {len(tiles)} tiles into {out}")
+
+
 @app.command("check-sources")
 def check_sources_command(
     site: Annotated[

@@ -5,8 +5,12 @@ Government Licence v3.0.
 Each map is the level LAeq,16h, the average sound level from 07:00 to 23:00 in 2022, on a 10 m
 grid at 4 m above ground, served by Defra's WCS in tiles that are kept in `data/raw/noise/`. The
 maps stop at 40 dB. A pixel below that, or with no value, counts as 40 dB.
+
+The service refuses GitHub's runners, so the data refresh restores the tiles from a release asset
+that `pack` made on a computer the service answers (D28).
 """
 
+import tarfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -74,6 +78,16 @@ def fetch(data_dir: Path, kind: str, bounds: tuple[float, float, float, float]) 
                 path.write_bytes(reply.content)
             paths.append(path)
     return paths
+
+
+def pack(paths: list[Path], out: Path) -> Path:
+    """The tiles in one gzipped tar file, each under its own name, so that unpacking it into
+    `data/raw/noise/` gives the files `fetch` keeps (D28)."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(out, "w:gz") as archive:
+        for path in sorted(paths):
+            archive.add(path, arcname=path.name)
+    return out
 
 
 def _get_tile(url: str, params: dict) -> requests.Response:

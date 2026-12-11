@@ -36,6 +36,7 @@ GitHub e-mails the owner when a scheduled run fails. Each failure also leaves on
 - *"check EPC_TOKEN".* Renew the token (above).
 - *"the Journey Planner answered nothing".* The travel day had passed. The workflow takes a Wednesday a week ahead (`atlas travel-date`), so this means TfL refused for another reason. Try again later.
 - *The job ran out of time or disk.* Set `TFL_APP_KEY`. If that is not enough, the downloads can be kept between runs (for example as a release asset). That needs a change to the workflow.
+- *A noise tile fails with `429 Too Many Requests`* and the step "Defra's noise maps, from their release" warned that there is no release. Defra refuses GitHub's runners (D28). Make the file again on your own computer, `uv run atlas noise-snapshot london --out noise-london-r4.tar.gz` in `pipeline/`, upload it with `gh release upload noise-london-r4 noise-london-r4.tar.gz --clobber` (or `gh release create` if the release is gone), and start the workflow by hand.
 
 **Issue "Data sources to check"** (from `monthly.yml`). One or more dataset addresses in `catalogue/datasets.yaml` stopped answering, or the live site did not. A dataset page that moved needs its `url` corrected. A download that moved will also fail the next refresh, so fix its module too. The issue closes itself when everything answers again.
 
@@ -55,6 +56,7 @@ Most sources give their newest data at the same address, so a refresh picks it u
 | `countries/gb/hm_land_registry.py` | `YEARS = [2024, 2025, 2026]` | Add each new year in January |
 | `countries/gb/gpps.py` | the 2026 survey's file | GP Patient Survey, yearly (summer) |
 | `countries/gb/census_*.py` | Census 2021 | The next census, 2031 |
+| `countries/gb/defra_noise.py` and the release `noise-london-r4` | Round 4 (2022), kept as a release asset (D28) | Defra's strategic noise maps, Round 5 |
 
 To move one: change the constant, run `just data london`, read `qa.md`, look at the map, and open a pull request. Use `--accept-changes` only when the report's Changes rows are what the new release should give.
 

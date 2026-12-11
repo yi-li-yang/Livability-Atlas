@@ -134,6 +134,31 @@ def not_public(
 TO_WGS84 = Transformer.from_crs("EPSG:27700", "EPSG:4326", always_xy=True)
 
 
+def noise_tiles(
+    region_id: str, *, catalogue_dir: Path = CATALOGUE_DIR, data_dir: Path | None = None
+) -> list[Path]:
+    """Every noise tile a build of the region reads, of each kind, downloaded if missing. For the
+    release asset the data refresh restores them from (D28)."""
+    data_dir = data_dir or default_data_dir()
+    catalogue = load_catalogue(catalogue_dir)
+    if region_id not in catalogue.regions:
+        raise KeyError(f"the catalogue has no region {region_id}")
+    cells = _cells(catalogue.regions[region_id], data_dir)
+    return [path for kind in NOISE_INDICATORS for path in _noise_tiles(cells, data_dir, kind)]
+
+
+def _cells(region: Region, data_dir: Path) -> list[str]:
+    """The region's cells: those of its grid within its boundary."""
+    boundary_path = ons_regions.fetch(region.boundary.name, data_dir)
+    boundary = boundary_from_geojson(boundary_path, ons_regions.NAME_FIELD, region.boundary.name)
+    return region_cells(boundary, region.grid.resolution)
+
+
+def _noise_tiles(cells: list[str], data_dir: Path, kind: str) -> list[Path]:
+    """The tiles of one kind of noise that cover the cells."""
+    return defra_noise.fetch(data_dir, kind, bounds_bng(cells))
+
+
 def build_region(
     region_id: str,
     *,
@@ -158,9 +183,7 @@ def build_region(
         raise KeyError(f"the catalogue has no region {region_id}")
     region = catalogue.regions[region_id]
 
-    boundary_path = ons_regions.fetch(region.boundary.name, data_dir)
-    boundary = boundary_from_geojson(boundary_path, ons_regions.NAME_FIELD, region.boundary.name)
-    cells = region_cells(boundary, region.grid.resolution)
+    cells = _cells(region, data_dir)
 
     # A cell with no PTAL grid point has no value: outside TfL's grid, that is not band 0.
     bands = ptal.bands_by_cell(
@@ -511,7 +534,7 @@ def _noise_columns(
     addresses = postcodes.loc[inside, ["Easting", "Northing"]].to_numpy(dtype=float)
     columns: dict[str, Sequence[Any]] = {}
     for kind, indicator in NOISE_INDICATORS.items():
-        tiles = defra_noise.fetch(data_dir, kind, bounds_bng(cells))
+        tiles = _noise_tiles(cells, data_dir, kind)
         mean = noise.mean_level(defra_noise.read_levels(tiles), addresses, cells, resolution)
         columns[indicator] = [None if pd.isna(v) else float(v) for v in mean]
     return columns

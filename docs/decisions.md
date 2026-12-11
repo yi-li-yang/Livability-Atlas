@@ -477,3 +477,17 @@ The living list of project decisions. Each entry holds the current choice and wh
 - **History:**
   - 2026-11-29: accepted, with the owner's choices: London only, NO₂ and PM2.5 out of the public build, the refresh on GitHub Actions once a quarter, and every dependency update merged on green CI.
   - 2026-12-03: colleagues of the owner tried the app, and two pieces of feedback came back: the first screen does not say where to start, and Groceries scored high near one Tesco Express. The owner asked for both to be fixed, so maintenance mode now allows small changes that answer feedback, each with their go-ahead: a short guide on the first visit ([spec](specs/2026-12-03-first-visit-guide.md)) and Groceries by choice and a supermarket ([spec](specs/2026-12-03-grocery-choice.md)).
+
+## D28 Defra's noise maps are kept as a release asset
+
+- **Status:** accepted
+- **Choice:** The data refresh restores Defra's noise tiles for London from the asset `noise-london-r4.tar.gz` of the release `noise-london-r4`, before it builds. `atlas noise-snapshot london --out noise-london-r4.tar.gz` makes the file: it downloads the same tiles a build reads (road, rail and aircraft, LAeq,16h of Round 4, 90 tiles of 10 km) and packs them under the names `defra_noise.fetch` keeps. It runs on a computer Defra's service answers, such as the owner's, and the file is uploaded to the release. Without the asset, the build asks Defra as before. This is the one source the repository keeps a copy of; every other source is downloaded afresh (D07).
+- **Why:** Defra's service refuses GitHub's runners. On 2026-12-11 the third refresh got `429 Too Many Requests` on all eight tries of the first tile, and a test from a runner got 429 on its first request with four different user agents, so the refusal is by the runner's address. The same tile downloaded in 6 seconds from the owner's computer. Round 4 is a fixed map of 2022, so a copy does not go out of date until Round 5. Defra's full download is a request form, not a file a workflow can fetch.
+- **Alternatives considered:**
+  - The refresh on the owner's computer: it reaches Defra, but the computer must be on, and the owner keeps the work (D27).
+  - A different user agent or slower requests: the refusal is by address, so neither helps.
+  - Defra's WMS: it gives colour bands of 5 dB, not levels.
+- **What it costs:** About 90 tiles stored outside Git, which the owner's account controls. When Defra publishes Round 5, a person moves the sources in `defra_noise.py`, makes a new file and tag, and changes the tag in `data-refresh.yml` (maintenance.md).
+- **Revisit when:** Defra's service answers GitHub's runners again, or Round 5 comes out.
+- **History:**
+  - 2026-12-11: accepted, with the owner's choice of a snapshot over running the refresh on their computer.
