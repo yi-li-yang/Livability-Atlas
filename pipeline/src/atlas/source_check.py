@@ -1,5 +1,7 @@
 """Checks that the live site and every dataset's page still answer (`atlas check-sources`).
 
+It also lists each dataset pinned to an edition whose `next_edition` is due.
+
 The monthly workflow runs it, and lists what did not answer in one issue, "Data sources to check".
 A dataset's `url` in `catalogue/datasets.yaml` is the page that describes it, so a page that went
 away is a sign that the dataset moved or ended. The live site must answer with its page, the
@@ -7,6 +9,7 @@ region's `latest.json` and the manifest that `latest.json` names, as `web/script
 lays them out on the `gh-pages` branch.
 """
 
+import datetime
 from collections.abc import Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -112,21 +115,37 @@ def check_datasets(datasets: Iterable[Dataset], *, timeout: float = TIMEOUT) -> 
     ]
 
 
+def behind(datasets: Iterable[Dataset], today: datetime.date) -> list[Problem]:
+    """The datasets pinned to an edition whose next edition was due by `today`."""
+    return [
+        Problem(
+            f"{dataset.name} (`{dataset.id}`)",
+            dataset.url,
+            f"the next edition was due on {dataset.next_edition:%d %B %Y}: pin it, and remake "
+            "the release that holds the files, if one does",
+        )
+        for dataset in datasets
+        if dataset.next_edition is not None and dataset.next_edition <= today
+    ]
+
+
 def check_sources(site: str, region: str) -> list[Problem]:
-    """Checks the live site, then every dataset in the catalogue."""
+    """Checks the live site, then every dataset in the catalogue, and lists the editions due."""
     datasets = load_catalogue().datasets.datasets
-    return check_site(site, region) + check_datasets(datasets)
+    today = datetime.date.today()
+    return check_site(site, region) + check_datasets(datasets) + behind(datasets, today)
 
 
 def report(problems: Sequence[Problem]) -> str:
     """The issue's text: a table of the addresses that did not answer."""
     noun = "address" if len(problems) == 1 else "addresses"
     lines = [
-        f"{len(problems)} {noun} did not answer in the monthly check.",
+        f"{len(problems)} {noun} did not answer in the monthly check, or may be behind.",
         "",
         "A dataset's page that went away can mean that the dataset moved or ended: find its new",
         "address and update its `url` in `catalogue/datasets.yaml`. A server can also be down for",
-        "a day. This issue closes by itself when everything answers again.",
+        "a day. A dataset whose next edition is due needs its pinned files and `next_edition`",
+        "updated. This issue closes by itself when everything answers again.",
         "",
         "| What | Address | Why |",
         "| --- | --- | --- |",

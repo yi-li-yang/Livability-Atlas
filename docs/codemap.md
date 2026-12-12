@@ -33,7 +33,8 @@ Livability-Atlas/
 │   │   ├── secrets.py     # reads a token from the environment or the git-ignored `.env`, and never prints it
 │   │   ├── scoring/       # engine.py: the reference scorer, which reproduces the golden test cases; travel.py: the reference travel estimate to a user's place, for one cell and for a region
 │   │   ├── travel_check.py  # compares the travel estimate with TfL's Journey Planner on a sample (`atlas travel-check`)
-│   │   ├── source_check.py  # checks that the live site, its latest bundle and every dataset's page answer (`atlas check-sources`)
+│   │   ├── download_check.py  # asks each server a build downloads from once, before the build (`atlas check-downloads`, D30)
+│   │   ├── source_check.py  # checks that the live site, its latest bundle and every dataset's page answer, and lists editions due (`atlas check-sources`)
 │   │   ├── build.py       # builds a region's data bundle from raw downloads
 │   │   ├── families/      # one module per new indicator family, found by `atlas build` with no change to build.py: each names a `FAMILY` (columns, choices, the datasets for commercial builds); see the package docstring
 │   │   ├── fetch.py       # downloads with a cache and a checksum

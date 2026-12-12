@@ -73,6 +73,19 @@
           "default": null,
           "title": "Licence Checked"
         },
+        "next_edition": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next Edition"
+        },
         "commercial_use": {
           "title": "Commercial Use",
           "type": "boolean"

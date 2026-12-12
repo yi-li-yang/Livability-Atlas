@@ -1,5 +1,6 @@
 """The `atlas` command line."""
 
+import datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -9,12 +10,13 @@ import typer
 from atlas.build import build_region
 from atlas.catalogue.load import load_catalogue, validate_catalogue
 from atlas.catalogue.schema import write_schemas
+from atlas.download_check import check_downloads
 from atlas.paths import CATALOGUE_DIR, SCHEMAS_DIR
 from atlas.paths import data_dir as default_data_dir
 from atlas.publish.bundle import published_version
 from atlas.qa.release import check, release
 from atlas.qa.report import Report, describe
-from atlas.source_check import check_sources
+from atlas.source_check import behind, check_sources
 from atlas.source_check import report as source_report
 
 app = typer.Typer(help="Livability Atlas data pipeline.", no_args_is_help=True)
@@ -226,6 +228,30 @@ def check_sources_command(
         report_path.write_text(text, encoding="utf-8", newline="\n")
     typer.echo(text, err=True)
     raise typer.Exit(code=1)
+
+
+@app.command("check-downloads")
+def check_downloads_command(data_dir: DataDir = None) -> None:
+    """Ask each server a build downloads from for one reply, before the build.
+
+    It fails if a server cannot be reached or refuses this machine, and warns about the rest, and
+    about every dataset whose next edition is due. Modules whose files are in raw/ are not asked.
+    """
+    raw_dir = (data_dir or default_data_dir()) / "raw"
+    findings, asked, skipped = check_downloads(raw_dir)
+    typer.echo(f"Asked {_plural(asked, 'server', 'servers')}.")
+    if skipped:
+        typer.echo(f"Not asked, as their files are in {raw_dir}: {', '.join(skipped)}")
+    for problem in behind(load_catalogue().datasets.datasets, datetime.date.today()):
+        typer.echo(f"::warning::{problem.what}: {problem.reason}.")
+    for finding in findings:
+        level = "error" if finding.stops else "warning"
+        typer.echo(f"::{level}::{finding.server} ({finding.address}): {finding.reason}.")
+    stopping = [finding for finding in findings if finding.stops]
+    if stopping:
+        servers = _plural(len(stopping), "server", "servers")
+        typer.echo(f"{servers} would stop the build: it was not started.", err=True)
+        raise typer.Exit(code=1)
 
 
 def _plural(n: int, one: str, many: str) -> str:
