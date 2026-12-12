@@ -81,7 +81,7 @@ jobs:
         # source itself.
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASES: noise-london-r4:noise ofcom-connected-nations-2025:ofcom
+          RELEASES: noise-london-r4:noise ofcom-connected-nations-2026:ofcom
         run: |
           for entry in $RELEASES; do
             tag="${entry%%:*}"

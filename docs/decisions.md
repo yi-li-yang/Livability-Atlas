@@ -496,7 +496,7 @@ The living list of project decisions. Each entry holds the current choice and wh
 ## D29 Ofcom's Connected Nations files are kept as a release asset
 
 - **Status:** accepted
-- **Choice:** The data refresh restores Ofcom's two Connected Nations 2025 downloads (`fixed.zip` and `mobile.zip`, with the `.sha256` files `fetch.download` writes beside them) from the asset `ofcom-connected-nations-2025.tar.gz` of the release `ofcom-connected-nations-2025`, before it builds, in the same step as D28's noise tiles. The file is a tar.gz of `data/raw/ofcom/` made on a computer Ofcom's site answers. `fetch.download` finds each file with its matching checksum and does not ask Ofcom. Without the asset, the build asks Ofcom as before.
+- **Choice:** The data refresh restores Ofcom's two Connected Nations downloads (`fixed.zip` and `mobile.zip`, with the `.sha256` files `fetch.download` writes beside them) from the asset `ofcom-connected-nations-<year>.tar.gz` of the release `ofcom-connected-nations-<year>` for the edition the module pins (2026 now), before it builds, in the same step as D28's noise tiles. The file is a tar.gz of `data/raw/ofcom/` made on a computer Ofcom's site answers. `fetch.download` finds each file with its matching checksum and does not ask Ofcom. Without the asset, the build asks Ofcom as before.
 - **Why:** Ofcom's site refuses GitHub's runners. On 2026-12-11 the sixth refresh built for 1.5 hours and stopped on `403 Forbidden` for the fixed broadband file. On 2026-12-12 a probe from three runners asked every address a build downloads from once, as a build asks: both Ofcom files answered 403 on all three, and every other source answered. The 2025 release is pinned (its addresses carry the year), so the copy is as current as the module: both fall behind when Ofcom publishes the next edition, which `next_edition` in the catalogue flags (D30).
 - **Alternatives considered:**
   - The refresh on the owner's computer: as in D28.
@@ -505,6 +505,7 @@ The living list of project decisions. Each entry holds the current choice and wh
 - **Revisit when:** Ofcom's site answers GitHub's runners, or the module moves to the next release.
 - **History:**
   - 2026-12-12: accepted, with the owner's choice to find every refusing source at once and keep a copy of each.
+  - 2026-12-12: the module moved to Connected Nations 2026 (July 2026, published 1 December 2026), and the release to `ofcom-connected-nations-2026`. The fixed broadband zip no longer nests a zip of output area tables: the residential table sits at its top level.
 
 ## D30 The refresh asks every download server before it builds, and a pinned edition says when the next is due
 
