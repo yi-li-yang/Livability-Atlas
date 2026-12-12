@@ -102,15 +102,18 @@ def everywhere(cells: Cells, *columns: str) -> None:
 
 @FACTS.add(
     "Soho has more than three times Wimbledon village's rate of burglary and of robbery and "
-    "theft, and more than 1.5 times its rate of violence and of anti-social behaviour",
+    "theft, and a higher rate of violence and of anti-social behaviour",
     needs=ALL_CRIMES,
 )
 def soho_crime(cells: Cells) -> str:
+    # Violence and anti-social behaviour are per resident and worker, and Soho has many workers,
+    # so its lead there is small: 1.9 times with the 2011 LSOAs, about 1.5 since the jobs of the
+    # 2021-only LSOAs are counted (2026-12-11). The fact asks only that the lead is there.
     ratios = {c: cells.at("Soho", c) / cells.at("Wimbledon village", c) for c in ALL_CRIMES}
     for column in ("burglary", "robbery_and_theft_from_the_person"):
         expect(ratios[column] > 3, f"{column}: Soho's rate is only {ratios[column]:.1f} times")
     for column in ("violence_and_sexual_offences", "anti_social_behaviour"):
-        expect(ratios[column] > 1.5, f"{column}: Soho's rate is only {ratios[column]:.1f} times")
+        expect(ratios[column] > 1.2, f"{column}: Soho's rate is only {ratios[column]:.2f} times")
     return ", ".join(f"{c.split('_')[0]} {r:.1f}" for c, r in ratios.items()) + " times"
 
 
@@ -169,17 +172,20 @@ def city_of_london_people(cells: Cells) -> str:
 
 
 @FACTS.add(
-    "Every cell has a road collision rate, and a busy town centre has twice the median",
+    "Every cell has a road collision rate, and Canary Wharf's traffic-free estate is below the "
+    "median",
     needs=("road_collisions",),
 )
 def road_collisions(cells: Cells) -> str:
+    # The rate is per resident and worker. Croydon's centre was twice the median only while the
+    # jobs of its 2021-only LSOAs were missing (0.63 against 0.25); with them it is near the median
+    # (0.26 against 0.24, 2026-12-12), so a busy centre is no test of this rate.
     everywhere(cells, "road_collisions")
     middle = median(cells, "road_collisions")
     expect(0.1 < middle < 0.6, f"the median is {middle:.2f} a year per 1,000 people")
-    croydon = cells.at("Croydon", "road_collisions")
-    expect(croydon > 1.8 * middle, f"Croydon {croydon:.2f} against a median of {middle:.2f}")
-    expect(cells.at("Canary Wharf", "road_collisions") < middle, "Canary Wharf is above the median")
-    return f"median {middle:.2f}, Croydon {croydon:.2f}"
+    wharf = cells.at("Canary Wharf", "road_collisions")
+    expect(wharf < middle, f"Canary Wharf {wharf:.2f} against a median of {middle:.2f}")
+    return f"median {middle:.2f}, Canary Wharf {wharf:.2f}"
 
 
 # --- Natural hazards ---
