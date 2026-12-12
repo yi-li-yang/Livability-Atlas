@@ -11,7 +11,9 @@ already hold files, for example from a release, is not asked, because its build 
 The check stops the refresh only where the build would fail for certain: a server that cannot be
 reached, or one that refuses a download address and its front page too. A refusal of one address
 alone can be a key that the check does not send, a missing file can be a page that is not a
-download, and the build waits for a busy server itself, so those are warnings.
+download, and the build waits for a busy server itself, so those are warnings. A module that reads
+a secret sends a key that the check does not have, and its server refuses a request without it, so
+only that server's front page is asked, and a refusal is a warning.
 """
 
 import importlib
@@ -28,10 +30,12 @@ from urllib.parse import urlsplit
 import requests
 
 import atlas.datasets
+from atlas import fetch
 
 TIMEOUT = (20.0, 60.0)  # seconds to connect, then to wait for the reply to start
-TRIES = 3  # a server that cannot be reached is asked again, after WAIT seconds
-WAIT = 15.0
+# A server that cannot be reached is asked again as often, and after as long, as the build would.
+TRIES = fetch.RETRIES
+WAIT = fetch.WAIT
 WORKERS = 8
 REFUSED = {403, 451}
 BUSY = {429}
@@ -41,11 +45,13 @@ _FOLDER = re.compile(r'"raw"\s*/\s*"([\w.-]+)"')
 
 @dataclass(frozen=True)
 class Source:
-    """A dataset module, the folders under `raw/` that it keeps its files in, and its addresses."""
+    """A dataset module, the folders under `raw/` that it keeps its files in, its addresses, and
+    whether it sends a key from a secret."""
 
     module: str
     folders: tuple[str, ...]
     addresses: frozenset[str]
+    keyed: bool = False
 
 
 @dataclass(frozen=True)
@@ -79,7 +85,8 @@ def sources() -> list[Source]:
     found = []
     for info in pkgutil.walk_packages(atlas.datasets.__path__, "atlas.datasets."):
         module = importlib.import_module(info.name)
-        folders = tuple(sorted(set(_FOLDER.findall(inspect.getsource(module)))))
+        code = inspect.getsource(module)
+        folders = tuple(sorted(set(_FOLDER.findall(code))))
         addresses = frozenset(
             text
             for name, value in vars(module).items()
@@ -88,13 +95,14 @@ def sources() -> list[Source]:
             if text.startswith("https://")
         )
         if folders or addresses:
-            found.append(Source(info.name.removeprefix("atlas.datasets."), folders, addresses))
+            name = info.name.removeprefix("atlas.datasets.")
+            found.append(Source(name, folders, addresses, keyed="secret(" in code))
     return found
 
 
 def _complete(address: str) -> bool:
     """An address a build asks as it stands: no field left to fill in, and not a base for a path."""
-    return "{" not in address and not address.endswith("/")
+    return "{" not in address and not address.endswith("/") and urlsplit(address).path != ""
 
 
 def servers(found: Iterable[Source], raw_dir: Path) -> tuple[dict[str, set[str]], list[str]]:
@@ -109,7 +117,7 @@ def servers(found: Iterable[Source], raw_dir: Path) -> tuple[dict[str, set[str]]
         for address in source.addresses:
             parts = urlsplit(address)
             complete = asked.setdefault(f"{parts.scheme}://{parts.netloc}", set())
-            if _complete(address):
+            if _complete(address) and not source.keyed:
                 complete.add(address)
     return asked, skipped
 
@@ -128,7 +136,7 @@ def reply(url: str, *, tries: int = TRIES, wait: float = WAIT) -> int | str:
         except requests.RequestException as error:
             reason = f"could not be reached ({type(error).__name__})"
             if attempt < tries - 1:
-                time.sleep(wait)
+                time.sleep(wait * (attempt + 1))
     return reason
 
 

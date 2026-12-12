@@ -85,13 +85,15 @@ def test_servers_group_complete_addresses_and_skip_sources_whose_files_are_here(
         Source("world.openstreetmap", ("osm",), frozenset({"https://geofabrik.de/l.osm.pbf"})),
         Source("gb.fsa", ("fsa",), frozenset({"https://api.ratings.food.gov.uk"})),
         Source("gb.nomis", (), frozenset({"https://nomis.uk/{table}.csv"})),
+        Source("gb.epc", ("epc",), frozenset({"https://epc.uk/api/files"}), keyed=True),
     ]
     asked, skipped = servers(found, tmp_path)
     assert skipped == ["gb.ofcom"]
     assert asked == {
         "https://geofabrik.de": {"https://geofabrik.de/l.osm.pbf"},
-        "https://api.ratings.food.gov.uk": {"https://api.ratings.food.gov.uk"},
+        "https://api.ratings.food.gov.uk": set(),
         "https://nomis.uk": set(),
+        "https://epc.uk": set(),
     }
 
 
@@ -99,6 +101,8 @@ def test_the_dataset_modules_name_their_folders_and_addresses():
     ofcom = {s.module: s for s in sources()}["countries.gb.ofcom"]
     assert ofcom.folders == ("ofcom",)
     assert any(a.endswith(".zip?v=407830") for a in ofcom.addresses)
+    assert not ofcom.keyed
+    assert {s.module: s for s in sources()}["countries.gb.epc"].keyed
 
 
 def test_only_editions_that_are_due_are_behind():
