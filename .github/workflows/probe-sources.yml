@@ -1,0 +1,29 @@
+# A temporary check, not to be merged: asks every source a build downloads from for one reply,
+# from three runners, to find the services that refuse GitHub's runners all at once.
+name: Probe sources
+
+on:
+  pull_request:
+    paths:
+      - pipeline/probe/**
+      - .github/workflows/probe-sources.yml
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: pipeline
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --frozen
+      - run: uv run python probe/probe_sources.py | tee -a "$GITHUB_STEP_SUMMARY"
