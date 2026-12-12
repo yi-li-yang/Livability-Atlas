@@ -481,7 +481,7 @@ The living list of project decisions. Each entry holds the current choice and wh
 ## D28 Defra's noise maps are kept as a release asset
 
 - **Status:** accepted
-- **Choice:** The data refresh restores Defra's noise tiles for London from the asset `noise-london-r4.tar.gz` of the release `noise-london-r4`, before it builds. `atlas noise-snapshot london --out noise-london-r4.tar.gz` makes the file: it downloads the same tiles a build reads (road, rail and aircraft, LAeq,16h of Round 4, 90 tiles of 10 km) and packs them under the names `defra_noise.fetch` keeps. It runs on a computer Defra's service answers, such as the owner's, and the file is uploaded to the release. Without the asset, the build asks Defra as before. This is the one source the repository keeps a copy of; every other source is downloaded afresh (D07).
+- **Choice:** The data refresh restores Defra's noise tiles for London from the asset `noise-london-r4.tar.gz` of the release `noise-london-r4`, before it builds. `atlas noise-snapshot london --out noise-london-r4.tar.gz` makes the file: it downloads the same tiles a build reads (road, rail and aircraft, LAeq,16h of Round 4, 90 tiles of 10 km) and packs them under the names `defra_noise.fetch` keeps. It runs on a computer Defra's service answers, such as the owner's, and the file is uploaded to the release. Without the asset, the build asks Defra as before. Ofcom's files are kept the same way (D29); every other source is downloaded afresh (D07).
 - **Why:** Defra's service refuses GitHub's runners. On 2026-12-11 the third refresh got `429 Too Many Requests` on all eight tries of the first tile, and a test from a runner got 429 on its first request with four different user agents, so the refusal is by the runner's address. The same tile downloaded in 6 seconds from the owner's computer. Round 4 is a fixed map of 2022, so a copy does not go out of date until Round 5. Defra's full download is a request form, not a file a workflow can fetch.
 - **Alternatives considered:**
   - The refresh on the owner's computer: it reaches Defra, but the computer must be on, and the owner keeps the work (D27).
@@ -491,3 +491,17 @@ The living list of project decisions. Each entry holds the current choice and wh
 - **Revisit when:** Defra's service answers GitHub's runners again, or Round 5 comes out.
 - **History:**
   - 2026-12-11: accepted, with the owner's choice of a snapshot over running the refresh on their computer.
+  - 2026-12-12: the refresh's restore step now reads a list of releases, shared with D29.
+
+## D29 Ofcom's Connected Nations files are kept as a release asset
+
+- **Status:** accepted
+- **Choice:** The data refresh restores Ofcom's two Connected Nations 2025 downloads (`fixed.zip` and `mobile.zip`, with the `.sha256` files `fetch.download` writes beside them) from the asset `ofcom-connected-nations-2025.tar.gz` of the release `ofcom-connected-nations-2025`, before it builds, in the same step as D28's noise tiles. The file is a tar.gz of `data/raw/ofcom/` made on a computer Ofcom's site answers. `fetch.download` finds each file with its matching checksum and does not ask Ofcom. Without the asset, the build asks Ofcom as before.
+- **Why:** Ofcom's site refuses GitHub's runners. On 2026-12-11 the sixth refresh built for 1.5 hours and stopped on `403 Forbidden` for the fixed broadband file. On 2026-12-12 a probe from three runners asked every address a build downloads from once, as a build asks: both Ofcom files answered 403 on all three, and every other source answered. The 2025 release is pinned (its addresses carry the year), so a copy does not go out of date until the module moves to the next release.
+- **Alternatives considered:**
+  - The refresh on the owner's computer: as in D28.
+  - A browser's user agent: it might pass, but it would pretend to be a person, and the refusal may be by address.
+- **What it costs:** Two zips stored outside Git, which the owner's account controls. When the module moves to Connected Nations 2026, a person makes a new file and tag and changes the entry in `data-refresh.yml` (maintenance.md).
+- **Revisit when:** Ofcom's site answers GitHub's runners, or the module moves to the next release.
+- **History:**
+  - 2026-12-12: accepted, with the owner's choice to find every refusing source at once and keep a copy of each.

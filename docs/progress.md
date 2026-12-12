@@ -62,6 +62,10 @@ Status: `todo`, `in progress`, `PR open`, `merged`, `deferred`. **Order of work 
 
 ## Log
 
+### 2026-12-12
+
+- **Ofcom's files come from a release asset too** (D29). The fifth refresh stopped at the start: its runner could not reach Geofabrik for all 14 minutes of tries (the fourth run had downloaded the same file). The sixth built for 1.5 hours and stopped on `403 Forbidden` from Ofcom's site. Rather than find each refusing source one run at a time, a probe from three runners asked every address a build downloads from once: only Ofcom's two files were refused, on all three. The refresh's restore step now reads a list of releases (`noise-london-r4`, `ofcom-connected-nations-2025`).
+
 ### 2026-12-11
 
 - **Every download waits and tries again when a service is busy or out of reach.** With the noise tiles restored, the fourth refresh stopped after 18 minutes: the Food Standards Agency's ratings API answered `429 Too Many Requests`. Earlier runs had stopped on an ONS `504` and on Geofabrik being unreachable. `fetch.get_patiently` now waits and tries again (up to eight times, as Retry-After says or longer each time) on 429, 500 and above, and a connection that fails; the FSA, ONS ArcGIS, police, A&E and noise fetches and every `fetch.download` use it.

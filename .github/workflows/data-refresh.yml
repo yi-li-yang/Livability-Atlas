@@ -74,20 +74,26 @@ jobs:
           cp -r "live-site/bundles/london/$version" "$ATLAS_DATA_DIR/published/london/"
           echo "{\"version\": \"$version\"}" > "$ATLAS_DATA_DIR/published/london/latest.json"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: Defra's noise maps, from their release
-        # Defra's noise service refuses GitHub's runners, so its tiles come from a release asset
-        # made on a computer it answers (D28). Without the asset the build asks Defra itself.
+      - name: Sources that refuse GitHub's runners, from their releases
+        # Defra's noise service and Ofcom's site refuse GitHub's runners, so their files come from
+        # release assets made on a computer they answer (D28, D29). Each entry is a release tag and
+        # the folder under raw/ that its tar.gz unpacks into. Without an asset, the build asks the
+        # source itself.
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: noise-london-r4
+          RELEASES: noise-london-r4:noise ofcom-connected-nations-2025:ofcom
         run: |
-          mkdir -p "$ATLAS_DATA_DIR/raw/noise"
-          if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$TAG.tar.gz" --dir "$RUNNER_TEMP"; then
-            tar -xzf "$RUNNER_TEMP/$TAG.tar.gz" --no-same-owner -C "$ATLAS_DATA_DIR/raw/noise"
-            echo "Restored $(ls "$ATLAS_DATA_DIR/raw/noise" | wc -l) noise tiles from the release $TAG"
-          else
-            echo "::warning::No release $TAG: the build asks Defra for the noise tiles."
-          fi
+          for entry in $RELEASES; do
+            tag="${entry%%:*}"
+            folder="$ATLAS_DATA_DIR/raw/${entry#*:}"
+            mkdir -p "$folder"
+            if gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$tag.tar.gz" --dir "$RUNNER_TEMP"; then
+              tar -xzf "$RUNNER_TEMP/$tag.tar.gz" --no-same-owner -C "$folder"
+              echo "Restored $(ls "$folder" | wc -l) files from the release $tag"
+            else
+              echo "::warning::No release $tag: the build downloads raw/${entry#*:} itself."
+            fi
+          done
       - name: Build and check London
         working-directory: pipeline
         env:
