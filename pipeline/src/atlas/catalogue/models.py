@@ -244,6 +244,9 @@ class Dataset(_Strict):
     date: Text | StrictInt
     licence: Text
     licence_checked: datetime.date | None = None
+    # For a dataset pinned to one edition, the day its publisher's next edition is due. From then
+    # on the refresh and the monthly check of sources say that the pinned files may be behind.
+    next_edition: datetime.date | None = None
     commercial_use: StrictBool
     # False where the dataset may not go into the public build (its licence is not confirmed for
     # redistribution): a build that stays on this computer may still use it.

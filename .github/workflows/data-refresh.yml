@@ -94,6 +94,12 @@ jobs:
               echo "::warning::No release $tag: the build downloads raw/${entry#*:} itself."
             fi
           done
+      - name: Every download server answers, before the long build
+        # One request to each server the build downloads from, so that a source that refuses this
+        # runner stops the refresh in minutes, not an hour into the build. Sources restored above
+        # are not asked. It also warns about each dataset whose next edition is due (D29).
+        working-directory: pipeline
+        run: uv run atlas check-downloads
       - name: Build and check London
         working-directory: pipeline
         env:

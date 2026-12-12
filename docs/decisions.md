@@ -497,7 +497,7 @@ The living list of project decisions. Each entry holds the current choice and wh
 
 - **Status:** accepted
 - **Choice:** The data refresh restores Ofcom's two Connected Nations 2025 downloads (`fixed.zip` and `mobile.zip`, with the `.sha256` files `fetch.download` writes beside them) from the asset `ofcom-connected-nations-2025.tar.gz` of the release `ofcom-connected-nations-2025`, before it builds, in the same step as D28's noise tiles. The file is a tar.gz of `data/raw/ofcom/` made on a computer Ofcom's site answers. `fetch.download` finds each file with its matching checksum and does not ask Ofcom. Without the asset, the build asks Ofcom as before.
-- **Why:** Ofcom's site refuses GitHub's runners. On 2026-12-11 the sixth refresh built for 1.5 hours and stopped on `403 Forbidden` for the fixed broadband file. On 2026-12-12 a probe from three runners asked every address a build downloads from once, as a build asks: both Ofcom files answered 403 on all three, and every other source answered. The 2025 release is pinned (its addresses carry the year), so a copy does not go out of date until the module moves to the next release.
+- **Why:** Ofcom's site refuses GitHub's runners. On 2026-12-11 the sixth refresh built for 1.5 hours and stopped on `403 Forbidden` for the fixed broadband file. On 2026-12-12 a probe from three runners asked every address a build downloads from once, as a build asks: both Ofcom files answered 403 on all three, and every other source answered. The 2025 release is pinned (its addresses carry the year), so the copy is as current as the module: both fall behind when Ofcom publishes the next edition, which `next_edition` in the catalogue flags (D30).
 - **Alternatives considered:**
   - The refresh on the owner's computer: as in D28.
   - A browser's user agent: it might pass, but it would pretend to be a person, and the refusal may be by address.
@@ -505,3 +505,16 @@ The living list of project decisions. Each entry holds the current choice and wh
 - **Revisit when:** Ofcom's site answers GitHub's runners, or the module moves to the next release.
 - **History:**
   - 2026-12-12: accepted, with the owner's choice to find every refusing source at once and keep a copy of each.
+
+## D30 The refresh asks every download server before it builds, and a pinned edition says when the next is due
+
+- **Status:** accepted
+- **Choice:** Before `atlas build`, the data refresh runs `atlas check-downloads`. It collects the `https` addresses in each dataset module and asks each server once: for its complete addresses, or its front page when it has none. A server that cannot be reached, or that refuses an address and its front page too, stops the refresh in minutes. A refusal of one address alone, a missing file or a busy server is a warning, because the build may still pass. A module whose folders under `raw/` already hold files, such as those restored from a release (D28, D29), is not asked. A dataset pinned to one edition carries `next_edition` in `datasets.yaml`, the day its publisher's next edition is due; from then on the same step warns, and the monthly check of sources lists it in its issue.
+- **Why:** Two refreshes in December 2026 failed after 1.5 hours on a source that refuses GitHub's runners, which one request would have shown. A refusal by address shows on any request to that server, so asking each server once is enough, and stopping only where the build would fail for certain keeps the step from blocking a build that would pass. A snapshot in a release, and a module's pinned addresses, keep an edition after the publisher moves on; nothing in the build shows that, so the catalogue records when to look.
+- **Alternatives considered:**
+  - A list of sample addresses per source: exact, but each entry must be kept current by hand, and stale samples give false alarms.
+  - Comparing a snapshot with the source's newest file: the sources that need a snapshot are the ones that refuse the runner, so the runner cannot ask them.
+- **What it costs:** Each refresh is a minute or two longer. A server that refuses the check but would let the build through, and an edition whose due day is a guess, give warnings to read. When a module is pinned to a new edition, its `next_edition` moves with it.
+- **Revisit when:** a warning has nobody to read it, or the step stops a refresh that would have passed.
+- **History:**
+  - 2026-12-12: accepted, with the owner's choice ("加上再跑") to check every source first and to flag snapshots that fall behind.

@@ -10,6 +10,7 @@ export type Resolution = string;
 export type Date = string | number;
 export type Licence = string;
 export type LicenceChecked = string | null;
+export type NextEdition = string | null;
 export type CommercialUse = boolean;
 export type Public = boolean;
 export type LicenceNote = string | null;
@@ -36,6 +37,7 @@ export interface Dataset {
   date: Date;
   licence: Licence;
   licence_checked?: LicenceChecked;
+  next_edition?: NextEdition;
   commercial_use: CommercialUse;
   public?: Public;
   licence_note?: LicenceNote;
