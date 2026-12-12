@@ -1,11 +1,11 @@
-"""Ofcom's Connected Nations data on broadband and mobile coverage, July 2025 (datasets
+"""Ofcom's Connected Nations data on broadband and mobile coverage, July 2026 (datasets
 `ofcom-fixed-coverage` and `ofcom-mobile-coverage`). Open Government Licence v3.0.
 
-The fixed broadband download is a zip that holds, among others, a zip of tables by census output
-area. Ofcom reports gigabit-capable coverage, which includes full fibre and cable, and not full
-fibre alone, which providers keep confidential. The mobile download has a table by local
-authority, with the share of premises in each band of how many of the four networks provide a
-signal. The release is pinned: each year's files have their own addresses.
+The fixed broadband download is a zip that holds, among others, a table by census output area.
+Ofcom reports gigabit-capable coverage, which includes full fibre and cable, and not full fibre
+alone, which providers keep confidential. The mobile download has a table by local authority,
+with the share of premises in each band of how many of the four networks provide a signal. The
+release is pinned: each year's files have their own addresses.
 """
 
 import io
@@ -18,13 +18,12 @@ from atlas.fetch import download
 
 BASE = (
     "https://www.ofcom.org.uk/siteassets/resources/documents/research-and-data/multi-sector/"
-    "infrastructure-research/connected-nations-2025/"
+    "infrastructure-research/connected-nations-2026/"
 )
-FIXED_URL = f"{BASE}202507_fixed_broadband_coverage_r01.zip?v=407830"
-MOBILE_URL = f"{BASE}202507_mobile_coverage_r01.zip?v=407840"
-OUTER_TABLES = "202507_fixed_coverage_r01/202507_fixed_oa_coverage_r01.zip"
-RESIDENTIAL_TABLE = "202507_fixed_oa_coverage_r01/202507_fixed_oa_res_coverage_r01.csv"
-MOBILE_TABLE = "202507_mobile_coverage_r01/202507_mobile_coverage_laua_r01.csv"
+FIXED_URL = f"{BASE}202607-fixed-broadband-coverage.zip?v=429140"
+MOBILE_URL = f"{BASE}202607-mobile-coverage.zip?v=429139"
+RESIDENTIAL_TABLE = "202607_fixed_oa_res_coverage_r1.csv"
+MOBILE_TABLE = "202607_mobile_coverage_laua_r01.csv"
 FIVE_G = "5G_high_confidence_prem_out_4"  # outdoors, high confidence, from all four networks
 
 
@@ -40,10 +39,10 @@ def fetch(data_dir: Path) -> tuple[Path, Path]:
 def read_fixed(path: Path) -> pd.DataFrame:
     """The residential premises of each output area, indexed by its code, with `homes` (all of
     them) and `gigabit_homes` (those that can get a gigabit-capable connection)."""
-    with zipfile.ZipFile(path) as outer:
-        tables = zipfile.ZipFile(io.BytesIO(outer.read(OUTER_TABLES)))
+    with zipfile.ZipFile(path) as archive:
+        table = archive.read(RESIDENTIAL_TABLE)
     frame = pd.read_csv(
-        io.BytesIO(tables.read(RESIDENTIAL_TABLE)),
+        io.BytesIO(table),
         encoding="latin-1",
         usecols=["output_area", "All Premises", "Number of premises with Gigabit availability"],
         index_col="output_area",

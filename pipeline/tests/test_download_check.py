@@ -8,6 +8,7 @@ import pytest
 from typer.testing import CliRunner
 
 from atlas import cli
+from atlas.datasets.countries.gb import ofcom
 from atlas.download_check import Finding, Source, check_server, servers, sources
 from atlas.source_check import behind
 
@@ -98,10 +99,10 @@ def test_servers_group_complete_addresses_and_skip_sources_whose_files_are_here(
 
 
 def test_the_dataset_modules_name_their_folders_and_addresses():
-    ofcom = {s.module: s for s in sources()}["countries.gb.ofcom"]
-    assert ofcom.folders == ("ofcom",)
-    assert any(a.endswith(".zip?v=407830") for a in ofcom.addresses)
-    assert not ofcom.keyed
+    found = {s.module: s for s in sources()}["countries.gb.ofcom"]
+    assert found.folders == ("ofcom",)
+    assert {ofcom.FIXED_URL, ofcom.MOBILE_URL} <= found.addresses
+    assert not found.keyed
     assert {s.module: s for s in sources()}["countries.gb.epc"].keyed
 
 

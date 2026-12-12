@@ -1,4 +1,3 @@
-import io
 import zipfile
 from pathlib import Path
 
@@ -20,20 +19,11 @@ FIXED_HEADER = (
 
 def fixed_zip(tmp_path: Path, rows: list[str]) -> Path:
     """A file in the layout of Ofcom's fixed broadband download: a zip that holds, among others,
-    a zip of the output area tables, which holds a table of residential premises."""
-    inner = io.BytesIO()
-    folder = "202507_fixed_oa_coverage_r01"
-    with zipfile.ZipFile(inner, "w") as archive:
-        archive.writestr(
-            f"{folder}/202507_fixed_oa_res_coverage_r01.csv",
-            "\n".join([FIXED_HEADER, *rows]) + "\n",
-        )
-        archive.writestr(f"{folder}/202507_fixed_oa_coverage_r01.csv", "not the table we want\n")
+    a table of the residential premises of each output area."""
     path = tmp_path / "fixed.zip"
     with zipfile.ZipFile(path, "w") as archive:
-        archive.writestr(
-            "202507_fixed_coverage_r01/202507_fixed_oa_coverage_r01.zip", inner.getvalue()
-        )
+        archive.writestr(ofcom.RESIDENTIAL_TABLE, "\n".join([FIXED_HEADER, *rows]) + "\n")
+        archive.writestr("202607_fixed_oa_coverage_r1.csv", "not the table we want\n")
     return path
 
 
@@ -41,10 +31,7 @@ def mobile_zip(tmp_path: Path, rows: list[str]) -> Path:
     header = "laua,laua_name,5G_high_confidence_prem_out_3,5G_high_confidence_prem_out_4"
     path = tmp_path / "mobile.zip"
     with zipfile.ZipFile(path, "w") as archive:
-        archive.writestr(
-            "202507_mobile_coverage_r01/202507_mobile_coverage_laua_r01.csv",
-            "\n".join([header, *rows]) + "\n",
-        )
+        archive.writestr(ofcom.MOBILE_TABLE, "\n".join([header, *rows]) + "\n")
     return path
 
 
