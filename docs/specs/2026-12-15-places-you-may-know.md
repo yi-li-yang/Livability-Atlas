@@ -23,9 +23,10 @@ A newcomer has no quick way to judge whether the map can be trusted. The UK Live
 
 ## The design
 
-- **The region file** gets `known_places`: about 35 places, each a name and a point in a residential street near its centre. Each point was checked against the bundle of 2026-11-29: its hex cell has enough homes to be scored, and its neighbourhood's name matches the place.
+- **The region file** gets `known_places`: 47 places, at least one in each of London's 33 boroughs (the City counted), each a name, a point in a residential street and the borough it is in. Each point was checked against the bundle of 2026-11-29: its hex cell has enough homes to be scored, and it is in the neighbourhood whose name holds the place's name (Soho is in "Fitzrovia West & Soho"). Covent Garden was left out: no neighbourhood bears its name.
+- **The QA report** checks the list on every build, as a warning: each place in the bundle, in a hex cell with a score, in its borough and in a neighbourhood of its name. A slip in a coordinate (a lost minus sign) lands a point in the wrong borough, and a later build that gives a place too few homes shows there.
 - **The build** turns each point into its hex cell at the region's resolution and writes `known_places: [{name, cell}]` in the manifest, leaving out a place whose cell the bundle does not have. A bundle without the field shows no list.
-- **The app:** a "Places you may know" link under "Top neighbourhoods", opening into the list in the same style: each place with its score out of 100 and its rank in London, best first under the current preferences. A place whose cell has few homes says "No score"; one that fails a hard limit says "Left out". Choosing one moves the map to its cell and opens the reasons, as choosing a top neighbourhood does.
+- **The app:** a "Places you may know" link under "Top neighbourhoods", opening into the list in the same style: each place with its score out of 100 and its rank in London, best first under the current preferences. A place whose cell has few homes says "Few or no homes" (the glossary's term), one with no data "No data", and one that fails a hard limit "Left out"; a note under the list says what each label present means. Choosing one moves the map to its cell and opens the reasons, as choosing a top neighbourhood does.
 
 ## What is left to the builder
 

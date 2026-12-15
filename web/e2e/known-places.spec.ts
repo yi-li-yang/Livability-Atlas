@@ -1,14 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 
-// The fixture bundle holds the known places near Soho: Bloomsbury, Covent Garden, Fitzrovia,
-// Marylebone and Soho (make_fixture.py keeps the region file's places whose cells it has).
-const PLACES = [
-  "Bloomsbury",
-  "Covent Garden",
-  "Fitzrovia",
-  "Marylebone",
-  "Soho",
-];
+// The fixture bundle holds the known places near Soho (make_fixture.py keeps the region file's
+// places whose cells it has).
+const PLACES = ["Bloomsbury", "Fitzrovia", "Marylebone", "Soho"];
 
 async function open(page: Page, hash = "") {
   await page.goto(`/${hash}`);
@@ -35,7 +29,7 @@ test("places you may know open from a link, each with a score and a rank, best f
   expect(await scored.count()).toBeGreaterThan(0);
   const scores = (
     await scored.locator("span.tabular-nums").allTextContents()
-  ).map(Number);
+  ).map((text) => Number(text.replace(/\D/g, "")));
   expect(scores.every((s) => s >= 0 && s <= 100)).toBe(true);
   expect([...scores].sort((a, b) => b - a)).toEqual(scores);
   const ranks = (await scored.locator(".text-muted").allTextContents()).map(
@@ -59,4 +53,34 @@ test("choosing a place opens its reasons", async ({ page }) => {
   const panel = page.getByRole("complementary", { name: "Why this score" });
   await expect(panel).toBeVisible();
   await expect(panel).toContainText("Soho");
+});
+
+test("a place's score is its livability score, whatever the map shows", async ({
+  page,
+}) => {
+  const list = await open(page);
+  await page
+    .getByRole("combobox", { name: "Show on the map" })
+    .selectOption({ label: "Transport" });
+  const soho = list.getByRole("listitem").filter({ hasText: "Soho" });
+  const score = await soho.locator("span.tabular-nums").textContent();
+  const rank = await soho.locator(".text-muted").first().textContent();
+  await soho.getByRole("button").click();
+  const panel = page.getByRole("complementary", { name: "Why this score" });
+  await expect(panel).toContainText(
+    `${(score ?? "").replace(/\D/g, "")} out of 100`,
+  );
+  const place = Number((rank ?? "").replace(/\D/g, ""));
+  await expect(panel).toContainText(`rank ${place.toLocaleString("en-GB")} of`);
+});
+
+test("a place that fails a hard limit says it is left out, and why", async ({
+  page,
+}) => {
+  const list = await open(page, "#l=station-proximity:max:0.1");
+  const left = list.getByRole("listitem").filter({ hasText: "Left out" });
+  expect(await left.count()).toBeGreaterThan(0);
+  await expect(list).toContainText(
+    "Left out: it fails one of your hard limits, so it is not ranked.",
+  );
 });

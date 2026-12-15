@@ -2,22 +2,22 @@ import type { KnownPlaceRow } from "./known";
 
 const wholeNumber = new Intl.NumberFormat("en-GB");
 
-/** What a place with no rank shows in place of its score. */
+/** What a place with no rank shows in place of its score, and the note that explains it. */
 const NO_RANK: Record<
   Exclude<KnownPlaceRow["status"], "scored">,
-  { label: string; title: string }
+  { label: string; note: string }
 > = {
   "left-out": {
     label: "Left out",
-    title: "Fails one of your hard limits, so it is not ranked",
+    note: "Left out: it fails one of your hard limits, so it is not ranked.",
   },
   "no-data": {
     label: "No data",
-    title: "There is no data here for the factors you count",
+    note: "No data: there is no data there for the factors you count.",
   },
   "few-homes": {
-    label: "Few homes",
-    title: "Few or no homes in this hex cell, so it has no score",
+    label: "Few or no homes",
+    note: "Few or no homes: its hex cell is not a place where people live, so it has no score.",
   },
 };
 
@@ -37,6 +37,9 @@ export function KnownPlaces({
   onChoose: (row: KnownPlaceRow) => void;
 }) {
   if (rows.length === 0) return null;
+  const unranked = (Object.keys(NO_RANK) as (keyof typeof NO_RANK)[]).filter(
+    (status) => rows.some((row) => row.status === status),
+  );
   return (
     <details className="mb-3 text-sm" data-testid="known-places">
       <summary className="cursor-pointer underline">
@@ -64,20 +67,23 @@ export function KnownPlaces({
                   {wholeNumber.format(row.rank ?? 0)}
                 </span>
                 <span className="w-6 text-right font-mono tabular-nums">
+                  <span className="sr-only">, score </span>
                   {Math.round(row.score ?? 0)}
                 </span>
               </span>
             ) : (
-              <span
-                className="shrink-0 text-muted"
-                title={NO_RANK[row.status].title}
-              >
+              <span className="shrink-0 text-muted">
                 {NO_RANK[row.status].label}
               </span>
             )}
           </li>
         ))}
       </ol>
+      {unranked.map((status) => (
+        <p key={status} className="mt-1 text-xs text-muted">
+          {NO_RANK[status].note}
+        </p>
+      ))}
     </details>
   );
 }

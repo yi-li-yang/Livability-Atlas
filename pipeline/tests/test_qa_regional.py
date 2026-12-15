@@ -8,6 +8,8 @@ def test_london_has_its_places_facts_and_relations():
     london = regional("london")
     assert "Soho" in london.places
     assert len(london.facts) > 20 and len(london.relations) > 10
+    # The places most people know come from the catalogue's region file.
+    assert {p.area for p in london.known} >= {"Barnet", "Croydon", "Westminster"}
 
 
 def test_a_region_without_a_facts_file_has_none():

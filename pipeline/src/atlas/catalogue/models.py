@@ -298,6 +298,13 @@ class Place(_Strict):
     lng: float = Field(ge=-180, le=180)
 
 
+class KnownPlace(Place):
+    """A place most people have heard of, and the local authority it is in, which the QA report
+    checks its point against, so that a slip in a coordinate does not go unseen."""
+
+    area: Text
+
+
 class Grid(_Strict):
     system: Literal["h3"]
     resolution: int = Field(ge=0, le=15)
@@ -321,7 +328,7 @@ class Region(_Strict):
     default_places: list[Place] = []
     # Neighbourhoods most people have heard of, each a point in a residential street near its
     # centre: the app lists their scores, so a newcomer can check the map against places they know.
-    known_places: list[Place] = []
+    known_places: list[KnownPlace] = []
 
     @model_validator(mode="after")
     def known_places_have_their_own_names(self) -> Self:

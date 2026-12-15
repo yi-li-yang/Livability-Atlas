@@ -1,6 +1,6 @@
 {
   "format_version": 2,
-  "version": "e69f0789834b",
+  "version": "af2f50ff4eeb",
   "region": {
     "id": "london",
     "name": "London"
@@ -691,10 +691,6 @@
     {
       "name": "Bloomsbury",
       "cell": "89195da4d33ffff"
-    },
-    {
-      "name": "Covent Garden",
-      "cell": "89194ad324fffff"
     },
     {
       "name": "Fitzrovia",

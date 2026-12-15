@@ -100,14 +100,19 @@ def test_known_places_are_none_unless_a_region_names_some():
 
 
 def test_a_known_place_has_a_name_and_a_position():
-    places = [{"name": "Brixton", "lat": 51.4613, "lng": -0.1156}]
+    places = [{"name": "Brixton", "lat": 51.4613, "lng": -0.1156, "area": "Lambeth"}]
     parsed = Region.model_validate(region(known_places=places))
     assert parsed.known_places[0].name == "Brixton"
-    assert "lng" in problem(region(known_places=[{"name": "Brixton", "lat": 51, "lng": 181}]))
+    assert parsed.known_places[0].area == "Lambeth"
+    assert "lng" in problem(
+        region(known_places=[{"name": "Brixton", "lat": 51, "lng": 181, "area": "Lambeth"}])
+    )
+    # The area is what the QA report checks the point against, so it cannot be left out.
+    assert "area" in problem(region(known_places=[{"name": "Brixton", "lat": 51, "lng": 0}]))
 
 
 def test_two_known_places_cannot_share_a_name():
-    place = {"name": "Brixton", "lat": 51.4613, "lng": -0.1156}
+    place = {"name": "Brixton", "lat": 51.4613, "lng": -0.1156, "area": "Lambeth"}
     assert "Brixton" in problem(region(known_places=[place, place]))
 
 

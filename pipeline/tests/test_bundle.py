@@ -6,7 +6,7 @@ import pyarrow.parquet as pq
 import pytest
 
 from atlas.catalogue.load import load_catalogue
-from atlas.catalogue.models import Place
+from atlas.catalogue.models import KnownPlace
 from atlas.paths import CATALOGUE_DIR
 from atlas.publish.bundle import (
     Choice,
@@ -740,8 +740,8 @@ def with_known_places(catalogue, places):
 def test_the_manifest_names_the_known_places_in_the_bundle_by_their_hex_cells(catalogue, tmp_path):
     lat, lng = h3.cell_to_latlng(CELLS[1])
     places = [
-        Place(name="Here", lat=lat, lng=lng),
-        Place(name="Far away", lat=51.5, lng=-0.1),  # its cell is not among the bundle's
+        KnownPlace(name="Here", lat=lat, lng=lng, area="Westminster"),
+        KnownPlace(name="Far away", lat=51.5, lng=-0.1, area="Lambeth"),  # not among the cells
     ]
     bundle = build(with_known_places(catalogue, places), tmp_path)
     manifest = Manifest.model_validate_json((bundle / "manifest.json").read_text(encoding="utf-8"))
@@ -750,7 +750,7 @@ def test_the_manifest_names_the_known_places_in_the_bundle_by_their_hex_cells(ca
 
 
 def test_a_bundle_with_none_of_the_known_places_has_no_list(catalogue, tmp_path):
-    places = [Place(name="Far away", lat=51.5, lng=-0.1)]
+    places = [KnownPlace(name="Far away", lat=51.5, lng=-0.1, area="Lambeth")]
     bundle = build(with_known_places(catalogue, places), tmp_path)
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
     assert "known_places" not in manifest

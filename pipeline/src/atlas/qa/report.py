@@ -13,6 +13,7 @@ from atlas.qa.changes import Snapshot, anomalies, compare, snapshot
 from atlas.qa.checks import bundle_checks, dataset_checks, value_checks
 from atlas.qa.facts import fact_checks
 from atlas.qa.format import number, share
+from atlas.qa.known_places import known_place_checks
 from atlas.qa.regional import Regional
 from atlas.qa.regional import regional as regional_of
 from atlas.qa.relations import relation_checks
@@ -85,6 +86,7 @@ def check_bundle(
         *value_checks(cells),
         *relation_checks(cells, regional.relations),
         *fact_checks(cells, regional.facts),
+        *known_place_checks(cells, regional.known),
     ]
     stats = column_stats(cells)
     changes = None

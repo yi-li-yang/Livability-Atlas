@@ -12,7 +12,11 @@ export type Name2 = string;
 export type Lat = number;
 export type Lng = number;
 export type DefaultPlaces = Place[];
-export type KnownPlaces = Place[];
+export type Name3 = string;
+export type Lat1 = number;
+export type Lng1 = number;
+export type Area = string;
+export type KnownPlaces = KnownPlace[];
 
 /**
  * A region the app can show: where it is, how it is gridded, its default places and the
@@ -40,4 +44,14 @@ export interface Place {
   name: Name2;
   lat: Lat;
   lng: Lng;
+}
+/**
+ * A place most people have heard of, and the local authority it is in, which the QA report
+ * checks its point against, so that a slip in a coordinate does not go unseen.
+ */
+export interface KnownPlace {
+  name: Name3;
+  lat: Lat1;
+  lng: Lng1;
+  area: Area;
 }
