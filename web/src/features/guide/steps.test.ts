@@ -5,7 +5,7 @@ import {
   GUIDE_STEPS,
   markGuideSeen,
   shouldShowGuide,
-} from "./guide";
+} from "./steps";
 
 const memory = (
   initial: Record<string, string> = {},
