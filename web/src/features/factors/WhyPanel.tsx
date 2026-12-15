@@ -115,6 +115,7 @@ export function WhyPanel({
   onMap,
   places = [],
   report,
+  shortlist,
   phone = false,
   onClose,
 }: {
@@ -131,6 +132,8 @@ export function WhyPanel({
   places?: readonly { name: string; minutes: number }[];
   /** The address of the form to report a number that looks wrong here. */
   report?: string;
+  /** Whether this hex cell is on the shortlist, whether the shortlist is full, and the button. */
+  shortlist?: { on: boolean; full: boolean; onToggle: () => void };
   /**
    * Whether to lay it out for a phone: a sheet from the bottom, across the width, which opens as a
    * short peek (the score, the rank, the strengths and weakness) so that the cell tapped stays in
@@ -171,6 +174,20 @@ export function WhyPanel({
               {explanation.neighbourhood.area &&
                 `, ${explanation.neighbourhood.area}`}
             </p>
+          )}
+          {shortlist && (
+            <button
+              type="button"
+              className="mt-1 text-xs underline disabled:no-underline disabled:text-muted"
+              disabled={!shortlist.on && shortlist.full}
+              onClick={shortlist.onToggle}
+            >
+              {shortlist.on
+                ? "Remove from shortlist"
+                : shortlist.full
+                  ? "Shortlist full: remove a place first"
+                  : "Add to shortlist"}
+            </button>
           )}
         </div>
         <button type="button" className="underline" onClick={onClose}>

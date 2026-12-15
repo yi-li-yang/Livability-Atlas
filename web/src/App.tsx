@@ -68,6 +68,14 @@ import {
 import { reportUrl } from "./features/report/report";
 import { CopyLink } from "./features/share/CopyLink";
 import { decodeSeen, linkText } from "./features/share/link";
+import { comparison } from "./features/shortlist/compare";
+import { Shortlist } from "./features/shortlist/Shortlist";
+import {
+  loadShortlist,
+  MAX_SHORTLIST,
+  saveShortlist,
+  toggled,
+} from "./features/shortlist/storage";
 import type { Manifest, ManifestFactor } from "./generated/manifest.schema";
 import {
   encodeProfile,
@@ -303,6 +311,11 @@ export function App() {
   const ranges = profile.ranges;
   const base = state.status === "ready" ? state.bundle : null;
   useEffect(() => savePlaces(places, browserStorage()), [places]);
+  // The shortlist, by hex cell id: in this browser only, never in the link (D08).
+  const [shortlist, setShortlist] = useState<string[]>(() =>
+    loadShortlist(browserStorage()),
+  );
+  useEffect(() => saveShortlist(shortlist, browserStorage()), [shortlist]);
   // The travel files are large, so they load only once the user has a place.
   useEffect(() => {
     if (!base || places.length === 0 || travel.status !== "idle") return;
@@ -499,6 +512,14 @@ export function App() {
     [bundle, scores, excluded, ranked],
   );
 
+  const compared = useMemo(
+    () =>
+      bundle && scores && excluded && ranked
+        ? comparison(bundle, profile, shortlist, scores, ranked, excluded)
+        : null,
+    [bundle, profile, shortlist, scores, ranked, excluded],
+  );
+
   // The top neighbourhoods answer where to live by the livability score, so the map marks them
   // only while it shows that score, not a factor's own.
   const marks = useMemo(
@@ -599,6 +620,24 @@ export function App() {
             }));
           }}
         />
+        {compared && (
+          <Shortlist
+            table={compared}
+            onChoose={(place) => {
+              const [lat, lng] = cellToLatLng(place.cell);
+              setSelected(place.index);
+              setSheet("shut"); // so that the map shows where it went
+              setFocus((now) => ({
+                lng,
+                lat,
+                request: (now?.request ?? 0) + 1,
+              }));
+            }}
+            onRemove={(place) =>
+              setShortlist((now) => now.filter((c) => c !== place.cell))
+            }
+          />
+        )}
         <div data-guide="start-from">
           <PresetPicker
             presets={presets}
@@ -840,6 +879,18 @@ export function App() {
                     minutes: perPlace[i]?.[selected] ?? Number.NaN,
                   }))
                 : []
+            }
+            shortlist={
+              bundle && selected !== null && bundle.cells[selected]
+                ? {
+                    on: shortlist.includes(bundle.cells[selected]),
+                    full: shortlist.length >= MAX_SHORTLIST,
+                    onToggle: () =>
+                      setShortlist((now) =>
+                        toggled(now, bundle.cells[selected]),
+                      ),
+                  }
+                : undefined
             }
             phone={phone}
             onClose={() => setSelected(null)}
