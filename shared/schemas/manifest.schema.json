@@ -333,6 +333,26 @@
       "title": "ManifestIndicator",
       "type": "object"
     },
+    "ManifestKnownPlace": {
+      "additionalProperties": false,
+      "description": "A place most people have heard of, such as Brixton, and the hex cell it is in, for the app's\n\"Places you may know\" (catalogue/regions/<region>.yaml, `known_places`).",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "cell": {
+          "title": "Cell",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "cell"
+      ],
+      "title": "ManifestKnownPlace",
+      "type": "object"
+    },
     "ManifestLimit": {
       "additionalProperties": false,
       "description": "A hard limit of a preset, as the web app's profile holds one: one of max, min and in.",
@@ -761,6 +781,21 @@
         }
       ],
       "default": null
+    },
+    "known_places": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/ManifestKnownPlace"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Known Places"
     },
     "presets": {
       "anyOf": [

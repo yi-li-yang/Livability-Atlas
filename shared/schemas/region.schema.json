@@ -23,6 +23,42 @@
       "title": "Grid",
       "type": "object"
     },
+    "KnownPlace": {
+      "additionalProperties": false,
+      "description": "A place most people have heard of, and the local authority it is in, which the QA report\nchecks its point against, so that a slip in a coordinate does not go unseen.",
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "lat": {
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Lat",
+          "type": "number"
+        },
+        "lng": {
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Lng",
+          "type": "number"
+        },
+        "area": {
+          "minLength": 1,
+          "title": "Area",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "lat",
+        "lng",
+        "area"
+      ],
+      "title": "KnownPlace",
+      "type": "object"
+    },
     "Place": {
       "additionalProperties": false,
       "properties": {
@@ -75,7 +111,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "A region the app can show: where it is, how it is gridded, and its default places.",
+  "description": "A region the app can show: where it is, how it is gridded, its default places and the\nplaces most people know.",
   "properties": {
     "id": {
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
@@ -109,6 +145,14 @@
         "$ref": "#/$defs/Place"
       },
       "title": "Default Places",
+      "type": "array"
+    },
+    "known_places": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/KnownPlace"
+      },
+      "title": "Known Places",
       "type": "array"
     }
   },

@@ -14,12 +14,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import h3
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 
 from atlas.catalogue.load import Catalogue
-from atlas.catalogue.models import Curve, Factor, Preset, Ramp, RegionRamp
+from atlas.catalogue.models import Curve, Factor, Preset, Ramp, Region, RegionRamp
 from atlas.indicators.station_matrix import STREET_FACTOR, UNREACHABLE, WALK_METRES_A_MINUTE
 from atlas.publish.curves import resolve
 from atlas.publish.manifest import (
@@ -29,6 +30,7 @@ from atlas.publish.manifest import (
     ManifestFactor,
     ManifestHomes,
     ManifestIndicator,
+    ManifestKnownPlace,
     ManifestLimit,
     ManifestNeighbourhood,
     ManifestOption,
@@ -361,6 +363,18 @@ def _manifest(
     )
 
 
+def _known_places(region: Region, cells: Sequence[str]) -> list[ManifestKnownPlace]:
+    """The region's known places whose hex cell, at the region's resolution, the bundle has."""
+    have = set(cells)
+    found = [
+        ManifestKnownPlace(
+            name=p.name, cell=h3.latlng_to_cell(p.lat, p.lng, region.grid.resolution)
+        )
+        for p in region.known_places
+    ]
+    return [p for p in found if p.cell in have]
+
+
 def _json(manifest: Manifest) -> str:
     return (
         json.dumps(
@@ -426,6 +440,9 @@ def write_bundle(
         neighbourhoods,
         homes,
     )
+    known = _known_places(catalogue.regions[region_id], cells)
+    if known:
+        manifest = manifest.model_copy(update={"known_places": known})
 
     table = pa.table(
         {

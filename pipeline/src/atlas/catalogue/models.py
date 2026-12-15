@@ -298,6 +298,13 @@ class Place(_Strict):
     lng: float = Field(ge=-180, le=180)
 
 
+class KnownPlace(Place):
+    """A place most people have heard of, and the local authority it is in, which the QA report
+    checks its point against, so that a slip in a coordinate does not go unseen."""
+
+    area: Text
+
+
 class Grid(_Strict):
     system: Literal["h3"]
     resolution: int = Field(ge=0, le=15)
@@ -309,7 +316,8 @@ class RegionBoundary(_Strict):
 
 
 class Region(_Strict):
-    """A region the app can show: where it is, how it is gridded, and its default places."""
+    """A region the app can show: where it is, how it is gridded, its default places and the
+    places most people know."""
 
     id: Id
     name: Text
@@ -318,6 +326,17 @@ class Region(_Strict):
     grid: Grid
     buffer_m: int = Field(ge=0)  # measured indicators are computed this far beyond the boundary
     default_places: list[Place] = []
+    # Neighbourhoods most people have heard of, each a point in a residential street near its
+    # centre: the app lists their scores, so a newcomer can check the map against places they know.
+    known_places: list[KnownPlace] = []
+
+    @model_validator(mode="after")
+    def known_places_have_their_own_names(self) -> Self:
+        names = [p.name for p in self.known_places]
+        repeated = sorted({n for n in names if names.count(n) > 1})
+        if repeated:
+            raise ValueError(f"two known places share a name: {', '.join(repeated)}")
+        return self
 
 
 # --- presets/<id>.yaml ---

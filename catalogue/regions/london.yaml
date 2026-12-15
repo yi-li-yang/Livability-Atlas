@@ -16,3 +16,56 @@ default_places:
   - {name: "The West End (Oxford Circus)", lat: 51.5152, lng: -0.1415}
   - {name: "Canary Wharf", lat: 51.5054, lng: -0.0235}
   - {name: "King's Cross", lat: 51.5308, lng: -0.1238}
+# Places most people have heard of, for "Places you may know" in the app: at least one in each of
+# London's 33 boroughs (the City counted). Each point is in a residential street, in the
+# neighbourhood whose name holds the place's name, and `area` is the borough it is in. On the
+# bundle of 2026-11-29 each one's hex cell had enough homes to be scored (D22). The QA report
+# checks both on every build.
+known_places:
+  - {name: Barking, lat: 51.5397, lng: 0.0810, area: Barking and Dagenham}
+  - {name: Bexleyheath, lat: 51.4570, lng: 0.1430, area: Bexley}
+  - {name: Bloomsbury, lat: 51.5226, lng: -0.1250, area: Camden}
+  - {name: Bow, lat: 51.5290, lng: -0.0200, area: Tower Hamlets}
+  - {name: Brixton, lat: 51.4613, lng: -0.1156, area: Lambeth}
+  - {name: Bromley, lat: 51.4060, lng: 0.0140, area: Bromley}
+  - {name: Camden Town, lat: 51.5410, lng: -0.1440, area: Camden}
+  - {name: Canary Wharf, lat: 51.5054, lng: -0.0235, area: Tower Hamlets}
+  - {name: Chelsea, lat: 51.4870, lng: -0.1680, area: Kensington and Chelsea}
+  - {name: Chiswick, lat: 51.4930, lng: -0.2600, area: Hounslow}
+  - {name: City of London, lat: 51.5203, lng: -0.0950, area: City of London}
+  - {name: Clapham, lat: 51.4620, lng: -0.1380, area: Lambeth}
+  - {name: Croydon, lat: 51.3762, lng: -0.0982, area: Croydon}
+  - {name: Dulwich, lat: 51.4500, lng: -0.0860, area: Southwark}
+  - {name: Ealing, lat: 51.5130, lng: -0.3050, area: Ealing}
+  - {name: Enfield Town, lat: 51.6531, lng: -0.0776, area: Enfield}
+  - {name: Fitzrovia, lat: 51.5195, lng: -0.1380, area: Westminster}
+  - {name: Golders Green, lat: 51.5734, lng: -0.1981, area: Barnet}
+  - {name: Greenwich, lat: 51.4800, lng: -0.0090, area: Greenwich}
+  - {name: Hackney, lat: 51.5450, lng: -0.0553, area: Hackney}
+  - {name: Hammersmith, lat: 51.4951, lng: -0.2277, area: Hammersmith and Fulham}
+  - {name: Hampstead, lat: 51.5560, lng: -0.1780, area: Camden}
+  - {name: Harrow-on-the-Hill, lat: 51.5589, lng: -0.3373, area: Harrow}
+  - {name: Highgate, lat: 51.5716, lng: -0.1448, area: Haringey}
+  - {name: Ilford, lat: 51.5600, lng: 0.0760, area: Redbridge}
+  - {name: Islington, lat: 51.5408, lng: -0.1012, area: Islington}
+  - {name: Kingston, lat: 51.4100, lng: -0.3000, area: Kingston upon Thames}
+  - {name: Lewisham, lat: 51.4653, lng: -0.0126, area: Lewisham}
+  - {name: Marylebone, lat: 51.5203, lng: -0.1537, area: Westminster}
+  - {name: Muswell Hill, lat: 51.5900, lng: -0.1430, area: Haringey}
+  - {name: Notting Hill, lat: 51.5150, lng: -0.2050, area: Kensington and Chelsea}
+  - {name: Peckham, lat: 51.4740, lng: -0.0690, area: Southwark}
+  - {name: Putney, lat: 51.4590, lng: -0.2150, area: Wandsworth}
+  - {name: Richmond, lat: 51.4613, lng: -0.3037, area: Richmond upon Thames}
+  - {name: Romford, lat: 51.5750, lng: 0.1830, area: Havering}
+  - {name: Shoreditch, lat: 51.5260, lng: -0.0780, area: Hackney}
+  - {name: Soho, lat: 51.5136, lng: -0.1337, area: Westminster}
+  - {name: Southall, lat: 51.5113, lng: -0.3784, area: Ealing}
+  - {name: Stoke Newington, lat: 51.5620, lng: -0.0750, area: Hackney}
+  - {name: Stratford, lat: 51.5416, lng: -0.0034, area: Newham}
+  - {name: Sutton, lat: 51.3650, lng: -0.1900, area: Sutton}
+  - {name: Tooting, lat: 51.4300, lng: -0.1670, area: Wandsworth}
+  - {name: Tottenham, lat: 51.5880, lng: -0.0720, area: Haringey}
+  - {name: Uxbridge, lat: 51.5480, lng: -0.4800, area: Hillingdon}
+  - {name: Walthamstow, lat: 51.5830, lng: -0.0200, area: Waltham Forest}
+  - {name: Wembley, lat: 51.5560, lng: -0.2800, area: Brent}
+  - {name: Wimbledon, lat: 51.4237, lng: -0.2183, area: Merton}

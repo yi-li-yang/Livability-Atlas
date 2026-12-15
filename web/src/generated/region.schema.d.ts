@@ -12,9 +12,15 @@ export type Name2 = string;
 export type Lat = number;
 export type Lng = number;
 export type DefaultPlaces = Place[];
+export type Name3 = string;
+export type Lat1 = number;
+export type Lng1 = number;
+export type Area = string;
+export type KnownPlaces = KnownPlace[];
 
 /**
- * A region the app can show: where it is, how it is gridded, and its default places.
+ * A region the app can show: where it is, how it is gridded, its default places and the
+ * places most people know.
  */
 export interface Region {
   id: Id;
@@ -24,6 +30,7 @@ export interface Region {
   grid: Grid;
   buffer_m: BufferM;
   default_places?: DefaultPlaces;
+  known_places?: KnownPlaces;
 }
 export interface RegionBoundary {
   dataset: Dataset;
@@ -37,4 +44,14 @@ export interface Place {
   name: Name2;
   lat: Lat;
   lng: Lng;
+}
+/**
+ * A place most people have heard of, and the local authority it is in, which the QA report
+ * checks its point against, so that a slip in a coordinate does not go unseen.
+ */
+export interface KnownPlace {
+  name: Name3;
+  lat: Lat1;
+  lng: Lng1;
+  area: Area;
 }

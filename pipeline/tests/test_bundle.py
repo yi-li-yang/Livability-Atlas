@@ -1,9 +1,12 @@
+import dataclasses
 import json
 
+import h3
 import pyarrow.parquet as pq
 import pytest
 
 from atlas.catalogue.load import load_catalogue
+from atlas.catalogue.models import KnownPlace
 from atlas.paths import CATALOGUE_DIR
 from atlas.publish.bundle import (
     Choice,
@@ -727,3 +730,27 @@ def test_a_bundle_with_no_essential_counts_everything_at_the_start(catalogue, tm
         (build(catalogue, tmp_path) / "manifest.json").read_text(encoding="utf-8")
     )
     assert all(n.start_weight is None for n in _factors_by_id(manifest).values())
+
+
+def with_known_places(catalogue, places):
+    london = catalogue.regions["london"].model_copy(update={"known_places": places})
+    return dataclasses.replace(catalogue, regions={**catalogue.regions, "london": london})
+
+
+def test_the_manifest_names_the_known_places_in_the_bundle_by_their_hex_cells(catalogue, tmp_path):
+    lat, lng = h3.cell_to_latlng(CELLS[1])
+    places = [
+        KnownPlace(name="Here", lat=lat, lng=lng, area="Westminster"),
+        KnownPlace(name="Far away", lat=51.5, lng=-0.1, area="Lambeth"),  # not among the cells
+    ]
+    bundle = build(with_known_places(catalogue, places), tmp_path)
+    manifest = Manifest.model_validate_json((bundle / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest.known_places is not None
+    assert [(p.name, p.cell) for p in manifest.known_places] == [("Here", CELLS[1])]
+
+
+def test_a_bundle_with_none_of_the_known_places_has_no_list(catalogue, tmp_path):
+    places = [KnownPlace(name="Far away", lat=51.5, lng=-0.1, area="Lambeth")]
+    bundle = build(with_known_places(catalogue, places), tmp_path)
+    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+    assert "known_places" not in manifest
