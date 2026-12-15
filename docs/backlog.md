@@ -75,7 +75,7 @@ The roadmap marks Phase 4 as not planned. The items stay as ideas.
 | Plain-language input and grounded area summaries (LLM, free options first) | idea |
 | Privacy policy, terms, and a review of how sensitive data is shown | idea |
 | A paid edition, if wanted (AGPL-3.0 with the CLA keeps this possible) | idea |
-| Analytics and a "this score looks wrong" feedback button | idea |
+| Analytics and a "this score looks wrong" feedback button | feedback shipped 2026-12-15: "Does a number here look wrong? Tell us on GitHub" at the foot of the reasons opens a GitHub issue form with the hex cell and the data version filled in ([spec](specs/2026-12-15-report-a-number.md)); analytics: idea |
 
 ## Project setup
 

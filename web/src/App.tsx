@@ -1,6 +1,11 @@
 import { cellToLatLng } from "h3-js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type Bundle, fewHomes, loadBundle } from "./data/bundle";
+import {
+  type Bundle,
+  fewHomes,
+  loadBundle,
+  neighbourhoodAt,
+} from "./data/bundle";
 import { formatValue } from "./features/factors/evidence";
 import { FactorTree } from "./features/factors/FactorTree";
 import { type Layout, loadLayout, saveLayout } from "./features/factors/layout";
@@ -58,6 +63,7 @@ import {
   startEntries,
   undoPreset,
 } from "./features/presets/presets";
+import { reportUrl } from "./features/report/report";
 import type { Manifest, ManifestFactor } from "./generated/manifest.schema";
 import {
   encodeProfile,
@@ -754,6 +760,15 @@ export function App() {
             // A new cell opens as a new peek on a phone.
             key={selected ?? undefined}
             {...chosen}
+            report={
+              bundle && selected !== null
+                ? reportUrl({
+                    cell: bundle.cells[selected] ?? "",
+                    neighbourhood: neighbourhoodAt(bundle, selected),
+                    version: bundle.manifest.version,
+                  })
+                : undefined
+            }
             places={
               selected !== null && perPlace.length === places.length
                 ? places.map((place, i) => ({

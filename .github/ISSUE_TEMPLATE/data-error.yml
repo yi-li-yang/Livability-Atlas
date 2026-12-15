@@ -1,0 +1,46 @@
+name: A number looks wrong
+description: A value on the map does not match what you know of the place.
+title: "A number looks wrong: "
+labels: [data]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for checking the map against a place you know. The app fills in the first two boxes when you come from its "Tell us" link.
+  - type: input
+    id: area
+    attributes:
+      label: Area
+      description: The neighbourhood and the hex cell, as the app names them.
+      placeholder: Soho, Westminster (hex cell 89194ad3…)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Data version
+      description: Filled in by the app's link, so that we look at the same data you saw. Leave it as it is, or empty if you came here another way.
+  - type: input
+    id: measure
+    attributes:
+      label: Measure
+      description: The factor or measure that looks wrong, as the reasons name it.
+      placeholder: Walk to the nearest station, Crime, Noise
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and why
+      description: What the value should be, as far as you know, and what that rests on (local knowledge, a published figure, the source's own website).
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: A source you checked
+      description: A link to the publisher's page or dataset, if you looked.
+  - type: markdown
+    attributes:
+      value: |
+        Each measure's source and method are in the app: open a measure in the reasons, or "About the data" at the foot of the page. The full list is in [the factor catalogue](https://github.com/yi-li-yang/Livability-Atlas/blob/main/catalogue/factors.yaml). A value can be right for its source and still surprising: say so if that is what you found. Please do not write your home address or anything else personal here: this page is public.
