@@ -9,7 +9,7 @@ import {
   sortedScores,
 } from "../../scoring/explain";
 import { allLeafScores, type Profile, scoreRegion } from "../../scoring/region";
-import { comparison } from "./compare";
+import { bestColumns, comparison } from "./compare";
 
 const FIXTURES = fileURLToPath(
   new URL("../../../e2e/fixtures/bundles/", import.meta.url),
@@ -66,7 +66,7 @@ describe("comparison", () => {
     });
   });
 
-  it("gives each counted top-level factor a row, scored out of 100, with the best column marked", async () => {
+  it("gives each counted top-level factor a row, scored out of 100", async () => {
     const { bundle, scores, excluded, ascending, scored } = await setUp();
     const picks = [scored[3], scored[60], scored[120]];
     const table = compare(
@@ -84,8 +84,6 @@ describe("comparison", () => {
         return score === null ? null : score * 100;
       });
       expect(row.scores).toEqual(expected);
-      const best = Math.max(...expected.map((s) => s ?? -1));
-      expect(row.scores[row.best ?? -1]).toBe(best);
     });
   });
 
@@ -142,5 +140,19 @@ describe("comparison", () => {
     expect(table.columns.map((c) => c.cell)).toEqual([cell]);
     expect(table.columns[0].name).toBe(`Hex cell ${cell}`);
     expect(table.columns[0].area).toBeNull();
+  });
+});
+
+describe("bestColumns", () => {
+  it("marks every column that ties for the highest whole number", () => {
+    expect(bestColumns([72.4, 72.1, 60, null])).toEqual(new Set([0, 1]));
+    expect(bestColumns([100, 100, 100])).toEqual(new Set([0, 1, 2]));
+    expect(bestColumns([40, 88.6, 12])).toEqual(new Set([1]));
+  });
+
+  it("marks nothing where fewer than two columns have a number", () => {
+    expect(bestColumns([72])).toEqual(new Set());
+    expect(bestColumns([72, null, null])).toEqual(new Set());
+    expect(bestColumns([])).toEqual(new Set());
   });
 });

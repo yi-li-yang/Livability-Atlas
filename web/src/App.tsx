@@ -316,6 +316,18 @@ export function App() {
     loadShortlist(browserStorage()),
   );
   useEffect(() => saveShortlist(shortlist, browserStorage()), [shortlist]);
+  // A hex cell that the bundle does not have (one that a rebuild dropped) leaves the shortlist, so
+  // that it neither hides in the comparison nor fills a place on it.
+  const loadedBundle = state.status === "ready" ? state.bundle : null;
+  useEffect(() => {
+    if (!loadedBundle) return;
+    const have = new Set(loadedBundle.cells);
+    setShortlist((now) =>
+      now.every((cell) => have.has(cell))
+        ? now
+        : now.filter((cell) => have.has(cell)),
+    );
+  }, [loadedBundle]);
   // The travel files are large, so they load only once the user has a place.
   useEffect(() => {
     if (!base || places.length === 0 || travel.status !== "idle") return;

@@ -25,7 +25,8 @@ A person choosing where to live ends with a few candidates. Today they can look 
 
 - **Storage:** the hex cell ids, at most four, in this browser (`atlas.shortlist.v1`). A cell that the bundle does not have is left out without an error.
 - **The reasons:** a button under the place's name: "Add to shortlist", or "Remove from shortlist" when it is on it. With four on it, the button is off and says the shortlist is full.
-- **The comparison:** "Your shortlist (n)", open at first, under "Places you may know", shown only when the shortlist has a place. A table with a column for each place (its neighbourhood's name, which takes the map there and opens its reasons, and "Remove") and these rows: the livability score, the rank, then each top-level factor that counts, with its score out of 100. The best in each row is in bold. A place with few homes, with no data or left out by a hard limit says so where its score or rank would be.
+- **The comparison:** "Your shortlist (n)", open at first, under "Places you may know", shown only when the shortlist has a place. The places are listed by number (1 to 4) with their neighbourhood and borough: a name takes the map there and opens its reasons, and "Remove" takes it off. Below, a table with a narrow column for each number and these rows: the livability score, the rank, then each top-level factor that counts, with its score out of 100. The best of each row (every place that ties for it, as the numbers are shown, and none with one place) is in bold, and screen readers hear "(best)". A place with few or no homes, with no data or left out by a hard limit says so where its score or rank would be.
+- **A cell the bundle does not have** (one a rebuild dropped) leaves the shortlist when the data loads, so it never fills a place unseen.
 
 ## What is left to the builder
 

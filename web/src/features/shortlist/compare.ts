@@ -21,8 +21,6 @@ export interface ComparedFactor {
   name: string;
   /** Its score out of 100 in each column, or null where that place has no data for it. */
   scores: (number | null)[];
-  /** The column with the highest score, or null where none has one. */
-  best: number | null;
 }
 
 export interface Comparison {
@@ -71,14 +69,20 @@ export function comparison(
       const line = explanation.factors.find((f) => f.id === factor.id);
       return line?.score == null ? null : line.score * 100;
     });
-    const best = scoresOf.reduce<number | null>(
-      (top, score, i) =>
-        score !== null && (top === null || score > (scoresOf[top] ?? -1))
-          ? i
-          : top,
-      null,
-    );
-    return { id: factor.id, name: factor.name, scores: scoresOf, best };
+    return { id: factor.id, name: factor.name, scores: scoresOf };
   });
   return { columns: places.map((p) => p.column), rows };
+}
+
+/**
+ * The columns that hold the best of a row, as the table shows it: the highest whole number, every
+ * column that ties for it, and none where fewer than two columns have a number, since one place
+ * alone is not the best of anything.
+ */
+export function bestColumns(values: readonly (number | null)[]): Set<number> {
+  const shown = values.map((v) => (v === null ? null : Math.round(v)));
+  const numbers = shown.filter((v): v is number => v !== null);
+  if (numbers.length < 2) return new Set();
+  const top = Math.max(...numbers);
+  return new Set(shown.flatMap((v, i) => (v === top ? [i] : [])));
 }
