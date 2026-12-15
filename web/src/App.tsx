@@ -64,6 +64,8 @@ import {
   undoPreset,
 } from "./features/presets/presets";
 import { reportUrl } from "./features/report/report";
+import { CopyLink } from "./features/share/CopyLink";
+import { decodeSeen, linkText } from "./features/share/link";
 import type { Manifest, ManifestFactor } from "./generated/manifest.schema";
 import {
   encodeProfile,
@@ -129,6 +131,9 @@ export function App() {
   const [profile, setProfile] = useState<Profile>(() =>
     loadProfile(window.location.hash, browserStorage()),
   );
+  // The hex cell and the map's view that the link opened with, read before the app rewrites the
+  // link, and shown once the data has loaded.
+  const [linked] = useState(() => decodeSeen(window.location.hash));
   const [layout, setLayout] = useState<Layout>(() =>
     loadLayout(browserStorage()),
   );
@@ -243,23 +248,38 @@ export function App() {
   }, []);
 
   // The weights stay in this browser: in its storage, and in the link's fragment, which is never
-  // sent to a server, so that a link carries them to a friend. The choices (a faith, an ethnic
-  // group) are kept in the storage only, so that a link does not say who sent it (D08).
+  // sent to a server, so that a link carries them to a friend, with the hex cell whose reasons are
+  // open and what the map shows. The choices (a faith, an ethnic group) are kept in the storage
+  // only, so that a link does not say who sent it (D08).
   const loaded = state.status === "ready";
   useEffect(() => {
-    if (loaded && shouldShowGuide(browserStorage())) setGuideStep(0);
-  }, [loaded]);
+    // A link that opens a hex cell came to show that place: the guide would cover it (on a phone it
+    // even closes it), so it waits for the next visit.
+    if (loaded && linked.cell === null && shouldShowGuide(browserStorage())) {
+      setGuideStep(0);
+    }
+  }, [loaded, linked]);
   useEffect(() => {
     if (!loaded) return;
     saveProfile(profile, browserStorage());
-    const text = encodeProfile(profile);
+  }, [loaded, profile]);
+  const openCell =
+    state.status === "ready" && selected !== null
+      ? (state.bundle.cells[selected] ?? null)
+      : null;
+  useEffect(() => {
+    if (!loaded) return;
+    const text = linkText(encodeProfile(profile), {
+      cell: openCell,
+      view,
+    });
     const { pathname, search } = window.location;
     window.history.replaceState(
       null,
       "",
       text ? `#${text}` : `${pathname}${search}`,
     );
-  }, [loaded, profile]);
+  }, [loaded, profile, openCell, view]);
   // A saved profile or link may name factors that this bundle does not have.
   useEffect(() => {
     if (state.status !== "ready") return;
@@ -385,6 +405,22 @@ export function App() {
     () => (bundle ? viewOptions(bundle.manifest) : []),
     [bundle],
   );
+  // A link's hex cell opens its reasons, with the map moved to it, and its view shows on the map.
+  // Either is left out where this bundle does not have it.
+  const linkRead = useRef(false);
+  useEffect(() => {
+    if (linkRead.current || state.status !== "ready") return;
+    linkRead.current = true;
+    if (linked.view && viewChoices.some((o) => o.id === linked.view)) {
+      setView(linked.view);
+    }
+    const index = linked.cell ? state.bundle.cells.indexOf(linked.cell) : -1;
+    if (index >= 0) {
+      const [lat, lng] = cellToLatLng(state.bundle.cells[index]);
+      setSelected(index);
+      setFocus((now) => ({ lng, lat, request: (now?.request ?? 0) + 1 }));
+    }
+  }, [state, linked, viewChoices]);
   const viewName = viewChoices.find((o) => o.id === view)?.name ?? null;
   const viewNode =
     bundle && view ? findFactor(bundle.manifest.factors, view) : undefined;
@@ -636,13 +672,16 @@ export function App() {
             />
           </h1>
           {state.status === "ready" && (
-            <button
-              type="button"
-              className="shrink-0 text-sm underline"
-              onClick={() => setGuideStep(0)}
-            >
-              How it works
-            </button>
+            <div className="flex items-center gap-4">
+              <CopyLink />
+              <button
+                type="button"
+                className="shrink-0 text-sm underline"
+                onClick={() => setGuideStep(0)}
+              >
+                How it works
+              </button>
+            </div>
           )}
         </div>
         {state.status === "failed" && (

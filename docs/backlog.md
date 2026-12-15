@@ -25,7 +25,7 @@ Features to add, grouped by target phase. Each item has a status: idea, planned,
 | Placeholders at WCAG AA contrast (they were 3.9:1), found by `impeccable detect` (2026-11-23; its "card inside a card" was a false positive: a bordered toggle) | shipped: 4.7:1 |
 | Crime rates per resident and worker, so that centres with few residents and many workers, like the City of London, stop topping every crime ([spike S2](spikes/S2-crime.md)). Needs a workplace population table whose licence and geography are checked | idea |
 | Presets, e.g. a renter commuting to the centre, a family with children, a retiree | shipped: "Start from", from the manifest's `presets` |
-| Preference profiles as shareable URLs, with places left out unless the user includes them | idea |
+| Preference profiles as shareable URLs, with places left out unless the user includes them | shipped: the link has carried the profile since step 1; "Copy link" (2026-12-15) copies it with the open hex cell and what the map shows ([spec](specs/2026-12-15-share-link.md)). Places and choices stay out |
 | Side-by-side comparison of two hex cells or neighbourhoods | idea |
 | "No weak spots" scoring mode (weighted geometric mean) | shipped: the "How the factors combine" switch |
 | Sensitivity view: how stable the top 10 stays when weights shift ±20% | shipped: a line under "Top neighbourhoods" and a mark on the steady ones |

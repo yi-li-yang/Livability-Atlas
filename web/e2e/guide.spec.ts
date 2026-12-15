@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { latLngToCell } from "h3-js";
 
 // A first visit: this browser has not seen the guide (the other specs start as if it had).
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -160,6 +161,23 @@ test.describe("on a phone", () => {
     page.getByRole("button", { name: "What matters to you" });
   const reasons = (page: Page) =>
     page.getByRole("complementary", { name: "Why this score" });
+
+  test("a link that opens a hex cell is not covered by the guide, which waits for the next visit", async ({
+    page,
+  }) => {
+    const soho = latLngToCell(51.5136, -0.1337, 9);
+    await page.goto(`/#v=2&cell=${soho}`);
+    await ready(page);
+    await expect(reasons(page)).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(guide(page)).toHaveCount(0);
+    await expect.poll(() => page.url()).toContain(`cell=${soho}`);
+
+    await page.goto("about:blank");
+    await page.goto("/#v=2");
+    await ready(page);
+    await expect(guide(page)).toContainText("1 of 4");
+  });
 
   test("step 2 closes a cell's reasons and opens the sheet, and step 4 shuts it", async ({
     page,
