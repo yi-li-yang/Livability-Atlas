@@ -144,14 +144,28 @@ test("the reasons end with a link to report a number that looks wrong, naming th
     await page.mouse.click(x, y);
     await expect(panel).toBeVisible({ timeout: 500 });
   }).toPass({ timeout: 10_000 });
-  const link = panel.getByRole("link", { name: "Tell us" });
+  const link = panel.getByRole("link", {
+    name: "Tell us on GitHub (opens in a new tab)",
+  });
   await expect(link).toHaveAttribute("target", "_blank");
   const url = new URL((await link.getAttribute("href")) ?? "");
   expect(url.pathname).toBe("/yi-li-yang/Livability-Atlas/issues/new");
+  // The form, the title, the area and the version, and nothing else: the title and the area name
+  // the place the panel names, with no score (D08).
+  expect([...url.searchParams.keys()].sort()).toEqual([
+    "area",
+    "template",
+    "title",
+    "version",
+  ]);
   expect(url.searchParams.get("template")).toBe("data-error.yml");
-  expect(url.searchParams.get("area")).toMatch(/hex cell 8[0-9a-f]{14}\)?$/);
-  expect(url.searchParams.get("version")).toMatch(/\S/);
-  expect(url.href).not.toContain("safety");
+  const where = (await panel.locator("p").first().textContent()) ?? "";
+  expect(where).toMatch(/\w, \w/);
+  expect(url.searchParams.get("title")).toBe(`A number looks wrong: ${where}`);
+  const area = url.searchParams.get("area") ?? "";
+  expect(area.startsWith(`${where} (hex cell `)).toBe(true);
+  expect(area).toMatch(/\(hex cell 8[0-9a-f]{14}\)$/);
+  expect(url.searchParams.get("version")).toMatch(/^[0-9a-f]{12}$/);
 });
 
 test("each bar in the reasons takes the colour of its own score: red for worse, blue-green for better", async ({

@@ -22,11 +22,11 @@ A person who knows an area may see a value that does not match it: a station tha
 
 ## The design
 
-- **Where:** at the foot of the reasons panel, once the reasons are open (on a phone, after "Show the reasons"), a small line: "Does a number here look wrong? Tell us", where "Tell us" is a link that opens in a new tab.
-- **The form** asks for: the area (filled in: the neighbourhood and borough, and the hex cell's id), the data version (filled in), the measure that looks wrong, what the user expected and why (required), and a source they checked (optional). Its title starts "A number looks wrong:" and names the neighbourhood, or the hex cell where no neighbourhood is named. Its words say that a value can be right for its source and still surprising, and point to the "About the data" credits and the factor explorer.
+- **Where:** at the foot of the reasons panel, once the reasons are open (on a phone, after "Show the reasons"), a small line: "Does a number here look wrong? Tell us on GitHub", where "Tell us on GitHub" is a link that opens in a new tab (screen readers hear that it does).
+- **The form** asks for: the area (filled in: the neighbourhood and borough, and the hex cell's id), the data version (filled in), the measure that looks wrong, what the user expected and why (required), and a source they checked (optional). Its title starts "A number looks wrong:" and names the neighbourhood, or the hex cell where no neighbourhood is named. Its words say that a value can be right for its source and still surprising, and point to the measure's details in the reasons, "About the data" and the factor catalogue.
 - **The link** is built by one pure function from the hex cell, its neighbourhood and the version, so it is tested without the page.
 - A cell with few or no homes keeps the link: a park can have a wrong value too.
 
 ## What is left to the builder
 
-The exact wording of the form's help text, and the label the issue takes (`data`).
+The exact wording of the form's help text. Reports take the label `data`, created for them.

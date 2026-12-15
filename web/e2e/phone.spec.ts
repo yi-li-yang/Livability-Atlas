@@ -194,10 +194,14 @@ test("a tap opens a short peek that keeps the map in sight, and Show the reasons
   if (!peek) throw new Error("the reasons are not shown");
   expect(peek.height).toBeLessThan(map.height * 0.45);
   await expect(reasons(page).getByTestId("score-bar")).toHaveCount(0);
+  // So does the link to report a number that looks wrong.
+  const report = reasons(page).getByRole("link", { name: /Tell us on GitHub/ });
+  await expect(report).toHaveCount(0);
 
   await show.tap();
   await expect(show).toHaveCount(0);
   await expect(reasons(page).getByTestId("score-bar").first()).toBeVisible();
+  await expect(report).toBeVisible();
 });
 
 test("there is no quick look on a phone, where there is no hover", async ({

@@ -319,7 +319,8 @@ export function WhyPanel({
                 rel="noopener noreferrer"
                 className="underline"
               >
-                Tell us
+                Tell us on GitHub
+                <span className="sr-only"> (opens in a new tab)</span>
               </a>
             </p>
           )}

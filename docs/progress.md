@@ -65,7 +65,7 @@ Status: `todo`, `in progress`, `PR open`, `merged`, `deferred`. **Order of work 
 ### 2026-12-15
 
 - **Four ideas from a comparison with the UK Liveability Index** (MysterionRise/uk-liveability-index, which scores the UK and Ireland by LSOA, with a server and an AI assistant). The owner chose four for London: a link to report a number that looks wrong, a "Copy link" that also keeps the hex cell and the map's view, a list of places people know with their scores, and a shortlist with a side-by-side comparison. Each has its own spec and pull request.
-- **"Does a number here look wrong? Tell us"** ([spec](specs/2026-12-15-report-a-number.md)). The foot of the reasons links to a GitHub issue form (`.github/ISSUE_TEMPLATE/data-error.yml`) with the neighbourhood, the hex cell and the data version filled in. The link reaches GitHub before anything is submitted, so it carries nothing of the user's profile, not even the score, which depends on the weights (D08).
+- **"Does a number here look wrong? Tell us on GitHub"** ([spec](specs/2026-12-15-report-a-number.md)). The foot of the reasons links to a GitHub issue form (`.github/ISSUE_TEMPLATE/data-error.yml`) with the neighbourhood, the hex cell and the data version filled in. The link reaches GitHub before anything is submitted, so it carries nothing of the user's profile, not even the score, which depends on the weights (D08).
 - **The app builds on Windows again** (#166). `features/guide/guide.ts` and `Guide.tsx` differed only in a capital letter, which a Windows disk does not tell apart, so `npm run build` stopped there since the first-visit guide; CI runs on Linux and passed. The steps file is now `steps.ts`.
 
 ### 2026-12-12
