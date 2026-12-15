@@ -1,36 +1,43 @@
 import { useEffect, useState } from "react";
 
-/** How long "Link copied" stays, in milliseconds. */
-const SHOWN_FOR = 3000;
+/** How long the message under the button stays, in milliseconds. */
+const SHOWN_FOR = 4000;
+
+const SAID = {
+  copied: "Link copied. Your places and choices are not in it.",
+  refused: "Copy the address from the address bar.",
+} as const;
 
 /**
  * "Copy link": copies the page's address, which holds the profile, what the map shows and the open
- * hex cell (docs/specs/2026-12-15-share-link.md). Nothing is sent anywhere (D08).
+ * hex cell (docs/specs/2026-12-15-share-link.md). Nothing is sent anywhere (D08). The message floats
+ * under the button, so that it takes no room in the header, which a phone has little of.
  */
 export function CopyLink() {
-  const [said, setSaid] = useState<"copied" | "refused" | null>(null);
+  const [said, setSaid] = useState<keyof typeof SAID | null>(null);
+  // Each click starts the time again; a click while the message shows clears it for a frame, so
+  // that a screen reader says it again.
+  const [click, setClick] = useState(0);
   useEffect(() => {
-    if (said !== "copied") return;
+    if (said === null || click === 0) return;
     const timer = window.setTimeout(() => setSaid(null), SHOWN_FOR);
     return () => window.clearTimeout(timer);
-  }, [said]);
+  }, [said, click]);
   const copy = async () => {
+    setSaid(null);
+    let next: keyof typeof SAID = "copied";
     try {
       await navigator.clipboard.writeText(window.location.href);
-      setSaid("copied");
     } catch {
-      setSaid("refused");
+      next = "refused";
     }
+    requestAnimationFrame(() => {
+      setSaid(next);
+      setClick((n) => n + 1);
+    });
   };
   return (
-    <span className="flex shrink-0 items-center gap-2 text-sm">
-      <span role="status" className="text-muted">
-        {said === "copied"
-          ? "Link copied"
-          : said === "refused"
-            ? "Copy the address from the address bar"
-            : ""}
-      </span>
+    <span className="relative shrink-0 text-sm">
       <button
         type="button"
         className="underline"
@@ -39,6 +46,16 @@ export function CopyLink() {
       >
         Copy link
       </button>
+      <span
+        role="status"
+        className={
+          said
+            ? "absolute right-0 top-full z-30 mt-2 w-56 bg-raised p-2 text-xs shadow-float"
+            : "sr-only"
+        }
+      >
+        {said ? SAID[said] : ""}
+      </span>
     </span>
   );
 }

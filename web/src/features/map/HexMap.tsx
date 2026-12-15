@@ -16,6 +16,9 @@ import { LONDON_BOUNDS, LONDON_CENTRE } from "./london";
 import { DARK_BASEMAP_OWN, restack, type Stack } from "./stack";
 import { basemapFor, type Scheme, token } from "./theme";
 
+/** How close the map comes to a place it goes to. */
+const FOCUS_ZOOM = 13;
+
 // MapLibre 6 looks for its worker script beside the bundle, where Vite does not
 // put it. Importing it with ?url makes Vite emit it, and this points MapLibre there.
 setWorkerUrl(workerUrl);
@@ -187,6 +190,13 @@ export function HexMap({
     const leave = () => hover.current(null);
     element.addEventListener("pointerleave", leave);
     basemap.on("movestart", leave);
+    // Where the map came to rest, for the tests, which cannot see the canvas.
+    const rest = () => {
+      const { lng, lat } = basemap.getCenter();
+      element.dataset.centre = `${lng.toFixed(4)},${lat.toFixed(4)}`;
+      element.dataset.zoom = basemap.getZoom().toFixed(1);
+    };
+    basemap.on("moveend", rest);
     overlay.current = layers;
     map.current = basemap;
     return () => {
@@ -198,25 +208,27 @@ export function HexMap({
   }, [scheme]);
 
   // The first view: the region's centre in the middle of the part of the map the panels leave
-  // clear, not under the panel. It waits for the cells, since the panels come with the data.
+  // clear, not under the panel. It waits for the cells, since the panels come with the data. A place
+  // asked for before then, such as a hex cell in the link, is the first view instead: a jump made
+  // after the flight would stop it short.
   useEffect(() => {
     const basemap = map.current;
     if (!basemap || !stack || cells.length === 0 || fitted.current) return;
     fitted.current = true;
     requestAnimationFrame(() =>
       basemap.jumpTo({
-        center: LONDON_CENTRE,
-        zoom: basemap.getZoom(),
+        center: focus ? [focus.lng, focus.lat] : LONDON_CENTRE,
+        zoom: focus ? FOCUS_ZOOM : basemap.getZoom(),
         padding: clearPart(container.current),
       }),
     );
   });
 
   useEffect(() => {
-    if (focus) {
+    if (focus && fitted.current) {
       map.current?.flyTo({
         center: [focus.lng, focus.lat],
-        zoom: 13,
+        zoom: FOCUS_ZOOM,
         duration: 900,
         padding: clearPart(container.current),
       });

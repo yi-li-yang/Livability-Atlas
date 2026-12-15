@@ -253,8 +253,12 @@ export function App() {
   // only, so that a link does not say who sent it (D08).
   const loaded = state.status === "ready";
   useEffect(() => {
-    if (loaded && shouldShowGuide(browserStorage())) setGuideStep(0);
-  }, [loaded]);
+    // A link that opens a hex cell came to show that place: the guide would cover it (on a phone it
+    // even closes it), so it waits for the next visit.
+    if (loaded && linked.cell === null && shouldShowGuide(browserStorage())) {
+      setGuideStep(0);
+    }
+  }, [loaded, linked]);
   useEffect(() => {
     if (!loaded) return;
     saveProfile(profile, browserStorage());
