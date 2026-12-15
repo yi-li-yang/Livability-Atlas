@@ -95,6 +95,22 @@ buffer_m: 2000
 """
 
 
+def test_known_places_are_none_unless_a_region_names_some():
+    assert Region.model_validate(region()).known_places == []
+
+
+def test_a_known_place_has_a_name_and_a_position():
+    places = [{"name": "Brixton", "lat": 51.4613, "lng": -0.1156}]
+    parsed = Region.model_validate(region(known_places=places))
+    assert parsed.known_places[0].name == "Brixton"
+    assert "lng" in problem(region(known_places=[{"name": "Brixton", "lat": 51, "lng": 181}]))
+
+
+def test_two_known_places_cannot_share_a_name():
+    place = {"name": "Brixton", "lat": 51.4613, "lng": -0.1156}
+    assert "Brixton" in problem(region(known_places=[place, place]))
+
+
 def test_the_real_catalogue_has_the_london_region():
     assert (CATALOGUE_DIR / "regions" / "london.yaml").exists()
     assert validate_catalogue(CATALOGUE_DIR) == []

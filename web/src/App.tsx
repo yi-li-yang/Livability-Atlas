@@ -19,6 +19,8 @@ import {
   markGuideSeen,
   shouldShowGuide,
 } from "./features/guide/steps";
+import { KnownPlaces } from "./features/known-places/KnownPlaces";
+import { knownPlaceRows } from "./features/known-places/known";
 import { LimitsPanel } from "./features/limits/LimitsPanel";
 import { rangeOf } from "./features/limits/limits";
 import { CELL_OPACITY } from "./features/map/colour";
@@ -488,6 +490,15 @@ export function App() {
     [bundle, scores, excluded],
   );
 
+  // Places most people know, scored by the same preferences: never by a view, like the top.
+  const known = useMemo(
+    () =>
+      bundle && scores && excluded && ranked
+        ? knownPlaceRows(bundle, scores, ranked, excluded)
+        : [],
+    [bundle, scores, excluded, ranked],
+  );
+
   // The top neighbourhoods answer where to live by the livability score, so the map marks them
   // only while it shows that score, not a factor's own.
   const marks = useMemo(
@@ -566,6 +577,20 @@ export function App() {
               state.bundle.cells[neighbourhood.bestCell],
             );
             setSelected(neighbourhood.bestCell);
+            setSheet("shut"); // so that the map shows where it went
+            setFocus((now) => ({
+              lng,
+              lat,
+              request: (now?.request ?? 0) + 1,
+            }));
+          }}
+        />
+        <KnownPlaces
+          rows={known}
+          total={ranked?.length ?? 0}
+          onChoose={(place) => {
+            const [lat, lng] = cellToLatLng(state.bundle.cells[place.index]);
+            setSelected(place.index);
             setSheet("shut"); // so that the map shows where it went
             setFocus((now) => ({
               lng,

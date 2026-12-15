@@ -12,9 +12,11 @@ export type Name2 = string;
 export type Lat = number;
 export type Lng = number;
 export type DefaultPlaces = Place[];
+export type KnownPlaces = Place[];
 
 /**
- * A region the app can show: where it is, how it is gridded, and its default places.
+ * A region the app can show: where it is, how it is gridded, its default places and the
+ * places most people know.
  */
 export interface Region {
   id: Id;
@@ -24,6 +26,7 @@ export interface Region {
   grid: Grid;
   buffer_m: BufferM;
   default_places?: DefaultPlaces;
+  known_places?: KnownPlaces;
 }
 export interface RegionBoundary {
   dataset: Dataset;

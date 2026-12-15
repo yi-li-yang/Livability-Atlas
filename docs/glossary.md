@@ -18,6 +18,7 @@ When you add a term, put it in the part where it is used. A contributor term tha
 | Hex cell | One hexagon of the map grid, about 350 m across. The smallest area the app scores | Greater London has about 17,000 |
 | Few or no homes | A hex cell with fewer than 10 homes, such as a park, an airport or an industrial estate. Scores are for places where people live, so it has no score: the map leaves it clear with a thin outline | Richmond Park, Heathrow |
 | Neighbourhood | A named area of about 8,000 residents, used for names on the map and in the ranked list | About 1,000 in London |
+| Places you may know | A list under "Top neighbourhoods" of places most people have heard of, each with the score of the hex cell at its centre and its rank, by the user's own settings, so a newcomer can check the map against places they know. The places are in the region file (`known_places`) | Brixton: 64, #3,210 |
 | Region | The whole area one map covers | Greater London |
 | Colour strength | How solid the colours are over the map, from none (only the map) to full; the slider in the legend | 80% at first |
 | Rank in London | A way to colour the map: each colour is a fifth of the region's hex cells, from its lowest scores (the bottom fifth) to its highest (the top fifth). The legend's other choice, Score, colours by the score out of 100 | A cell in the top fifth scores higher than 80% of London's |

@@ -75,7 +75,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "A region the app can show: where it is, how it is gridded, and its default places.",
+  "description": "A region the app can show: where it is, how it is gridded, its default places and the\nplaces most people know.",
   "properties": {
     "id": {
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
@@ -109,6 +109,14 @@
         "$ref": "#/$defs/Place"
       },
       "title": "Default Places",
+      "type": "array"
+    },
+    "known_places": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Place"
+      },
+      "title": "Known Places",
       "type": "array"
     }
   },

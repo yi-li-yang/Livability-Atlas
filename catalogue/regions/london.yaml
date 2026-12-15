@@ -16,3 +16,45 @@ default_places:
   - {name: "The West End (Oxford Circus)", lat: 51.5152, lng: -0.1415}
   - {name: "Canary Wharf", lat: 51.5054, lng: -0.0235}
   - {name: "King's Cross", lat: 51.5308, lng: -0.1238}
+# Places most people have heard of, for "Places you may know" in the app: a spread across inner and
+# outer London, north, south, east and west. Each point is in a residential street near the place's
+# centre; on the bundle of 2026-11-29 each one's hex cell had enough homes to be scored (D22), and
+# its neighbourhood's name matched the place.
+known_places:
+  - {name: Bloomsbury, lat: 51.5226, lng: -0.1250}
+  - {name: Bow, lat: 51.5290, lng: -0.0200}
+  - {name: Barking, lat: 51.5397, lng: 0.0810}
+  - {name: Brixton, lat: 51.4613, lng: -0.1156}
+  - {name: Bromley, lat: 51.4060, lng: 0.0140}
+  - {name: Camden Town, lat: 51.5410, lng: -0.1440}
+  - {name: Canary Wharf, lat: 51.5054, lng: -0.0235}
+  - {name: Chelsea, lat: 51.4870, lng: -0.1680}
+  - {name: Clapham, lat: 51.4620, lng: -0.1380}
+  - {name: Covent Garden, lat: 51.5117, lng: -0.1240}
+  - {name: Croydon, lat: 51.3762, lng: -0.0982}
+  - {name: Dulwich, lat: 51.4500, lng: -0.0860}
+  - {name: Ealing, lat: 51.5130, lng: -0.3050}
+  - {name: Fitzrovia, lat: 51.5195, lng: -0.1380}
+  - {name: Greenwich, lat: 51.4800, lng: -0.0090}
+  - {name: Hackney, lat: 51.5450, lng: -0.0553}
+  - {name: Hammersmith, lat: 51.4927, lng: -0.2240}
+  - {name: Hampstead, lat: 51.5560, lng: -0.1780}
+  - {name: Harrow, lat: 51.5800, lng: -0.3370}
+  - {name: Highgate, lat: 51.5716, lng: -0.1448}
+  - {name: Islington, lat: 51.5380, lng: -0.1030}
+  - {name: Kingston, lat: 51.4100, lng: -0.3000}
+  - {name: Marylebone, lat: 51.5203, lng: -0.1537}
+  - {name: Muswell Hill, lat: 51.5900, lng: -0.1430}
+  - {name: Notting Hill, lat: 51.5150, lng: -0.2050}
+  - {name: Peckham, lat: 51.4740, lng: -0.0690}
+  - {name: Richmond, lat: 51.4613, lng: -0.3037}
+  - {name: Romford, lat: 51.5750, lng: 0.1830}
+  - {name: Shoreditch, lat: 51.5260, lng: -0.0780}
+  - {name: Soho, lat: 51.5136, lng: -0.1337}
+  - {name: Southall, lat: 51.5113, lng: -0.3784}
+  - {name: Stoke Newington, lat: 51.5620, lng: -0.0750}
+  - {name: Stratford, lat: 51.5416, lng: -0.0034}
+  - {name: Tottenham, lat: 51.5880, lng: -0.0720}
+  - {name: Walthamstow, lat: 51.5830, lng: -0.0200}
+  - {name: Wembley, lat: 51.5560, lng: -0.2800}
+  - {name: Wimbledon village, lat: 51.4237, lng: -0.2183}

@@ -55,9 +55,12 @@ export type Name5 = string;
 export type Area = string;
 export type Column2 = string;
 export type Minimum = number;
+export type KnownPlaces = ManifestKnownPlace[] | null;
+export type Name6 = string;
+export type Cell = string;
 export type Presets = ManifestPreset[] | null;
 export type Id5 = string;
-export type Name6 = string;
+export type Name7 = string;
 export type Description = string;
 export type Weights = {
   [k: string]: number;
@@ -90,6 +93,7 @@ export interface Manifest {
   datasets: Datasets1;
   neighbourhoods?: Neighbourhoods;
   homes?: ManifestHomes | null;
+  known_places?: KnownPlaces;
   presets?: Presets;
   travel?: ManifestTravel | null;
 }
@@ -185,11 +189,19 @@ export interface ManifestHomes {
   minimum: Minimum;
 }
 /**
+ * A place most people have heard of, such as Brixton, and the hex cell it is in, for the app's
+ * "Places you may know" (catalogue/regions/<region>.yaml, `known_places`).
+ */
+export interface ManifestKnownPlace {
+  name: Name6;
+  cell: Cell;
+}
+/**
  * A ready-made preference profile, cut to the factors and indicators of this bundle.
  */
 export interface ManifestPreset {
   id: Id5;
-  name: Name6;
+  name: Name7;
   description: Description;
   weights?: Weights;
   flipped?: Flipped;

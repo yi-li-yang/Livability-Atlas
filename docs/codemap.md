@@ -58,6 +58,7 @@ Livability-Atlas/
 │   │   ├── visual-preference/  # the owner's visual system, version 1.0.0: tokens.css and tailwind-v4.css, copied as they are (do not edit; copy again for a new version)
 │   │   ├── index.css      # the base styles: the system's files, the accent, the factors' colour mixes, the focus ring, the group labels
 │   │   ├── features/map/  # HexMap (the basemap with the hex cells drawn inside it), stack (where the cells go among the basemap's layers, the land use, D23, and the dark theme's repaint), theme (the page's theme and the basemap's colours in each), hexcells (shapes and colours), colour (the score scale, the land-use tints and the cells' opacity), Legend (with the "Show on the map" list), views (what that list offers, from the manifest), OnTheMap (the score on the map, in the quick look and the reasons)
+│   │   ├── features/known-places/  # KnownPlaces ("Places you may know") and known (each place's score and rank, best first)
 │   │   ├── features/limits/  # LimitsPanel (the hard limits form) and limits (what a limit says, which measures take one)
 │   │   ├── features/neighbourhoods/  # TopNeighbourhoods (the best neighbourhoods by name and score, and how many stay when a weight moves), top (how they are ranked) and stability
 │   │   ├── features/presets/  # PresetPicker ("Start from") and presets (starting from one, undoing it, and which one the profile is at)
@@ -78,7 +79,9 @@ Livability-Atlas/
 ├── catalogue/             # the factor catalogue
 │   ├── README.md          # the field reference, and how it is checked
 │   ├── factors.yaml       # the factor tree, down to measured indicators
-│   └── datasets.yaml      # every dataset, with its tier and licence
+│   ├── datasets.yaml      # every dataset, with its tier and licence
+│   ├── regions/           # london.yaml: the boundary, the grid, the default places and the known places
+│   └── presets/           # the presets that "Start from" offers
 └── docs/
     ├── README.md          # index of all documents
     ├── conceptualisation.md  # the original idea document

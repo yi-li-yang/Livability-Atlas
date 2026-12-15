@@ -54,6 +54,14 @@ class ManifestOption(_Model):
     curve: ManifestCurve | None = None
 
 
+class ManifestKnownPlace(_Model):
+    """A place most people have heard of, such as Brixton, and the hex cell it is in, for the app's
+    "Places you may know" (catalogue/regions/<region>.yaml, `known_places`)."""
+
+    name: str
+    cell: str  # an H3 cell id, one of the bundle's cells
+
+
 class ManifestNeighbourhood(_Model):
     """A named area that hex cells belong to, such as an MSOA: "Soho", in Westminster."""
 
@@ -163,6 +171,9 @@ class Manifest(_Model):
     neighbourhoods: list[ManifestNeighbourhood] | None = None
     # The homes in each cell. Without it, every cell counts as a place where people live.
     homes: ManifestHomes | None = None
+    # Places most people have heard of, each in one of the bundle's cells, in the region file's
+    # order; the app orders them by the user's scores. Absent where none is in the bundle.
+    known_places: list[ManifestKnownPlace] | None = None
     # Ready-made preference profiles to start from (catalogue/presets/), by name.
     presets: list[ManifestPreset] | None = None
     # The station matrix and each cell's stations, for the travel estimate to a user's places.
