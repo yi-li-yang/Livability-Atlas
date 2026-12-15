@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { GuideStep } from "./guide";
 import { type Box, intersect, placeCard, ringBox } from "./place";
+import type { GuideStep } from "./steps";
 
 type Placed = { ring: Box | null; left: number; top: number };
 

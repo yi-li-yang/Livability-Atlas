@@ -13,7 +13,7 @@ import {
   GUIDE_STEPS,
   markGuideSeen,
   shouldShowGuide,
-} from "./features/guide/guide";
+} from "./features/guide/steps";
 import { LimitsPanel } from "./features/limits/LimitsPanel";
 import { rangeOf } from "./features/limits/limits";
 import { CELL_OPACITY } from "./features/map/colour";
