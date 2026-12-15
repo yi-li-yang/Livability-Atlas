@@ -114,6 +114,7 @@ export function WhyPanel({
   total,
   onMap,
   places = [],
+  report,
   phone = false,
   onClose,
 }: {
@@ -128,6 +129,8 @@ export function WhyPanel({
   } | null;
   /** The estimated minutes from this cell to each of the user's own places. */
   places?: readonly { name: string; minutes: number }[];
+  /** The address of the form to report a number that looks wrong here. */
+  report?: string;
   /**
    * Whether to lay it out for a phone: a sheet from the bottom, across the width, which opens as a
    * short peek (the score, the rank, the strengths and weakness) so that the cell tapped stays in
@@ -307,6 +310,19 @@ export function WhyPanel({
                 <Line key={factor.id} line={factor} widest={widest} />
               ))}
           </ul>
+          {report && (
+            <p className="mt-3 text-xs text-muted">
+              Does a number here look wrong?{" "}
+              <a
+                href={report}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline"
+              >
+                Tell us
+              </a>
+            </p>
+          )}
         </>
       )}
     </aside>

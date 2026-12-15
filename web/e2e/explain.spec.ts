@@ -134,6 +134,26 @@ test("clicking a hex cell says why it scores what it does, and the parts add up"
   );
 });
 
+test("the reasons end with a link to report a number that looks wrong, naming the hex cell and nothing of the profile", async ({
+  page,
+}) => {
+  const { x, y } = await openOverCells(page, "#v=2&w=safety:5");
+  const panel = page.getByRole("complementary", { name: "Why this score" });
+  await expect(async () => {
+    await page.mouse.move(x, y);
+    await page.mouse.click(x, y);
+    await expect(panel).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 10_000 });
+  const link = panel.getByRole("link", { name: "Tell us" });
+  await expect(link).toHaveAttribute("target", "_blank");
+  const url = new URL((await link.getAttribute("href")) ?? "");
+  expect(url.pathname).toBe("/yi-li-yang/Livability-Atlas/issues/new");
+  expect(url.searchParams.get("template")).toBe("data-error.yml");
+  expect(url.searchParams.get("area")).toMatch(/hex cell 8[0-9a-f]{14}\)?$/);
+  expect(url.searchParams.get("version")).toMatch(/\S/);
+  expect(url.href).not.toContain("safety");
+});
+
 test("each bar in the reasons takes the colour of its own score: red for worse, blue-green for better", async ({
   page,
 }) => {
