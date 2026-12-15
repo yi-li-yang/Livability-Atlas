@@ -53,7 +53,7 @@ Livability-Atlas/
 │   │   ├── travel/        # estimate.ts: the travel estimate to a user's place, for every cell; load.ts: reads the travel files and the postcodes when a first place is added
 │   │   ├── scoring/       # curves.ts: scoring curves; engine.ts: the scorer for one hex cell; region.ts: the fast scorer for the whole region; explain.ts: one cell's score, factor by factor, with its rank. All reproduce the golden test cases, as the Python reference scorer does
 │   │   ├── useIsPhone.ts  # whether the window is narrow enough for the phone layout
-│   │   ├── profile/       # storage.ts: the preference profile in the browser's storage and the link
+│   │   ├── profile/       # storage.ts: the preference profile in the browser's storage and the link (the rest of the link is in features/share)
 │   │   ├── features/factors/  # FactorTree (the factors as boxes or rings, with sliders), treemap (the box layout), Rings and arcs (the sunburst and its geometry), layout (which of the two the browser remembers), level (what each level shows), colours, QuickLook (the hover card), ModeSwitch ("Add up" or "No weak spots"), preferences (the direction switch and the band of full marks), WhyPanel (the reasons for a hex cell's score), EvidenceDetails and evidence (the value, curve, evidence type and sources behind a measure)
 │   │   ├── visual-preference/  # the owner's visual system, version 1.0.0: tokens.css and tailwind-v4.css, copied as they are (do not edit; copy again for a new version)
 │   │   ├── index.css      # the base styles: the system's files, the accent, the factors' colour mixes, the focus ring, the group labels
@@ -64,6 +64,7 @@ Livability-Atlas/
 │   │   ├── features/guide/  # Guide (the first-visit guide's card and outline), steps (its steps and the flag that it was seen; not `guide.ts`, which a Windows disk cannot tell from `Guide.tsx`) and place (where the outline and the card go)
 │   │   ├── features/places/  # PlacesPanel ("Your places"), places (kept in the browser, found by postcode) and withPlaces (the travel time to them in place of the default places)
 │   │   ├── features/report/  # report (the address of the issue form "A number looks wrong", with the hex cell and the data version filled in)
+│   │   ├── features/share/  # CopyLink ("Copy link" in the header) and link (the open hex cell and the map's view in the link, after the profile)
 │   │   └── generated/     # TypeScript types from shared/schemas (generated)
 │   ├── serve-bundles.ts   # serves data/published/ at /bundles/ in dev and preview
 │   ├── index.html         # the one page: its title, description, share preview tags, structured data (JSON-LD), and the words shown before the app loads
