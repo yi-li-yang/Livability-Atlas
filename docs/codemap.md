@@ -58,13 +58,14 @@ Livability-Atlas/
 │   │   ├── visual-preference/  # the owner's visual system, version 1.0.0: tokens.css and tailwind-v4.css, copied as they are (do not edit; copy again for a new version)
 │   │   ├── index.css      # the base styles: the system's files, the accent, the factors' colour mixes, the focus ring, the group labels
 │   │   ├── features/map/  # HexMap (the basemap with the hex cells drawn inside it), stack (where the cells go among the basemap's layers, the land use, D23, and the dark theme's repaint), theme (the page's theme and the basemap's colours in each), hexcells (shapes and colours), colour (the score scale, the land-use tints and the cells' opacity), Legend (with the "Show on the map" list), views (what that list offers, from the manifest), OnTheMap (the score on the map, in the quick look and the reasons)
-│   │   ├── features/known-places/  # KnownPlaces ("Places you may know") and known (each place's score and rank, best first)
+│   │   ├── features/known-places/  # KnownPlaces ("Places you may know") and known (each place's score and rank, best first, and the standing of any hex cell, which the shortlist uses too)
 │   │   ├── features/limits/  # LimitsPanel (the hard limits form) and limits (what a limit says, which measures take one)
 │   │   ├── features/neighbourhoods/  # TopNeighbourhoods (the best neighbourhoods by name and score, and how many stay when a weight moves), top (how they are ranked) and stability
 │   │   ├── features/presets/  # PresetPicker ("Start from") and presets (starting from one, undoing it, and which one the profile is at)
 │   │   ├── features/guide/  # Guide (the first-visit guide's card and outline), steps (its steps and the flag that it was seen; not `guide.ts`, which a Windows disk cannot tell from `Guide.tsx`) and place (where the outline and the card go)
 │   │   ├── features/places/  # PlacesPanel ("Your places"), places (kept in the browser, found by postcode) and withPlaces (the travel time to them in place of the default places)
 │   │   ├── features/report/  # report (the address of the issue form "A number looks wrong", with the hex cell and the data version filled in)
+│   │   ├── features/shortlist/  # Shortlist ("Your shortlist", the comparison table), compare (each place's standing and factor scores side by side) and storage (the shortlist in the browser; not `shortlist.ts`, which a Windows disk cannot tell from `Shortlist.tsx`)
 │   │   ├── features/share/  # CopyLink ("Copy link" in the header) and link (the open hex cell and the map's view in the link, after the profile)
 │   │   └── generated/     # TypeScript types from shared/schemas (generated)
 │   ├── serve-bundles.ts   # serves data/published/ at /bundles/ in dev and preview

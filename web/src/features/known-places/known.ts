@@ -2,21 +2,51 @@ import { type Bundle, fewHomes } from "../../data/bundle";
 import { rankOf } from "../../scoring/explain";
 
 /**
- * How a known place stands: scored and ranked, left out by a hard limit (scored, not ranked), with
- * no data for the factors that count, or with too few homes to be scored (D22).
+ * How a hex cell stands: scored and ranked, left out by a hard limit (scored, not ranked), with no
+ * data for the factors that count, or with too few homes to be scored (D22).
  */
 export type KnownPlaceStatus = "scored" | "left-out" | "no-data" | "few-homes";
 
-/** A place most people know, as "Places you may know" lists it. */
-export interface KnownPlaceRow {
-  name: string;
-  /** The index of its hex cell in the bundle. */
-  index: number;
+/** A hex cell's score and rank by the user's settings, and why it has none where it has none. */
+export interface Standing {
   /** From 0 to 100, or null where it has none. */
   score: number | null;
   /** Its rank among the region's ranked cells, 1 for the best, or null where it is not ranked. */
   rank: number | null;
   status: KnownPlaceStatus;
+}
+
+/**
+ * The standing of the cell at `index`. `few` marks the cells with few homes (`fewHomes`), and
+ * `ascending` holds the ranked scores, for `rankOf`.
+ */
+export function standingOf(
+  index: number,
+  few: Uint8Array,
+  scores: Float64Array,
+  ascending: Float64Array,
+  excluded: Uint8Array,
+): Standing {
+  const score = scores[index];
+  const status: KnownPlaceStatus = few[index]
+    ? "few-homes"
+    : Number.isNaN(score)
+      ? "no-data"
+      : excluded[index]
+        ? "left-out"
+        : "scored";
+  return {
+    score: status === "scored" || status === "left-out" ? score : null,
+    rank: status === "scored" ? rankOf(ascending, score) : null,
+    status,
+  };
+}
+
+/** A place most people know, as "Places you may know" lists it. */
+export interface KnownPlaceRow extends Standing {
+  name: string;
+  /** The index of its hex cell in the bundle. */
+  index: number;
 }
 
 const ORDER: Record<KnownPlaceStatus, number> = {
@@ -45,21 +75,10 @@ export function knownPlaceRows(
   for (const place of places) {
     const index = position.get(place.cell);
     if (index === undefined) continue;
-    const score = scores[index];
-    const status: KnownPlaceStatus = few[index]
-      ? "few-homes"
-      : Number.isNaN(score)
-        ? "no-data"
-        : excluded[index]
-          ? "left-out"
-          : "scored";
-    const has = status === "scored" || status === "left-out";
     rows.push({
       name: place.name,
       index,
-      score: has ? score : null,
-      rank: status === "scored" ? rankOf(ascending, score) : null,
-      status,
+      ...standingOf(index, few, scores, ascending, excluded),
     });
   }
   // A tie keeps the region file's order, so that the list never depends on how the sort is made.
