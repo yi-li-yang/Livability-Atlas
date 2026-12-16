@@ -1,0 +1,43 @@
+# Livability Atlas
+
+> A free, open-source map that helps you find the London area that fits your life: how you live, your stage of life and what you put first. It scores every part of Greater London by your own priorities, in your browser.
+
+Live site: https://yi-li-yang.github.io/Livability-Atlas/
+Source code: https://github.com/yi-li-yang/Livability-Atlas
+
+## What it does
+
+- You set how much each thing matters to you, and any hard limits (must-haves), such as a rent no higher than your cap. Areas that fail a hard limit are greyed out.
+- You can start from a preset: a family with children, a renter who works in the centre, a retired person or a student.
+- You can add up to 3 of your own places, such as your work or your family, by postcode or on the map, and the map estimates the travel time to them.
+- The map colours about 16,700 small hexagonal cells (H3, resolution 9) that cover Greater London. The best areas are numbered, a list names them, and every score explains itself.
+- The score is a weighted sum that anyone can inspect. No machine learning chooses for you.
+- It runs in the browser. Your preferences and your places stay on your device; nothing is sent to a server.
+- It needs JavaScript and WebGL, so an agent that reads text only cannot use the map itself. The source code and the documents in the repository describe it in full.
+
+## Who it is for
+
+Anyone deciding where to live in London, or comparing London areas: people moving to London, renters, buyers, families, students and retired people.
+
+## What it measures
+
+- Housing and cost: renting cost, buying cost, council tax, home energy efficiency, price trend
+- Transport: walk to the nearest station, Tube, rail and bus lines nearby, service level, night services, step-free stations, cycling, travel cost, travel time to your own places
+- Daily amenities: groceries, pharmacies, cafés, gyms, libraries, restaurant choice, food hygiene
+- Environment: green space, tree canopy cover, water nearby, nature sites, road, rail and aircraft noise
+- Natural hazards: flood risk from rivers, the sea and surface water
+- Safety: crime by type, road collisions
+- Health care: GPs, dentists, A&E distance and waiting
+- Education: nurseries, primary and secondary schools, inspection results, league tables
+- Community and people: diversity, community spaces, faith, your own community
+- Culture and leisure: cultural venues, nightlife, LGBTQ+ venues
+- Work, broadband and more: jobs within reach, coworking, gigabit broadband, 5G coverage, building age, density, life satisfaction
+
+## Data and licences
+
+The data comes from open public datasets: the ONS (census, rents, boundaries), TfL, the NHS, the Department for Education and Ofsted, the Environment Agency, police.uk, HM Land Registry, Defra, Ofcom, Historic England, the Food Standards Agency and OpenStreetMap, among others. Each dataset keeps its own licence, mostly the Open Government Licence v3.0, and ODbL for data from OpenStreetMap. The code is under AGPL-3.0.
+
+## Limits
+
+- London only. Areas outside Greater London are not scored.
+- The data is a snapshot from open datasets, not live listings of homes for rent or sale.
