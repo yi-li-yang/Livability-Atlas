@@ -87,6 +87,7 @@ datasets:
       rights 2016 and Geomni UK Map data © and database rights [2019].
     tells:
       - The platforms of 509 stations of the Tube, DLR, Overground, Elizabeth line, trams and the National Rail stations TfL serves, and the step-free paths (level ways, ramps, lifts) from the street to each
+      - Where the step-free doors are, for about three quarters of the step-free stations
       - The step and gap between each platform and the train
       - Not the stations served by National Rail alone
   - id: tfl-unified-api
@@ -150,6 +151,7 @@ datasets:
     attribution: Contains public sector information licensed under the Open Government Licence v3.0.
     tells:
       - The location and type of every public transport stop and station, for bus, coach, rail, metro, Underground, tram, ferry and air
+      - The entrances of rail, metro and Underground stations, though not all of them
 
   - id: openstreetmap
     name: OpenStreetMap
