@@ -637,6 +637,30 @@ datasets:
       - Every planning application in London since 2004 or so, its decision, and when it started and was completed
       - Each home a scheme gains or loses, its tenure, size and completion date
       - Floorspace and open space gained and lost
+  - id: gla-planning-schemes
+    name: Planning London Datahub, scheme by scheme
+    publisher: Greater London Authority (GLA)
+    url: https://www.london.gov.uk/what-we-do/planning/digital-planning-0/planning-london-datahub
+    tier: city
+    area: Greater London
+    resolution: planning applications of 10 or more homes or 1,000 m² of floorspace, placed at the middle of each site
+    date: updated daily; decided since 2014, or received in the last three years
+    licence: unknown
+    licence_checked: 2026-12-23
+    commercial_use: false
+    public: false
+    licence_note: >-
+      The same source as gla-planning-london-datahub, marked on its own because
+      a list of single schemes is a larger step than a total for each hex cell.
+      The search is documented for the public, but no page names a licence, and
+      data.gov.uk says "Not set". So the list stays out of the public build
+      until the GLA confirms that it may be republished, or the owner decides;
+      then `public: true` here turns it on. No description, applicant or
+      polygon is kept in a bundle.
+    attribution: Greater London Authority, Planning London Datahub.
+    tells:
+      - Each larger scheme that is being built, has permission or waits for a decision, its place, homes, floorspace and storeys
+      - The council's reference of each, to look it up
   - id: gla-borough-elections-2022
     name: London Borough Council Elections, 5 May 2022
     publisher: Greater London Authority (GLA)
