@@ -81,6 +81,10 @@ export type ReachMinutes = number;
 export type WalkMetresAMinute = number;
 export type StreetFactor = number;
 export type Postcodes = string | null;
+export type File = string;
+export type Dataset = string;
+export type Radius = number;
+export type AsOf = string;
 
 export interface Manifest {
   format_version?: FormatVersion;
@@ -96,6 +100,7 @@ export interface Manifest {
   known_places?: KnownPlaces;
   presets?: Presets;
   travel?: ManifestTravel | null;
+  planned_sites?: ManifestPlannedSites | null;
 }
 export interface ManifestRegion {
   id: Id;
@@ -231,4 +236,15 @@ export interface ManifestTravel {
   walk_metres_a_minute: WalkMetresAMinute;
   street_factor: StreetFactor;
   postcodes?: Postcodes;
+}
+/**
+ * The file of the sites where something is going to be built, beside `cells.parquet`, for the
+ * map and the reasons. Present only where the build may hold it: its dataset has its own marking
+ * in the catalogue (`public`), since a list of single schemes is a larger step than a total.
+ */
+export interface ManifestPlannedSites {
+  file: File;
+  dataset: Dataset;
+  radius: Radius;
+  as_of: AsOf;
 }

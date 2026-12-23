@@ -754,3 +754,74 @@ def test_a_bundle_with_none_of_the_known_places_has_no_list(catalogue, tmp_path)
     bundle = build(with_known_places(catalogue, places), tmp_path)
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
     assert "known_places" not in manifest
+
+
+# --- the planned sites ---
+
+
+def _planned(left=340):
+    from atlas.publish.bundle import PlannedSite, PlannedSites
+
+    return PlannedSites(
+        sites=[
+            PlannedSite(
+                name="Gas Works",
+                borough="Camden",
+                ref="24/0001/FUL",
+                stage="building",
+                lat=51.5,
+                lng=-0.1,
+                homes=900,
+                left=left,
+                floorspace=None,
+                storeys=12,
+                since="2024-06",
+            )
+        ],
+        dataset="gla-planning-schemes",
+        also_from=("epc-domestic",),
+        radius=500.0,
+        as_of="2026-12-23",
+    )
+
+
+def build_with_sites(catalogue, tmp_path, planned):
+    return write_bundle(
+        catalogue,
+        region_id="london",
+        cells=CELLS,
+        columns={"service-level": ["6b", "2", None]},
+        planned=planned,
+        out_dir=tmp_path,
+    )
+
+
+def test_a_bundle_can_carry_the_planned_sites_that_the_manifest_names(catalogue, tmp_path):
+    bundle = build_with_sites(catalogue, tmp_path, _planned())
+    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["planned_sites"] == {
+        "file": "planned-sites.parquet",
+        "dataset": "gla-planning-schemes",
+        "radius": 500.0,
+        "as_of": "2026-12-23",
+    }
+    assert {"gla-planning-schemes", "epc-domestic"} <= {d["id"] for d in manifest["datasets"]}
+    (site,) = pq.read_table(bundle / "planned-sites.parquet").to_pylist()
+    assert site["name"] == "Gas Works" and site["left"] == 340 and site["floorspace"] is None
+    # Nothing that the spec keeps out of a bundle: no description, applicant or polygon.
+    assert not {"description", "applicant", "polygon"} & set(site)
+
+
+def test_a_bundle_without_planned_sites_has_no_file_and_names_none(catalogue, tmp_path):
+    bundle = build_with_sites(catalogue, tmp_path, None)
+    assert not (bundle / "planned-sites.parquet").exists()
+    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest.get("planned_sites") is None
+
+
+def test_the_planned_sites_are_part_of_the_version(catalogue, tmp_path):
+    a = build_with_sites(catalogue, tmp_path / "a", _planned())
+    b = build_with_sites(catalogue, tmp_path / "b", _planned())
+    c = build_with_sites(catalogue, tmp_path / "c", _planned(left=339))
+    assert a.name == b.name
+    assert a.name != c.name

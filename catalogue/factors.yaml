@@ -2344,6 +2344,50 @@ factors:
           it; 19,163 schemes gained 205,650 homes in the window, about 41,000 a
           year, before the homes they replaced.
         datasets: [gla-planning-london-datahub]
+      - id: planned-homes
+        name: Homes still to be built nearby
+        description: The number of homes within 500 m that are being built or have permission and are not built yet, a sign of building work to come.
+        default_weight: 3
+        scales: [within-city]
+        status: built
+        unit: homes to come within 500 m
+        preference_type: user-direction
+        curve: {shape: region-ramp, better: lower, log: true, offset: 1}
+        curve_reason: >-
+          Whether more homes are welcome is the user's to say, so the user can
+          flip the direction. It starts with fewer as better, because years of
+          building work are the certain part and new shops or transport are not.
+          No standard says how much is a lot, so the ends of the ramp come from
+          the region's own counts (D25), on a log scale: a few large sites dwarf
+          the rest.
+        evidence_type: estimate
+        comparable_across_regions: false
+        method: >-
+          The homes still to be built on the sites within 500 m of the hex
+          cell's centre, in a straight line, that are being built or have
+          permission. A scheme is an application in the GLA's Planning London
+          Datahub for 10 or more homes or 1,000 m² or more of new floorspace,
+          decided since 2014 or received in the last three years. Schemes about
+          the same land are joined into one site: one names the other's
+          reference, or they lie within 20 m, or within 100 m with the same name
+          or postcode and about as many homes. A site's homes are those of its
+          largest live permission, never the sum of an outline and its parts.
+          Energy certificates of new dwellings show which homes exist: each
+          counts for the nearest site whose edge lies within 60 m, if it is
+          newer than the permission, and is taken off. In 1,803 finished schemes
+          this finds 80% or more of the homes at 70% to 80% of the sites under a
+          hectare, against 4% to 10% at a point 500 m away. A site recorded as
+          completed, or with 80% of its homes certified, is finished and does
+          not count; nor does a permission past its last date with no start and
+          no certificates, or one older than 99 of 100 schemes of its size were
+          when they were finished. A scheme without a point takes its
+          postcode's, or that of its council's other schemes of the same name;
+          the few that have neither are left out. Rooms of shared living and
+          student blocks count where the council records them as homes. It is an
+          estimate: councils
+          record starts and completions late, permission is not a promise to
+          build, and a large estate is counted at one point.
+        datasets: [gla-planning-london-datahub, epc-domestic, os-code-point-open]
       - {id: urban-growth, name: "Urban growth", default_weight: 3, scales: [across-cities]}
 
   - id: governance-and-rights

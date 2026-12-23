@@ -494,6 +494,36 @@
       "title": "ManifestOption",
       "type": "object"
     },
+    "ManifestPlannedSites": {
+      "additionalProperties": false,
+      "description": "The file of the sites where something is going to be built, beside `cells.parquet`, for the\nmap and the reasons. Present only where the build may hold it: its dataset has its own marking\nin the catalogue (`public`), since a list of single schemes is a larger step than a total.",
+      "properties": {
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "dataset": {
+          "title": "Dataset",
+          "type": "string"
+        },
+        "radius": {
+          "title": "Radius",
+          "type": "number"
+        },
+        "as_of": {
+          "title": "As Of",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "dataset",
+        "radius",
+        "as_of"
+      ],
+      "title": "ManifestPlannedSites",
+      "type": "object"
+    },
     "ManifestPreset": {
       "additionalProperties": false,
       "description": "A ready-made preference profile, cut to the factors and indicators of this bundle.",
@@ -816,6 +846,17 @@
       "anyOf": [
         {
           "$ref": "#/$defs/ManifestTravel"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "planned_sites": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ManifestPlannedSites"
         },
         {
           "type": "null"

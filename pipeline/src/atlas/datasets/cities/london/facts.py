@@ -48,6 +48,8 @@ PLACES = {
     "Heathrow": (51.4700, -0.4543),
     "Richmond": (51.4613, -0.3037),
     "Stratford": (51.5416, -0.0034),
+    "Greenwich Peninsula": (51.4995, 0.0049),
+    "Convoys Wharf": (51.4868, -0.0283),
 }
 
 FACTS = Facts()
@@ -1107,6 +1109,29 @@ def school_inspections(cells: Cells) -> str:
     expect(middle >= 95 and low > 60, f"median {middle:.0f}%, 5th percentile {low:.0f}%")
     expect(float(values.min()) < 80, "every neighbourhood has a good school nearby")
     return f"median {middle:.0f}%, 5th percentile {low:.0f}%, lowest {values.min():.0f}%"
+
+
+@FACTS.add(
+    "Thousands of homes are still to be built at Greenwich Peninsula and Convoys Wharf, and none "
+    "in Richmond Park",
+    needs=("planned_homes",),
+)
+def planned_homes(cells: Cells) -> str:
+    everywhere(cells, "planned_homes")
+    peninsula = cells.at("Greenwich Peninsula", "planned_homes")
+    wharf = cells.at("Convoys Wharf", "planned_homes")
+    park = cells.at("Richmond Park", "planned_homes")
+    middle = float(np.median(present(cells, "planned_homes")))
+    # Permissions of 12,898 and 3,500 homes, both recorded as under way and far from finished.
+    expect(peninsula > 5000, f"Greenwich Peninsula {number(peninsula)}")
+    expect(wharf > 1500, f"Convoys Wharf {number(wharf)}")
+    expect(park == 0, f"Richmond Park {number(park)}")
+    # Few homes have a large site near: more would mean that outlines and their parts are summed.
+    expect(middle < 300, f"the middle hex cell has {number(middle)}")
+    return (
+        f"Greenwich Peninsula {number(peninsula)}, Convoys Wharf {number(wharf)}, "
+        f"Richmond Park {number(park)}, the middle hex cell {number(middle)}"
+    )
 
 
 # --- Community and people ---
