@@ -216,10 +216,12 @@ factors:
           A share has natural ends, so none scores 0 and all scores 1, on a
           straight scale. Whether a house or a flat is better is taste, and the
           user can flip the direction. It starts with more houses as better,
-          because most people in Britain say they want one: 89% of 1,018 people
-          in a MORI survey of 2002 wanted a house in a street, and 2% a modern
-          loft flat (cited in Policy Exchange's Create Streets, 2013). That is
-          old and not about London, so it settles only where the switch starts.
+          because most people in Britain say they want one: in a MORI poll of
+          1,018 people, 89% wanted a house in a street and 2% a modern loft
+          flat. The figures are as Policy Exchange's Create Streets (2013)
+          gives them, a report that argues for houses, and the poll itself was
+          not seen. It is from about 2002 and not about London, so it settles
+          only where the switch starts.
           Someone who must have a house, or a flat, sets a hard limit.
         evidence_type: estimate
         comparable_across_regions: true
@@ -242,14 +244,16 @@ factors:
           does not say which homes have a garden.
         datasets: [voa-dwellings, epc-domestic, os-code-point-open, ons-lsoa-boundaries]
       - id: flat-price
-        name: Price of a flat
-        description: What a typical flat sold nearby cost in all, about 61 m² or a small two-bedroom flat.
+        name: Typical price of a flat
+        description: Half of the flats sold nearby cost less than this. The typical one is about 61 m², a small two-bedroom flat.
         default_weight: 0
         weight_reason: &price-sum-weight >-
           Buying cost already scores how dear a place is, and this follows it
-          closely, so counting both would count price twice. It is here for a
-          hard limit, which holds a budget, and for the map. A user who counts
-          it gives it a weight.
+          closely, so counting both would count price twice. It is here for the
+          map and for a hard limit, which keeps the places where a typical home
+          is within a sum. It does not find every home within it: about half of
+          those sold cost less than the figure. A user who counts it gives it a
+          weight.
         scales: [within-city]
         status: built
         unit: £
@@ -268,16 +272,24 @@ factors:
           give one, the typical flat sold is 61 m² around the middle cell and
           between 53 and 70 m² around 80% of them, and 61 m² is also the
           smallest two-bedroom flat for three people that the national space
-          standard allows. A cell with fewer than 10 sales of flats around it
-          has no price (8% of London's cells with homes, mostly streets of
-          houses), and a hard limit then keeps the cell and says it
-          could not check. With 10 to 19 sales the figure is within about 12%
+          standard allows. The median is used, and not the price that a quarter
+          sold under, because it stands for a home of a steady size: the
+          cheapest quarter of flats is typically 48 m², a one-bedroom flat.
+          The two put London's cells in nearly the same order (rank correlation
+          0.97), the lower one about 17% down, and with few sales the lower one
+          is less certain. So a limit leaves out places where some flats cost
+          less: at £450,000 it removes 2,517 cells, and 2,363 of them had 10 or
+          more flats sold for that or less. A buyer who would take a smaller
+          flat sets the limit about a fifth higher. A cell with fewer than 10
+          sales of flats around it has no price (8% of London's cells with
+          homes, mostly streets of houses), so a hard limit cannot check it and
+          it is not ranked. With 10 to 19 sales the figure is within about 12%
           nine times in ten, by comparing halves of the sales, and with 40 or
           more within 5%.
         datasets: [hm-land-registry-price-paid, os-code-point-open]
       - id: house-price
-        name: Price of a house
-        description: What a typical house sold nearby cost in all, about 100 m² or three bedrooms.
+        name: Typical price of a house
+        description: Half of the houses sold nearby cost less than this. The typical one is about 100 m², or three bedrooms.
         default_weight: 0
         weight_reason: *price-sum-weight
         scales: [within-city]

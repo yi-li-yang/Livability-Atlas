@@ -4,7 +4,7 @@ Status: built on 2026-12-23. An audit found over a thousand hex cells that are n
 
 ## The problem
 
-Someone who must have a house, or who has £450,000 for a small two-bedroom flat, could not rule an area in or out.
+Someone who must have a house, or who has £450,000 for a small two-bedroom flat, had nothing to look at or to set a limit on.
 
 ## The design
 
@@ -13,12 +13,30 @@ Three measured indicators in Housing and cost, one family (`families/home_types.
 | Indicator | What | Weight |
 | --- | --- | --- |
 | Share of houses (`houses`) | % of the homes that are houses, not flats | 3, user direction |
-| Price of a flat (`flat-price`) | median price of the flats sold around the cell, 24 months | 0 |
-| Price of a house (`house-price`) | the same for houses | 0 |
+| Typical price of a flat (`flat-price`) | median price of the flats sold around the cell, 24 months | 0 |
+| Typical price of a house (`house-price`) | the same for houses | 0 |
 
-None counts at the start. A person uses them mostly as hard limits, such as "Share of houses: at least 50%" with "Price of a house: at most £600,000", which 3,800 of London's 12,300 cells with homes pass.
+None counts at the start. A person uses them mostly as hard limits, such as "Share of houses: at least 50%" with "Typical price of a house: at most £600,000", which 3,800 of London's 12,300 cells with homes pass.
 
 **Weights.** The two prices follow Buying cost closely (rank correlation 0.93 and 0.86), so with a weight they would count price three times. Their weight is 0, so "Everything, equally" does not count them, and a user can still give them one. The share of houses is new information and takes the usual 3. In "Everything, equally" it moves the livability score by 0.3 points on average and 1 at most, and 980 of the top 1,000 cells stay.
+
+## A typical price, not a budget
+
+"At most £450,000" on the price of a flat removes 2,517 cells, though 2,363 of them had 10 or more flats sold for that or less. So the names say "typical price", and the description says that half of the homes sold cost less.
+
+The price that a quarter of the homes sold under was weighed instead of the median, over the same 24 months of sales:
+
+| | Median (chosen) | Lower quarter |
+| --- | --- | --- |
+| Typical flat it stands for | 61 m², a small two-bedroom flat | 48 m², a one-bedroom flat |
+| Typical house | 101 m² | 79 m² |
+| Flat limit of £450,000 removes | 2,517 cells, where 30% sold for less | 956 cells, where 17% did |
+| House limit of £600,000 removes | 6,882 cells, where 15% sold for less | 4,819 cells, where 8% did |
+| Halves of 20 to 39 flat sales differ, 9 times in 10, by up to | 22% | 34% |
+
+The two rank the cells almost alike (0.97 for flats, 0.98 for houses), with the lower one about 17% down for flats and 15% for houses. So the lower quarter tells no other story about where is dear: it moves the line, and pays for that with a smaller home that the name could not say plainly. The median keeps one meaning, and a buyer who would take a smaller home sets the limit about a fifth higher. What would reverse this is a price by number of bedrooms, which no open source has.
+
+A cell with too few sales has no price. A hard limit cannot check it, so it is not ranked ([spec](2026-12-23-unchecked-limits.md)).
 
 ## Which source says what the homes are
 

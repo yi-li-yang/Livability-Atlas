@@ -1,6 +1,6 @@
 """Housing and cost: what the homes are (`houses`) and what one costs in all (`flat-price`,
-`house-price`), so that a hard limit can hold the kind of home and the budget. See the indicators'
-methods in the catalogue.
+`house-price`), so that a hard limit can ask for a kind of home and a typical price. See the
+indicators' methods in the catalogue.
 """
 
 from collections.abc import Sequence
