@@ -63,7 +63,9 @@ When you add a term, put it in the part where it is used. A contributor term tha
 | Add up | The usual way the factors combine: each adds its share of the weight times its score, so a strong factor can make up for a weak one. Its other choice is "No weak spots" | Great schools can make up for poor air |
 | Steady (●) | A top neighbourhood that stays in the list whichever factor's weight moves by a fifth | ● beside Wimbledon Broadway South |
 | More is better, Less is better | The switch on a measure where people disagree which way is better. The pressed one says which way scores higher for this user | Nightlife: "Less is better" for someone who wants quiet |
-| Hard limit | A must-have rule, like a search filter. Hex cells that fail it are greyed out and not ranked | Rent no higher than the user's cap |
+| Hard limit | A must-have rule, like a search filter. Only hex cells known to meet every hard limit are ranked; the rest are greyed out | Rent no higher than the user's cap |
+| Left out | A hex cell that fails a hard limit, so it is not ranked | |
+| No data to check | A hex cell that has no data for a hard limit, so nobody can say whether it meets the limit. It is not ranked, and the map marks it with a dot | A price limit where too few homes were sold |
 | Livability score | The 0–100 result for one hex cell, from the user's own weights | |
 | Score contribution | How many of the livability score's points one factor adds in a hex cell. The contributions add up to the score | Transport: 32 of 59 points |
 | Data coverage | How much of the user's total weight has data in a hex cell. Below 70%, the score is flagged as resting on thin data | |

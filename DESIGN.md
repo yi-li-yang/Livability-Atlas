@@ -151,6 +151,7 @@ The accent, lichen, marks the focus ring, the name's full stop, and the one fill
 - **Dark** (home): OpenFreeMap's Positron repainted in the stone of the dark ground (`stack.ts`): water a blue-stone, roads a step lighter than the ground at half opacity so that they cross the cells without netting them, names in the muted grey with a ground halo. A cell left out by a hard limit is a mid stone grey that recedes.
 - **Light**: Positron's own pale map, with the land use tints as before, and a light grey for a cell left out.
 - The cells sit over the land and under the water, roads and names (D23), at 80% until the user changes it.
+- Grey means "not ranked". A cell left out only because there is no data to check a hard limit is the same grey with a dot in its middle (dark on light, light on dark), so the difference is a shape and not a second grey.
 - The marks over the cells (the top neighbourhoods' numbered discs, the selected cell) are drawn in ink and ground, so that they read on any cell in either theme. The numbers are in the monospace face.
 - The map is made for one theme; when the reader's system setting changes, it is made again.
 

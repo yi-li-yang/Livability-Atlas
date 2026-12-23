@@ -259,15 +259,40 @@ describe("the limits in an explanation", () => {
       const walk = Number(bundle.columns.station_proximity[index]);
       expect(explanation.limits[0].result).toBe(walk <= 4 ? "pass" : "fail");
       expect(explanation.limits[1].result).toBe("pass");
-      expect(explanation.excluded).toBe(walk > 4);
+      expect(explanation.leftOut).toBe(walk > 4 ? "failed" : null);
     }
   });
 
-  it("is not excluded, and lists nothing, without limits", async () => {
+  it("says when a cell is left out only for want of data, and that a failed limit comes first", async () => {
+    const bundle = await load();
+    const gap: Bundle = {
+      ...bundle,
+      columns: {
+        ...bundle.columns,
+        gp_walk: bundle.columns.gp_walk.map(() => null),
+      },
+    };
+    const leftOut = (max: number) =>
+      explainCell(
+        gap,
+        {
+          weights: {},
+          limits: [
+            { indicator: "gp-walk", max: 10 },
+            { indicator: "station-proximity", max },
+          ],
+        },
+        40,
+      ).leftOut;
+    expect(leftOut(1000)).toBe("unchecked");
+    expect(leftOut(-1)).toBe("failed");
+  });
+
+  it("is not left out, and lists nothing, without limits", async () => {
     const bundle = await load();
     const explanation = explainCell(bundle, { weights: {} }, 5);
     expect(explanation.limits).toEqual([]);
-    expect(explanation.excluded).toBe(false);
+    expect(explanation.leftOut).toBeNull();
   });
 });
 

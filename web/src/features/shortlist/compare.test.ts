@@ -8,7 +8,13 @@ import {
   rankOf,
   sortedScores,
 } from "../../scoring/explain";
-import { allLeafScores, type Profile, scoreRegion } from "../../scoring/region";
+import {
+  allLeafScores,
+  FAILED,
+  type Profile,
+  scoreRegion,
+  UNCHECKED,
+} from "../../scoring/region";
 import { bestColumns, comparison } from "./compare";
 
 const FIXTURES = fileURLToPath(
@@ -107,25 +113,31 @@ describe("comparison", () => {
     expect(table.rows.every((r) => r.scores[1] === null)).toBe(true);
   });
 
-  it("a cell that a hard limit leaves out keeps its score but has no rank", async () => {
-    const first = await setUp();
-    const i = first.scored[7];
-    const limits = new Uint8Array(first.bundle.cells.length);
-    limits[i] = 1;
-    const { bundle, scores, excluded, ascending } = await setUp(limits);
-    const table = compare(
-      bundle,
-      [bundle.cells[i]],
-      scores,
-      ascending,
-      excluded,
-    );
-    expect(table.columns[0].standing).toEqual({
-      status: "left-out",
-      score: scores[i],
-      rank: null,
-    });
-  });
+  it.each([
+    [FAILED, "left-out"],
+    [UNCHECKED, "unchecked"],
+  ])(
+    "a cell that a hard limit leaves out (%i) keeps its score but has no rank",
+    async (why, status) => {
+      const first = await setUp();
+      const i = first.scored[7];
+      const limits = new Uint8Array(first.bundle.cells.length);
+      limits[i] = why;
+      const { bundle, scores, excluded, ascending } = await setUp(limits);
+      const table = compare(
+        bundle,
+        [bundle.cells[i]],
+        scores,
+        ascending,
+        excluded,
+      );
+      expect(table.columns[0].standing).toEqual({
+        status,
+        score: scores[i],
+        rank: null,
+      });
+    },
+  );
 
   it("leaves out a cell the bundle does not have, and names a cell with no neighbourhood by its id", async () => {
     const { bundle, scores, excluded, ascending, scored } = await setUp();

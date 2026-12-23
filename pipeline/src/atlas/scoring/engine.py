@@ -184,7 +184,7 @@ def score_cell(case: dict[str, Any]) -> dict[str, Any]:
         "score": None if root is None else 100 * root,
         "coverage": coverage,
         "low_coverage": coverage < LOW_COVERAGE,
-        "excluded": "fail" in limits.values(),
+        "excluded": any(result != "pass" for result in limits.values()),
         "limits": limits,
         "nodes": nodes,
     }

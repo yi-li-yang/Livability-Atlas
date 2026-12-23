@@ -83,10 +83,14 @@ def main() -> None:
         if "homes" in manifest
         else None
     )
+    # With no value around Soho, so that the tests have hex cells a hard limit cannot check.
+    around_soho = set(h3.grid_disk(SOHO, 1))
     fabricated = {
         # A pattern that varies from cell to cell.
         "walk-to-green-space": [4 + (i * 7) % 12 for i in range(len(cells))],
-        "gp-walk": [5 + (i * 5) % 9 for i in range(len(cells))],
+        "gp-walk": [
+            None if c in around_soho else 5 + (i * 5) % 9 for i, c in enumerate(cells)
+        ],
     }
     travel = _travel(published / version, manifest, table["cell"], cells)
     shutil.rmtree(OUT, ignore_errors=True)

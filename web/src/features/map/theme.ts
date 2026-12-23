@@ -53,6 +53,8 @@ export interface Basemap {
   water: string;
   /** A hex cell that a hard limit leaves out. */
   excluded: Rgba;
+  /** The dot on a cell left out only because there is no data to check a limit. */
+  uncheckedDot: Rgba;
 }
 
 /** The light theme keeps Positron's own pale map, with the land use tints in colour.ts. */
@@ -60,6 +62,7 @@ const LIGHT: Basemap = {
   land: LAND_COLOURS,
   water: WATER,
   excluded: EXCLUDED,
+  uncheckedDot: [70, 70, 70, 255],
 };
 
 /**
@@ -73,6 +76,7 @@ const DARK: Basemap = {
   land: { green: "#1f251c", industry: "#221f26", railway: "#24221e" },
   water: "#1a2226",
   excluded: [78, 79, 76, 255],
+  uncheckedDot: [205, 205, 200, 255],
 };
 
 export function basemapFor(scheme: Scheme): Basemap {

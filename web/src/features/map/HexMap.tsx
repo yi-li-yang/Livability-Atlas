@@ -9,6 +9,7 @@ import {
   FEW_HOMES_OUTLINE_MAX_PIXELS,
   FEW_HOMES_OUTLINE_METRES,
   type Rgba,
+  UNCHECKED_DOT_METRES,
 } from "./colour";
 import type { HexCell } from "./hexcells";
 import { type Inset, insetFor } from "./inset";
@@ -101,6 +102,7 @@ export function HexMap({
   cells,
   colours,
   outlines,
+  unchecked,
   opacity,
   selected,
   focus,
@@ -117,6 +119,8 @@ export function HexMap({
   colours: Rgba[];
   /** The colour of each cell's outline, such as that of a cell with few or no homes. */
   outlines?: Rgba[];
+  /** The cells left out only because there is no data to check a hard limit, marked with a dot. */
+  unchecked: readonly number[];
   /** How much of a cell's colour shows over the basemap, from 0 to 1. */
   opacity: number;
   /** The index of the cell the user has clicked, outlined on the map. */
@@ -264,7 +268,7 @@ export function HexMap({
     if (!stack || !basemap || !deck) return;
     // The colours that follow the theme: a cell left out, and the marks drawn over the cells, in
     // the visual system's ink and ground so that they read in either theme.
-    const leftOut = basemapFor(scheme).excluded;
+    const { excluded: leftOut, uncheckedDot } = basemapFor(scheme);
     const ink = token("ink");
     const ground = token("ground");
     withStyleLoaded(basemap, () =>
@@ -292,6 +296,16 @@ export function HexMap({
             highlightColor: [255, 255, 255, 110],
             onHover: ({ index, x, y }) =>
               onHover(index >= 0 ? { index, x, y } : null),
+          }),
+          new ScatterplotLayer<number, InMap>({
+            id: "unchecked-dots",
+            beforeId: stack.cellsBefore,
+            data: unchecked,
+            getPosition: (index) => centreOf(cells[index].polygon),
+            getRadius: UNCHECKED_DOT_METRES,
+            radiusUnits: "meters",
+            getFillColor: uncheckedDot,
+            opacity,
           }),
           new PolygonLayer<HexCell, InMap>({
             id: "selected-cell",
@@ -353,6 +367,7 @@ export function HexMap({
     cells,
     colours,
     outlines,
+    unchecked,
     opacity,
     selected,
     places,

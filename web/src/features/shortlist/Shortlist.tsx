@@ -128,6 +128,8 @@ export function Shortlist({
                   wholeNumber.format(place.standing.rank)
                 ) : place.standing.status === "left-out" ? (
                   <Muted>Left out</Muted>
+                ) : place.standing.status === "unchecked" ? (
+                  <Muted>No data to check</Muted>
                 ) : (
                   <Muted>–</Muted>
                 )}
@@ -160,7 +162,9 @@ export function Shortlist({
       <p className="mt-2 text-xs text-muted">
         Scores out of 100 by your settings, the best of each row in bold.
         {columns.some((c) => c.standing.status === "left-out") &&
-          " Left out: it fails one of your hard limits, so it is not ranked."}{" "}
+          " Left out: it fails one of your hard limits, so it is not ranked."}
+        {columns.some((c) => c.standing.status === "unchecked") &&
+          " No data to check: there is no data there for one of your hard limits, so it may not meet it, and it is not ranked."}{" "}
         The shortlist stays in this browser.
       </p>
     </details>

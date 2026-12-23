@@ -7,7 +7,7 @@
 Your community are real data** (TfL's PTAL,
 NaPTAN with OpenStreetMap streets, and the police.uk rates, from `just data london`).
 `walk-to-green-space` and `gp-walk` are **fabricated** from a formula in `make_fixture.py`, so that
-the tests have factors in Environment and Health care to weigh. They say nothing about London. This bundle is never published, and no build reads it.
+the tests have factors in Environment and Health care to weigh. `gp-walk` has no value in Soho's cell and the six around it, so that a hard limit has hex cells it cannot check. They say nothing about London. This bundle is never published, and no build reads it.
 
 The crime rates and Your community are scored by region ramps (D25), so the build works out their ends from these 209 cells, not from all of London: the scores here are Soho's, and a test must not expect London's numbers.
 

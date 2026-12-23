@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Bundle } from "../../data/bundle";
 import type { Manifest } from "../../generated/manifest.schema";
 import { sortedScores } from "../../scoring/explain";
+import { FAILED, UNCHECKED } from "../../scoring/region";
 import { knownPlaceRows } from "./known";
 
 const manifest = (): Manifest => ({
@@ -86,6 +87,20 @@ describe("knownPlaceRows", () => {
     // Left out comes after the places that are ranked.
     expect(rows.map((r) => r.name).indexOf("Brixton")).toBe(3);
     expect(rows.find((r) => r.name === "Walthamstow")?.rank).toBe(1);
+  });
+
+  it("sets a place that a hard limit could not check apart from one that fails it", () => {
+    const scores = Float64Array.from([60, 80, N, 70, 50]);
+    const excluded = Uint8Array.from([FAILED, UNCHECKED, 0, 0, 0]);
+    const ranked = sortedScores(scores.map((s, i) => (excluded[i] ? N : s)));
+    const rows = knownPlaceRows(bundle(), scores, ranked, excluded);
+    expect(rows.map((r) => [r.name, r.status, r.score, r.rank])).toEqual([
+      ["Walthamstow", "scored", 70, 1],
+      ["Peckham", "scored", 50, 2],
+      ["Brixton", "unchecked", 80, null],
+      ["Soho", "left-out", 60, null],
+      ["Hyde Park", "few-homes", null, null],
+    ]);
   });
 
   it("says when a place's cell has no data for the factors that count", () => {

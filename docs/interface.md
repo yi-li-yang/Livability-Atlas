@@ -49,7 +49,7 @@ The preferences panel draws the factor tree, and each factor's area is its share
 | "More is better" and "Less is better" switch | Measured indicators of preference type "user direction". It sits under the indicator's weight slider, and which one starts pressed is the catalogue's direction | Rain, nightlife nearby |
 | Ideal-range band: "Full marks from … to …", with a "From" and a "To" slider between the region's lowest and highest values | Preference type "user range" | Summer temperature, building age |
 | Picker | Preference type "user choice" | Industry, cuisines, community group, faith |
-| Hard limit | Any measured indicator with a must-have threshold. They are set in their own "Hard limits" section under the factor tree: choose a measure, then at most or at least a number, or the categories allowed. A hex cell that fails one turns a light grey, which keeps the map readable, and is not ranked | Rent no higher than a cap |
+| Hard limit | Any measured indicator with a must-have threshold. They are set in their own "Hard limits" section under the factor tree: choose a measure, then at most or at least a number, or the categories allowed. A hex cell that fails one turns grey, which keeps the map readable, and is not ranked. One with no data to check a limit is not ranked either: it is grey with a dot, and "No data to check" gives the count beside the limit and in the legend ([spec](specs/2026-12-23-unchecked-limits.md)) | Rent no higher than a cap |
 
 ## Plain and accessible
 

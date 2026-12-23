@@ -7,6 +7,7 @@ import type {
 import {
   describeLimit,
   limitableIndicators,
+  parseNumber,
   rangeOf,
   withLimit,
   withoutLimit,
@@ -105,6 +106,36 @@ describe("limitableIndicators", () => {
     ]);
     const [zone] = limitableIndicators(b);
     expect(zone.kind).toBe("number");
+  });
+});
+
+describe("parseNumber", () => {
+  it("reads a number as people write it, with or without commas, spaces and a pound sign", () => {
+    for (const text of ["450000", "450,000", "£450,000", " £ 450 000 "]) {
+      expect(parseNumber(text), text).toBe(450000);
+    }
+    expect(parseNumber("4.5")).toBe(4.5);
+    expect(parseNumber("£1,250.50")).toBe(1250.5);
+    expect(parseNumber("-3")).toBe(-3);
+    expect(parseNumber("−3")).toBe(-3);
+    expect(parseNumber("1,234,567")).toBe(1234567);
+  });
+
+  it("does not guess at anything else", () => {
+    // "4,5" is 4.5 to some and 45 to others, and "500 m" is a distance or half a billion.
+    for (const text of [
+      "",
+      " ",
+      "£",
+      "abc",
+      "4,5",
+      "1,23,456",
+      "500 m",
+      "1e3",
+      "0x10",
+    ]) {
+      expect(parseNumber(text), text).toBeNull();
+    }
   });
 });
 
