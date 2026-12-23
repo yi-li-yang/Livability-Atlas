@@ -249,6 +249,7 @@ export function App() {
   // have loaded, and where it does not. The reasons always list them; the map draws them on request.
   const [sites, setSites] = useState<readonly PlannedSite[] | null>(null);
   const [showSites, setShowSites] = useState(false);
+  const [legendHeight, setLegendHeight] = useState(304);
   const [focus, setFocus] = useState<{
     lng: number;
     lat: number;
@@ -879,7 +880,10 @@ export function App() {
             <aside
               aria-label="Your preferences"
               data-covers-map
-              className="absolute left-4 top-4 z-10 max-h-[calc(100%-22rem)] w-80 max-w-[calc(100%-2rem)] overflow-y-auto bg-raised p-3 shadow-float"
+              className="absolute left-4 top-4 z-10 w-80 max-w-[calc(100%-2rem)] overflow-y-auto bg-raised p-3 shadow-float"
+              // It ends above the legend, however tall that is: 1rem over the panel, half between
+              // the two, and 1.5 under the legend.
+              style={{ maxHeight: `calc(100% - ${legendHeight + 48}px)` }}
             >
               {preferences}
             </aside>
@@ -967,6 +971,7 @@ export function App() {
             topMarked={!viewName && top.length > 0}
             leftOut={leftOut}
             planned={sites && { on: showSites, onToggle: setShowSites }}
+            onHeight={setLegendHeight}
           />
         )}
         {guideStep !== null && (

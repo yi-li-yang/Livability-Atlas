@@ -36,6 +36,19 @@ test("the switch draws what is going to be built, with a key of the stages", asy
     .poll(async () => (await page.screenshot({ clip })).equals(before))
     .toBe(false);
 
+  // The key makes the legend taller, and the preferences make room for it.
+  const bottomOf = async (name: string) => {
+    const panel = await page.getByRole("complementary", { name }).boundingBox();
+    return panel ? panel.y + panel.height : Number.NaN;
+  };
+  const legend = page.getByRole("region", { name: "Legend" });
+  await expect
+    .poll(async () => {
+      const top = (await legend.boundingBox())?.y ?? Number.NaN;
+      return top - (await bottomOf("Your preferences"));
+    })
+    .toBeGreaterThanOrEqual(0);
+
   await box.uncheck();
   await expect(map).toHaveAttribute("data-sites", "0");
   await expect(key).toHaveCount(0);

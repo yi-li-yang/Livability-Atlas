@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { STAGES, type Stage } from "../planned/sites";
 import { FEW_HOMES_OUTLINE, PALETTE, type Rgba, scoreToCss } from "./colour";
 import type { ColourBy } from "./rank";
@@ -102,6 +103,7 @@ export function Legend({
   topMarked = false,
   leftOut = null,
   planned = null,
+  onHeight,
 }: {
   title: string;
   low: string;
@@ -135,7 +137,17 @@ export function Legend({
   leftOut?: { count: number; of: number } | null;
   /** The switch that draws what is going to be built, where the bundle has the sites. */
   planned?: { on: boolean; onToggle: (on: boolean) => void } | null;
+  /** Told how tall the legend is, in pixels, whenever that changes. */
+  onHeight?: (height: number) => void;
 }) {
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const element = section.current;
+    if (!element || !onHeight) return;
+    const observer = new ResizeObserver(() => onHeight(element.offsetHeight));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [onHeight]);
   const byRank = colourBy === "rank";
   const fifths = `linear-gradient(to right, ${PALETTE.map(
     ([r, g, b], i) => `rgb(${r} ${g} ${b}) ${i * 20}% ${(i + 1) * 20}%`,
@@ -202,7 +214,7 @@ export function Legend({
     </>
   );
   const plannedSwitch = planned && (
-    <div className={phone ? "mt-1" : "mt-2 border-t border-rule pt-2"}>
+    <div className={phone ? "" : "mt-2 border-t border-rule pt-2"}>
       <label className="flex items-center gap-2 text-xs">
         <input
           type="checkbox"
@@ -282,6 +294,7 @@ export function Legend({
   );
   return (
     <section
+      ref={section}
       aria-label="Legend"
       data-covers-map
       data-guide="legend"

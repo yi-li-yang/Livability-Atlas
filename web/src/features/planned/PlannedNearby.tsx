@@ -69,8 +69,9 @@ export function PlannedNearby({
       )}
       <p className="mt-2 text-xs text-muted">
         Sites of 10 or more homes or 1,000 m², within {radius} m, from the
-        councils' planning records of {dayText(asOf)}. Permission does not mean
-        that it will be built, and some councils report late.
+        councils' planning records of {dayText(asOf)}. Some councils count
+        student and shared-living rooms as homes. Permission does not mean that
+        it will be built, and some councils report late.
       </p>
     </section>
   );
