@@ -19,18 +19,22 @@ MINIMUM_SALES = 20
 
 def floor_areas(sales: pd.DataFrame, certificates: pd.DataFrame) -> pd.Series:
     """The floor area in square metres of each sale's home, or NaN where no certificate is at its
-    address. `sales` has `postcode`, `saon`, `paon` and `street`; `certificates` has the address
-    `key` (`addresses.address_key`) and the `floor_area` of each home. A home with several
-    certificates gets their median area."""
+    address. `sales` has `postcode`, `saon`, `paon`, `street`, `locality` and `town`;
+    `certificates` has the address `key` (`addresses.address_key`) and the `floor_area` of each
+    home. A home with several certificates gets their median area.
+
+    Some certificates end in the locality or the town and most do not, so a sale is looked up as
+    its address alone, then with its locality, then with its town. Without that, 1% of the sales
+    of New Addington found a certificate, and with it 95%."""
     area = pd.Series(certificates["floor_area"].to_numpy(dtype=float), index=certificates["key"])
     median = area.groupby(level=0).median()
-    sale_keys = [
-        address_key(p, s, n, t)
-        for p, s, n, t in zip(
-            sales["postcode"], sales["saon"], sales["paon"], sales["street"], strict=True
-        )
-    ]
-    return pd.Series(median.reindex(sale_keys).to_numpy(dtype=float))
+    found = pd.Series(np.nan, index=range(len(sales)), dtype=float)
+    for ending in ([], ["locality"], ["town"]):
+        left = found.isna().to_numpy()
+        lines = sales.loc[left, ["postcode", "saon", "paon", "street", *ending]]
+        keys = [address_key(*row) for row in lines.itertuples(index=False)]
+        found[left] = median.reindex(keys).to_numpy(dtype=float)
+    return found
 
 
 def per_metre(price: pd.Series, area: pd.Series) -> pd.Series:

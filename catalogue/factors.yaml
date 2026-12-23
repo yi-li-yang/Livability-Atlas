@@ -59,15 +59,16 @@ factors:
           is matched to its certificate by its postcode and the words of its
           address, whatever their order or abbreviation, using every
           certificate since 2008 (a home with several has the median of their
-          areas). In London 84% of sales find a certificate (73% of detached
-          homes, 83% of flats, 85% of semi-detached and 90% of terraced). The
-          others, and floor areas under 10 or over 500 m², are left out. A sale
+          areas). Some certificates end in the locality or the town and most do
+          not, so a sale is looked up without them, then with each. In London
+          91% of sales find a certificate (95% of detached homes, 86% of flats,
+          97% of semi-detached and 96% of terraced). The others, and floor areas under 10 or over 500 m², are left out. A sale
           sits in the cell of its postcode's centre (Code-Point Open). Spike S3
           found that pooling the sales of a cell and its neighbours within two
           steps gives 20 or more sales in 99% of London's homes cells, against
           the 37 that a median within 15% needs for a price, and fewer for a
           price per square metre, which separates flats from houses. A cell
-          with fewer than 20 sales around it has no value (16% of London's:
+          with fewer than 20 sales around it has no value (14% of London's:
           parks, and the edge). The addresses serve only for the match, and
           the build keeps a hash of each, not the address.
         datasets: [hm-land-registry-price-paid, epc-domestic, os-code-point-open]

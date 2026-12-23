@@ -30,6 +30,7 @@ COLUMNS = [
     "category",
     "status",
 ]
+ADDRESS = ["paon", "saon", "street", "locality", "town"]
 YEARS = [2024, 2025, 2026]  # the last 24 months of the data fall in these
 HOMES = {"D", "S", "T", "F"}  # detached, semi-detached, terraced, flat; "O" is other
 STANDARD = "A"  # "B" is a repossession, a buy-to-let sale or another sale not at market value
@@ -66,7 +67,7 @@ def latest_date(paths: list[Path]) -> pd.Timestamp:
 
 def read_window(paths: list[Path], ending: pd.Timestamp, months: int = 24) -> pd.DataFrame:
     """The standard sales of homes in the `months` months that end at `ending` (the last day
-    counts), with `price`, `date`, `postcode`, `type`, `paon`, `saon` and `street`. Each file is
+    counts), with `price`, `date`, `postcode`, `type` and the address (`ADDRESS`). Each file is
     cut to the window as it is read, because a year of sales is a million rows."""
     cutoff = ending - pd.DateOffset(months=months)
     kept = []
@@ -75,8 +76,8 @@ def read_window(paths: list[Path], ending: pd.Timestamp, months: int = 24) -> pd
             path,
             header=None,
             names=COLUMNS,
-            usecols=["price", "date", "postcode", "type", "paon", "saon", "street", "category"],
-            dtype={"paon": str, "saon": str, "street": str},
+            usecols=["price", "date", "postcode", "type", *ADDRESS, "category"],
+            dtype=dict.fromkeys(ADDRESS, str),
             keep_default_na=False,
         )
         sales["date"] = pd.to_datetime(sales["date"].str[:10])

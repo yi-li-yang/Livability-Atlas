@@ -284,6 +284,8 @@ def synthetic_sales() -> tuple[pd.DataFrame, pd.DataFrame]:
             "paon": houses,
             "saon": [""] * 30,
             "street": ["EAST ROAD"] * 30,
+            "locality": [""] * 30,
+            "town": ["LONDON"] * 30,
         }
     )
     certificates = pd.DataFrame(
