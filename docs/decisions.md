@@ -458,8 +458,8 @@ The living list of project decisions. Each entry holds the current choice and wh
 
 ## D27 Maintenance mode
 
-- **Status:** accepted
-- **Choice:** Livability Atlas is a London map, kept running by automation. No new features, factors or regions are planned, except small changes that answer the feedback of people who use it, each with the owner's go-ahead. What stays:
+- **Status:** accepted, in part: new work on London started again on 2026-12-23 (see the history). The automation below stays as it is.
+- **Choice:** Livability Atlas is a London map, kept running by automation. New work is for London only, serves the choice of a home, and reaches the owner as pull requests that the owner merges. No other region is planned. What the automation does:
   - CI on every pull request, and a ruleset on `main` that requires its `check` job.
   - Dependabot once a quarter for npm, uv and GitHub Actions. Its pull requests merge themselves when CI passes, majors included.
   - A data refresh once a quarter on GitHub Actions. It rebuilds the bundle from fresh downloads, compares it with the live bundle, and publishes it only if no check failed. A failed run e-mails the owner, keeps one open issue, and publishes nothing.
@@ -473,10 +473,11 @@ The living list of project decisions. Each entry holds the current choice and wh
   - No data refresh: the map would age, and the rent, crime and sale figures would go out of date within a year.
   - Merging only minor dependency updates by themselves: safer, but every major one would wait for a person, and in maintenance mode none may come.
 - **What it costs:** A bad major update that CI does not catch can reach the live site within a month. The releases pinned in their modules (for example Overture, ONS rents and the GP Patient Survey) still need a person or an agent to move them. The refresh needs the owner's `EPC_TOKEN`, which can expire.
-- **Revisit when:** the owner wants new work. Reverse this decision and move items from the backlog into "Next".
+- **Revisit when:** the owner wants new work to stop again.
 - **History:**
   - 2026-11-29: accepted, with the owner's choices: London only, NO₂ and PM2.5 out of the public build, the refresh on GitHub Actions once a quarter, and every dependency update merged on green CI.
   - 2026-12-03: colleagues of the owner tried the app, and two pieces of feedback came back: the first screen does not say where to start, and Groceries scored high near one Tesco Express. The owner asked for both to be fixed, so maintenance mode now allows small changes that answer feedback, each with their go-ahead: a short guide on the first visit ([spec](specs/2026-12-03-first-visit-guide.md)) and Groceries by choice and a supermarket ([spec](specs/2026-12-03-grocery-choice.md)).
+  - 2026-12-23: the owner asked for new work again, for as long as it is worth doing: what would change the choice of a home most, starting with a trial of the planning applications of every borough. The entry keeps its number and its name because the automation it chose still runs; only "no new features or factors" is reversed.
 
 ## D28 Defra's noise maps are kept as a release asset
 
