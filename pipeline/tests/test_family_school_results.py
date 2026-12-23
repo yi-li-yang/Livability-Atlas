@@ -4,16 +4,18 @@ import h3
 import numpy as np
 import pandas as pd
 import pytest
-from pyproj import Transformer
 
 from atlas.catalogue.load import load_catalogue
-from atlas.datasets.countries.gb import dfe_ks4, gias
+from atlas.datasets.countries.gb import dfe_ks2, dfe_ks4, gias, ofsted
 from atlas.families import Context, discover
 from atlas.families import school_results as family
+from atlas.indicators import education
 from atlas.paths import CATALOGUE_DIR
+from atlas.spatial.grid import cell_centres_bng
+from atlas.spatial.walking import Network
 
 CELL = h3.latlng_to_cell(51.5136, -0.1337, 9)
-HEADER = "time_period,version,school_urn,breakdown,pupil_count,attainment8_average"
+HEADER = "time_period,version,school_urn,school_laestab,breakdown,pupil_count,attainment8_average"
 
 
 def write(tmp_path, rows: list[str]):
@@ -27,23 +29,24 @@ def test_the_results_are_the_latest_final_year_of_the_total_of_each_school(tmp_p
     path = write(
         tmp_path,
         [
-            "202425,Final,100001,Total,200,50.5",
-            "202425,Final,100001,Boys,100,48.0",  # a breakdown, not the school's total
-            "202324,Final,100001,Total,210,40.0",  # an earlier year
-            "202526,Provisional,100001,Total,205,55.0",  # not final yet
-            "202425,Final,100002,Total,150,z",  # the DfE gives no score
-            "202425,Final,100003,Total,c,45.0",  # no pupil count: the school is kept, with none
+            "202425,Final,100001,2020001,Total,200,50.5",
+            "202425,Final,100001,2020001,Boys,100,48.0",  # a breakdown, not the school's total
+            "202324,Final,100001,2020001,Total,210,40.0",  # an earlier year
+            "202526,Provisional,100001,2020001,Total,205,55.0",  # not final yet
+            "202425,Final,100002,2020002,Total,150,z",  # the DfE gives no score
+            "202425,Final,100003,2020003,Total,c,45.0",  # no pupil count, but it is kept
         ],
     )
     found = dfe_ks4.read_attainment(path)
     assert found.loc[100001, "attainment8"] == pytest.approx(50.5)
     assert found.loc[100001, "pupils"] == 200
+    assert found.loc[100001, "LAESTAB"] == 2020001
     assert 100002 not in found.index
     assert np.isnan(found.loc[100003, "pupils"])
 
 
 def test_the_results_are_read_whether_or_not_the_download_left_the_file_compressed(tmp_path):
-    rows = ["202425,Final,100001,Total,200,50.5"]
+    rows = ["202425,Final,100001,2020001,Total,200,50.5"]
     plain = tmp_path / "plain.csv.gz"  # the HTTP library unpacks what the API compresses
     plain.write_text("\n".join([HEADER, *rows]) + "\n", encoding="utf-8")
     packed = write(tmp_path, rows)
@@ -59,85 +62,166 @@ def test_the_file_is_fetched_once_and_kept_as_the_api_sends_it(tmp_path, monkeyp
     assert asked[0].endswith("/csv") and dfe_ks4.DATA_SET in asked[0]
 
 
-def context(tmp_path) -> Context:
-    region = load_catalogue(CATALOGUE_DIR).regions["london"]
-    return Context("london", region, [CELL], tmp_path, pd.DataFrame(), None)  # type: ignore[arg-type]
+KS2_HEADER = "time_period,school_urn,breakdown,subject,expected_standard_pupil_percent"
+ALL_THREE = "Reading, writing and maths"
+KNOWN_HEADER = (
+    "time_period,school_urn,school_laestab,published_eligible_pupil_number,"
+    "eligible_pupil_count_minus1year,eligible_pupil_count_minus2years"
+)
 
 
-def schools(urns, secondary) -> pd.DataFrame:
-    return pd.DataFrame(
+def write_ks2(tmp_path, results: list[str], known: list[str]):
+    paths = tmp_path / "ks2.csv.gz", tmp_path / "information.csv.gz"
+    for path, header, rows in zip(paths, (KS2_HEADER, KNOWN_HEADER), (results, known), strict=True):
+        path.write_text("\n".join([header, *rows]) + "\n", encoding="utf-8")
+    return paths
+
+
+def test_the_primary_results_are_three_years_together_each_by_its_pupils(tmp_path):
+    paths = write_ks2(
+        tmp_path,
+        [
+            f'202526,100001,Total,"{ALL_THREE}",80',
+            f'202425,100001,Total,"{ALL_THREE}",60',
+            f'202324,100001,Total,"{ALL_THREE}",50',
+            f'202223,100001,Total,"{ALL_THREE}",0',  # a fourth year is not read
+            f'202526,100001,Girls,"{ALL_THREE}",99',  # not the whole school
+            "202526,100001,Total,Maths,99",  # not the three subjects together
+        ],
+        ["202526,100001,2020001,30,60,10"],
+    )
+    found = dfe_ks2.read_results(*paths)
+    assert found.loc[100001, "expected"] == pytest.approx((80 * 30 + 60 * 60 + 50 * 10) / 100)
+    assert found.loc[100001, "pupils"] == 100
+    assert found.loc[100001, "LAESTAB"] == 2020001
+
+
+def test_a_year_that_is_suppressed_or_before_the_school_opened_is_left_out(tmp_path):
+    paths = write_ks2(
+        tmp_path,
+        [
+            f'202526,100001,Total,"{ALL_THREE}",80',
+            f'202425,100001,Total,"{ALL_THREE}",c',
+            f'202526,100002,Total,"{ALL_THREE}",c',
+            f'202425,100003,Total,"{ALL_THREE}",70',
+            f'202324,100003,Total,"{ALL_THREE}",70',
+        ],
+        ["202526,100001,2020001,30,4,z", "202526,100002,2020002,3,z,z", "202526,100003,z,z,20,20"],
+    )
+    found = dfe_ks2.read_results(*paths)
+    assert found.loc[100001, ["expected", "pupils"]].tolist() == [80, 30]
+    assert 100002 not in found.index
+    assert found.loc[100003, "pupils"] == 40
+
+
+def test_the_two_primary_files_must_be_of_the_same_year(tmp_path):
+    paths = write_ks2(
+        tmp_path,
+        [f'202627,100001,Total,"{ALL_THREE}",80'],
+        ["202526,100001,2020001,30,30,30"],
+    )
+    with pytest.raises(ValueError, match="202627"):
+        dfe_ks2.read_results(*paths)
+
+
+def test_the_two_primary_files_are_fetched_once_each(tmp_path, monkeypatch):
+    asked = []
+    monkeypatch.setattr(dfe_ks2, "download", lambda url, target: asked.append((url, target.name)))
+    assert [p.name for p in dfe_ks2.fetch(tmp_path)] == [name for _, name in asked]
+    assert [dfe_ks2.RESULTS in asked[0][0], dfe_ks2.SCHOOLS in asked[1][0]] == [True, True]
+
+
+X, Y = cell_centres_bng([CELL])[0]
+
+
+def built(monkeypatch, tmp_path, schools, primary, secondary, levels):
+    """The family's columns for the one cell. Each school is (URN, metres east of the cell's
+    centre, phase), along a street; the results are {URN: (value, pupils)}."""
+    street = [(i, X - 400 + 80.0 * i, Y) for i in range(61)]
+    register = pd.DataFrame(
         {
-            "URN": urns,
-            "Easting": [530000.0] * len(urns),
-            "Northing": [180000.0] * len(urns),
-            "primary": [not s for s in secondary],
-            "secondary": secondary,
+            "URN": [s[0] for s in schools],
+            "LAESTAB": [2020000 + s[0] for s in schools],
+            "Easting": [X + s[1] for s in schools],
+            "Northing": [Y] * len(schools),
+            "primary": [s[2] == "primary" for s in schools],
+            "secondary": [s[2] == "secondary" for s in schools],
         }
     )
 
+    def table(results, name):
+        return pd.DataFrame(
+            {
+                "LAESTAB": [2020000.0 + urn for urn in results],
+                name: [v for v, _ in results.values()],
+                "pupils": [n for _, n in results.values()],
+            },
+            index=pd.Index(list(results), name="URN", dtype="int64"),
+            dtype=float,
+        )
 
-def attainment(rows) -> pd.DataFrame:
-    return pd.DataFrame(rows, columns=["URN", "attainment8", "pupils"]).set_index("URN")
-
-
-def patch(monkeypatch, tmp_path, register, results):
-    monkeypatch.setattr(gias, "fetch", lambda data_dir: tmp_path / "g.csv")
+    nowhere = tmp_path / "x"
+    monkeypatch.setattr(gias, "fetch", lambda data_dir: nowhere)
     monkeypatch.setattr(gias, "read_schools", lambda path: register)
-    monkeypatch.setattr(dfe_ks4, "fetch", lambda data_dir: tmp_path / "k.gz")
-    monkeypatch.setattr(dfe_ks4, "read_attainment", lambda path: results)
+    monkeypatch.setattr(dfe_ks2, "fetch", lambda data_dir: (nowhere, nowhere))
+    monkeypatch.setattr(dfe_ks2, "read_results", lambda a, b: table(primary, "expected"))
+    monkeypatch.setattr(dfe_ks4, "fetch", lambda data_dir: nowhere)
+    monkeypatch.setattr(dfe_ks4, "read_attainment", lambda path: table(secondary, "attainment8"))
+    monkeypatch.setattr(ofsted, "fetch", lambda data_dir: nowhere)
+    monkeypatch.setattr(ofsted, "read_judgements", lambda path: pd.DataFrame({"URN": list(levels)}))
+    monkeypatch.setattr(
+        education, "inspection_level", lambda judgements: pd.Series(list(levels.values()))
+    )
+    region = load_catalogue(CATALOGUE_DIR).regions["london"]
+    ctx = Context("london", region, [CELL], tmp_path, pd.DataFrame(), Network.from_ways([street]))
+    return {k: v[0] for k, v in family.columns(ctx).items()}
 
 
-def test_a_cell_takes_the_pupil_weighted_mean_of_the_secondary_schools_in_reach(
-    tmp_path, monkeypatch
-):
-    patch(
+def test_the_nearer_schools_of_each_phase_count_more(tmp_path, monkeypatch):
+    out = built(
         monkeypatch,
         tmp_path,
-        schools([1, 2, 3, 4], [True, True, True, False]),
-        attainment([(1, 60.0, 300.0), (2, 40.0, 100.0), (3, 50.0, 100.0), (4, 99.0, 100.0)]),
+        [(1, 0, "primary"), (2, 400, "primary"), (3, 0, "secondary"), (4, 2000, "secondary")],
+        primary={1: (60.0, 90.0), 2: (90.0, 90.0)},
+        secondary={3: (40.0, 100.0), 4: (60.0, 100.0)},
+        levels={1: 50.0, 2: 50.0, 3: 100.0, 4: 100.0},
     )
-    ctx = context(tmp_path)
-    out = family.columns(ctx)
-    assert out["school-league-tables"] == [pytest.approx((60 * 300 + 40 * 100 + 50 * 100) / 500)]
+    near, far = np.exp(-1), np.exp(-2)
+    assert out["primary-school-results"] == pytest.approx((60 + 90 * near) / (1 + near), abs=0.2)
+    assert out["school-league-tables"] == pytest.approx((40 + 60 * far) / (1 + far), abs=0.2)
+    assert out["school-inspections"] == pytest.approx(75.0)  # each phase counts for half
 
 
-def test_a_cell_with_fewer_than_three_schools_with_results_has_no_value(tmp_path, monkeypatch):
-    patch(
+def test_a_primary_beyond_the_walk_and_a_secondary_beyond_5_km_do_not_count(tmp_path, monkeypatch):
+    out = built(
         monkeypatch,
         tmp_path,
-        schools([1, 2, 3], [True, True, True]),
-        attainment([(1, 60.0, 300.0), (2, 40.0, 100.0)]),  # the third has no results
+        [(1, 2400, "primary"), (3, 5200, "secondary")],
+        primary={1: (60.0, 90.0)},
+        secondary={3: (40.0, 100.0)},
+        levels={1: 50.0, 3: 100.0},
     )
-    assert family.columns(context(tmp_path)) == {"school-league-tables": [None]}
+    assert set(out.values()) == {None}
 
 
-def test_a_school_beyond_3_km_is_out_of_reach(tmp_path, monkeypatch):
-    register = schools([1, 2, 3, 4], [True] * 4)
-    register.loc[3, "Easting"] += 20000.0  # far away
-    patch(
+def test_an_infant_school_has_no_results_but_its_inspection_counts(tmp_path, monkeypatch):
+    out = built(
         monkeypatch,
         tmp_path,
-        register,
-        attainment([(1, 60.0, 100.0), (2, 50.0, 100.0), (3, 40.0, 100.0), (4, 99.0, 100.0)]),
+        [(1, 0, "primary"), (2, 0, "primary")],
+        primary={2: (70.0, 90.0)},
+        secondary={},
+        levels={1: 100.0, 2: 50.0},
     )
-    # the far school (4) is left out, so the three near ones give (60 + 50 + 40) / 3
-    assert family.columns(context(tmp_path))["school-league-tables"] == [pytest.approx(50.0)]
+    assert out["primary-school-results"] == pytest.approx(70.0)
+    assert out["school-inspections"] == pytest.approx(75.0)
+    assert out["school-league-tables"] is None
 
 
-def test_a_school_with_no_pupil_count_counts_as_the_mean_of_the_others(tmp_path, monkeypatch):
-    patch(
-        monkeypatch,
-        tmp_path,
-        schools([1, 2, 3], [True, True, True]),
-        attainment([(1, 60.0, 100.0), (2, 40.0, 100.0), (3, 50.0, float("nan"))]),
-    )
-    assert family.columns(context(tmp_path))["school-league-tables"] == [pytest.approx(50.0)]
-
-
-def test_the_family_is_found_and_its_indicator_is_in_the_catalogue():
+def test_the_family_is_found_and_its_indicators_are_in_the_catalogue():
     assert "school_results" in {f.name for f in discover()}
     ids = {n.id for n in _leaves(load_catalogue(CATALOGUE_DIR).factors.factors)}
-    assert "school-league-tables" in ids
+    assert {"primary-school-results", "school-league-tables", "school-inspections"} <= ids
 
 
 def _leaves(nodes):
@@ -146,6 +230,3 @@ def _leaves(nodes):
             yield node
         else:
             yield from _leaves(node.children)
-
-
-TO_BNG = Transformer.from_crs("EPSG:4326", "EPSG:27700", always_xy=True)

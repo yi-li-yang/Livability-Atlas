@@ -46,7 +46,6 @@ from atlas.datasets.countries.gb import (
     nhs_gp,
     nhs_ods,
     ofcom,
-    ofsted,
     ons_local_authorities,
     ons_msoa,
     ons_regions,
@@ -592,11 +591,6 @@ def _walking_columns(
     schools = gias.read_schools(gias.fetch(data_dir))
     for indicator, walk in education.school_minutes(network, schools, cells).items():
         columns[indicator] = [None if pd.isna(m) else float(m) for m in walk]
-    judgements = ofsted.read_judgements(ofsted.fetch(data_dir))
-    verdict = dict(zip(judgements["URN"], education.meets_standard(judgements), strict=True))
-    inspected = schools.assign(meets=[verdict.get(urn, np.nan) for urn in schools["URN"]])
-    share = education.inspection_share(network, inspected, cells)
-    columns["school-inspections"] = [None if pd.isna(v) else float(v) for v in share]
     sites = nhs_ods.read_gp_sites(*nhs_ods.fetch(data_dir))
     places = health.gp_places(sites, postcodes)
     columns["gp-walk"] = [

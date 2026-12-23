@@ -64,12 +64,11 @@ GP access, which the MVP row once listed here, belongs to Health care.
 
 ## Education: the sub-factors still to research
 
-The [Education research](../specs/2026-10-25-education-research.md) left nurseries and school league tables as ideas, outside the MVP, and the definition of an inspection that meets the standard open. The leads, with their licences still to check:
+The [Education research](../specs/2026-10-25-education-research.md) left nurseries and school league tables as ideas, outside the MVP, and the definition of an inspection that meets the standard open. School results and inspections are built, by the [primary results spec](../specs/2026-12-23-primary-results.md). The leads, with their licences still to check:
 
 | Sub-factor | Leads |
 | --- | --- |
 | Nurseries | Ofsted's records of childcare providers and their inspections |
-| School league tables | The Department for Education's school performance tables, such as results at the end of primary and secondary school |
 
 ## Community and people: the sub-factors still to research
 

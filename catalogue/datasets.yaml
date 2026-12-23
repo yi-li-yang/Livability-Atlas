@@ -842,6 +842,27 @@ datasets:
     tells:
       - The date and outcome of each state-funded school's latest inspection, under the framework in force at the time
 
+  - id: dfe-ks2-performance
+    name: Key stage 2 attainment, school level (Department for Education)
+    publisher: Department for Education
+    url: https://explore-education-statistics.service.gov.uk/find-statistics/key-stage-2-attainment
+    tier: country
+    area: England
+    resolution: one row for each school, year, subject and group of pupils
+    date: school years 2023/24 to 2025/26 (2025/26 revised)
+    licence: OGL-UK-3.0
+    licence_checked: 2026-12-23
+    commercial_use: true
+    licence_note: >-
+      Published on GOV.UK through the Department for Education's statistics
+      service, whose pages say that all content is available under the Open
+      Government Licence v3.0, except where otherwise stated. No other terms
+      are stated for these files.
+    attribution: Contains public sector information licensed under the Open Government Licence v3.0.
+    tells:
+      - The share of each primary school's year 6 pupils who reached the expected standard in reading, writing and maths, and how many pupils there were
+      - Scaled scores, the higher standard, and for 2025/26 the progress made since age 7
+
   - id: dfe-ks4-performance
     name: Key stage 4 performance, school level (Department for Education)
     publisher: Department for Education
@@ -1332,3 +1353,22 @@ datasets:
       London build does not need them.
     tells:
       - The coordinates of every postcode, which turn the postcodes in NHS England's registers into places
+
+  - id: gla-schools-atlas
+    name: London Schools Atlas, pupils from each area to each school (GLA)
+    publisher: Greater London Authority
+    url: https://data.london.gov.uk/dataset/london-schools-atlas-29j4y
+    tier: city
+    area: London, and the areas around it that send pupils to its schools
+    resolution: one row for each 2011 LSOA and school with 3 or more pupils
+    date: January 2016
+    licence: OGL-UK-2.0
+    licence_checked: 2026-12-23
+    commercial_use: true
+    licence_note: >-
+      The counts come from the Department for Education's National Pupil
+      Database and were cleared for publication by the Department. A build does
+      not read them: they set how fast a school's weight falls with distance.
+    attribution: Contains public sector information licensed under the Open Government Licence v2.0. London Schools Atlas, Greater London Authority.
+    tells:
+      - Which state schools the children of each small area went to, so how far a school's pupils come from

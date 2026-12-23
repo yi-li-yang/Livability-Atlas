@@ -23,6 +23,7 @@ COLUMNS = [
     "time_period",
     "version",
     "school_urn",
+    "school_laestab",
     "breakdown",
     "pupil_count",
     "attainment8_average",
@@ -40,10 +41,10 @@ def fetch(data_dir: Path) -> Path:
 
 def read_attainment(path: Path) -> pd.DataFrame:
     """The average Attainment 8 score (`attainment8`) and the number of pupils (`pupils`, NaN
-    where the DfE gives none) of each school, indexed by its URN: the whole school, in the latest
-    year with final figures. A school with no score is left out."""
+    where the DfE gives none) of each school, with its `LAESTAB`, indexed by its URN: the whole
+    school, in the latest year with final figures. A school with no score is left out."""
     table = pacsv.read_csv(
-        _open(path),
+        open_table(path),
         convert_options=pacsv.ConvertOptions(
             include_columns=COLUMNS, column_types={c: pa.string() for c in COLUMNS}
         ),
@@ -55,15 +56,17 @@ def read_attainment(path: Path) -> pd.DataFrame:
     latest = max(period[final])
     rows = np.flatnonzero(final & (period == latest))
     urn = np.array(table["school_urn"].to_pylist(), dtype=object)[rows]
-    score = _numbers(np.array(table["attainment8_average"].to_pylist(), dtype=object)[rows])
-    pupils = _numbers(np.array(table["pupil_count"].to_pylist(), dtype=object)[rows])
+    number = numbers(np.array(table["school_laestab"].to_pylist(), dtype=object)[rows])
+    score = numbers(np.array(table["attainment8_average"].to_pylist(), dtype=object)[rows])
+    pupils = numbers(np.array(table["pupil_count"].to_pylist(), dtype=object)[rows])
     found = pd.DataFrame(
-        {"attainment8": score, "pupils": pupils}, index=pd.Index(urn.astype(int), name="URN")
+        {"LAESTAB": number, "attainment8": score, "pupils": pupils},
+        index=pd.Index(urn.astype(int), name="URN"),
     )
     return found.loc[found["attainment8"].notna()]
 
 
-def _open(path: Path) -> pa.NativeFile:
+def open_table(path: Path) -> pa.NativeFile:
     """The file as a stream of text. The API sends the CSV compressed, and the HTTP library
     unpacks it as it is saved, so the file holds either: the start of a gzip file says which."""
     with path.open("rb") as file:
@@ -72,7 +75,7 @@ def _open(path: Path) -> pa.NativeFile:
     return pa.CompressedInputStream(stream, "gzip") if packed else stream
 
 
-def _numbers(values: np.ndarray) -> np.ndarray:
+def numbers(values: np.ndarray) -> np.ndarray:
     """The numbers among `values`; a code such as `z` or `c` (not applicable, suppressed) is NaN."""
     out = np.full(len(values), np.nan)
     for i, text in enumerate(values):

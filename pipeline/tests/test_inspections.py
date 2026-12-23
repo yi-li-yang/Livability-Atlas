@@ -1,14 +1,11 @@
 from pathlib import Path
 
-import h3
 import numpy as np
 import pandas as pd
 import pytest
 
 from atlas.datasets.countries.gb import gias, ofsted
 from atlas.indicators import education
-from atlas.spatial.grid import cell_centres_bng
-from atlas.spatial.walking import Network
 
 AREAS = [
     "Inclusion",
@@ -20,10 +17,13 @@ AREAS = [
     "Early years (where applicable)",
     "Post-16 provision (where applicable)",
 ]
-OLD = [
-    "Latest OEIF overall effectiveness",
-    "Ungraded inspection overall outcome",
+KEY = [
+    "Latest OEIF quality of education",
+    "Latest OEIF behaviour and attitudes",
+    "Latest OEIF personal development",
+    "Latest OEIF effectiveness of leadership and management",
 ]
+OLD = [*KEY, "Ungraded inspection overall outcome"]
 HEADER = ",".join(["URN", "Ofsted phase", "Safeguarding standards", *AREAS, *OLD])
 
 
@@ -31,11 +31,11 @@ def row(
     urn: int,
     safeguarding: str = "",
     area: str = "",
-    overall: str = "",
+    grade: str = "",
     ungraded: str = "",
     phase: str = "Primary",
 ) -> str:
-    values = [str(urn), phase, safeguarding, *[area] * len(AREAS), overall, ungraded]
+    values = [str(urn), phase, safeguarding, *[area] * len(AREAS), *[grade] * len(KEY), ungraded]
     return ",".join(values)
 
 
@@ -50,7 +50,7 @@ class TestReadJudgements:
         path = inspections(
             tmp_path,
             row(1, "Met", "Expected standard"),
-            row(2, overall="2", phase="Secondary"),
+            row(2, grade="2", phase="Secondary"),
             row(3, phase="Special"),
             row(4, phase="Nursery"),
         )
@@ -66,126 +66,103 @@ class TestReadJudgements:
 
 
 def frame(**columns) -> pd.DataFrame:
-    blank = {
-        "Safeguarding standards": [""],
-        **{a: [""] for a in AREAS},
-        "Latest OEIF overall effectiveness": [""],
-        "Ungraded inspection overall outcome": [""],
-    }
+    blank = {"Safeguarding standards": [""], **{c: [""] for c in [*AREAS, *OLD]}}
     blank.update({k.replace("_", " "): [v] for k, v in columns.items()})
     return pd.DataFrame(blank).replace("", np.nan)
 
 
-class TestMeetsTheStandard:
-    def meets(self, **columns):
-        return education.meets_standard(frame(**columns)).iloc[0]
+class TestInspectionLevel:
+    """Below the standard is 0, meeting it 50 and above it 100, whatever the kind of inspection."""
 
-    def test_a_report_card_with_safeguarding_met_and_no_area_below_expected_meets_it(self):
-        assert self.meets(Safeguarding_standards="Met", Inclusion="Strong standard") == 1
+    def level(self, **columns):
+        return education.inspection_level(frame(**columns)).iloc[0]
 
-    def test_one_area_that_needs_attention_or_urgent_improvement_does_not(self):
-        assert self.meets(Safeguarding_standards="Met", Achievement="Needs attention") == 0
-        assert self.meets(Safeguarding_standards="Met", Achievement="Urgent improvement") == 0
+    def test_a_report_card_at_the_expected_standard_meets_it(self):
+        card = {"Safeguarding_standards": "Met", **dict.fromkeys(AREAS[:6], "Expected standard")}
+        assert self.level(**card) == 50
 
-    def test_safeguarding_not_met_does_not(self):
-        assert self.meets(Safeguarding_standards="Not met", Inclusion="Exceptional") == 0
+    def test_a_report_card_with_strong_teaching_and_achievement_is_above_it(self):
+        card = {
+            "Safeguarding_standards": "Met",
+            "Curriculum_and_teaching": "Strong standard",
+            "Achievement": "Exceptional",
+        }
+        assert self.level(**card) == 100
+        assert self.level(**{**card, "Achievement": "Expected standard"}) == 50
 
-    def test_an_area_not_applicable_does_not_count_against_a_school(self):
-        card = {"Safeguarding_standards": "Met", "Early_years": "Not applicable"}
-        assert self.meets(**card) == 1
+    @pytest.mark.parametrize("grade", ["Needs attention", "Urgent improvement"])
+    def test_one_area_below_expected_puts_a_report_card_below_it(self, grade):
+        card = {
+            "Safeguarding_standards": "Met",
+            "Curriculum_and_teaching": "Strong standard",
+            "Achievement": "Strong standard",
+            "Attendance_and_behaviour": grade,
+        }
+        assert self.level(**card) == 0
+
+    def test_safeguarding_not_met_is_below_it(self):
+        assert self.level(Safeguarding_standards="Not met", Inclusion="Exceptional") == 0
 
     def test_the_report_card_wins_over_an_older_grade(self):
         card = {
             "Safeguarding_standards": "Met",
             "Achievement": "Needs attention",
-            "Latest_OEIF_overall_effectiveness": "1",
+            "Latest_OEIF_quality_of_education": "1",
         }
-        assert self.meets(**card) == 0
+        assert self.level(**card) == 0
 
-    def test_without_a_report_card_good_and_outstanding_meet_it(self):
-        assert self.meets(Latest_OEIF_overall_effectiveness="1") == 1
-        assert self.meets(Latest_OEIF_overall_effectiveness="2") == 1
+    @pytest.mark.parametrize(("grade", "level"), [("1", 100), ("2", 50), ("3", 0), ("4", 0)])
+    def test_an_inspection_with_grades_follows_its_quality_of_education(self, grade, level):
+        assert self.level(Latest_OEIF_quality_of_education=grade) == level
 
-    def test_without_a_report_card_requires_improvement_and_inadequate_do_not(self):
-        assert self.meets(Latest_OEIF_overall_effectiveness="3") == 0
-        assert self.meets(Latest_OEIF_overall_effectiveness="4") == 0
+    def test_any_key_judgement_below_good_puts_it_below(self):
+        grades = {
+            "Latest_OEIF_quality_of_education": "1",
+            "Latest_OEIF_effectiveness_of_leadership_and_management": "3",
+        }
+        assert self.level(**grades) == 0
+
+    def test_the_grades_count_though_ofsted_gives_no_overall_grade_since_september_2024(self):
+        since = {
+            "Latest_OEIF_overall_effectiveness": "Not judged",
+            "Latest_OEIF_quality_of_education": "3",
+            "Ungraded_inspection_overall_outcome": "School remains Good",  # an older visit
+        }
+        assert self.level(**since) == 0
 
     @pytest.mark.parametrize(
-        "outcome",
+        ("outcome", "level"),
         [
-            "School remains Good",
-            "School remains Outstanding",
-            "Standards maintained",
-            "School remains Good (Concerns) - S5 Next",
-            "School remains Outstanding (Concerns) - S5 Next",
+            ("School remains Good", 50),
+            ("School remains Good (Concerns) - S5 Next", 50),
+            ("School remains Good (Improving) - S5 Next", 50),
+            ("Standards maintained", 50),
+            ("Improved significantly", 50),
+            ("School remains Outstanding", 100),
+            ("School remains Outstanding (Concerns) - S5 Next", 100),
         ],
     )
-    def test_a_school_with_no_grade_but_a_later_inspection_that_kept_it_good_meets_it(
-        self, outcome
-    ):
-        assert self.meets(Ungraded_inspection_overall_outcome=outcome) == 1
-        graded_not_judged = {
-            "Latest_OEIF_overall_effectiveness": "Not judged",
-            "Ungraded_inspection_overall_outcome": outcome,
-        }
-        assert self.meets(**graded_not_judged) == 1
+    def test_a_school_with_no_grade_follows_its_visit_without_grades(self, outcome, level):
+        assert self.level(Ungraded_inspection_overall_outcome=outcome) == level
 
-    def test_a_grade_is_not_overturned_by_an_ungraded_visit(self):
-        both = {
-            "Latest_OEIF_overall_effectiveness": "3",
-            "Ungraded_inspection_overall_outcome": "School remains Good",
-        }
-        assert self.meets(**both) == 0
-
-    @pytest.mark.parametrize("outcome", ["Improved significantly", "Some aspects not as strong"])
-    def test_an_outcome_that_does_not_say_good_leaves_the_school_unjudged(self, outcome):
-        assert np.isnan(self.meets(Ungraded_inspection_overall_outcome=outcome))
+    def test_an_outcome_that_names_no_level_leaves_the_school_unjudged(self):
+        weaker = "Some aspects not as strong"
+        assert np.isnan(self.level(Ungraded_inspection_overall_outcome=weaker))
 
     def test_a_school_never_inspected_is_unjudged(self):
-        assert np.isnan(self.meets())
-
-
-class TestInspectionShare:
-    cell = h3.latlng_to_cell(51.5136, -0.1337, 9)
-
-    def setup(self, offsets, meets):
-        x, y = cell_centres_bng([self.cell])[0]
-        street = [(i, x - 400 + 80.0 * i, y) for i in range(61)]  # 4.8 km of street
-        schools = pd.DataFrame(
-            {"Easting": [x + o for o in offsets], "Northing": [y] * len(offsets), "meets": meets}
-        )
-        return Network.from_ways([street]), schools
-
-    def test_it_is_the_percentage_of_judged_schools_within_the_walk_that_meet_the_standard(self):
-        network, schools = self.setup([400, 800, 1200, 1600], [1.0, 1.0, 0.0, 1.0])
-        share = education.inspection_share(network, schools, [self.cell], minutes=25, minimum=3)
-        assert share[self.cell] == pytest.approx(75.0)
-
-    def test_a_school_beyond_the_walk_is_not_counted(self):
-        network, schools = self.setup([400, 800, 1200, 2600], [1.0, 1.0, 0.0, 0.0])
-        share = education.inspection_share(network, schools, [self.cell], minutes=25, minimum=3)
-        assert share[self.cell] == pytest.approx(200 / 3)
-
-    def test_a_school_without_a_judgement_is_not_counted(self):
-        network, schools = self.setup([400, 800, 1200, 1600], [1.0, np.nan, 0.0, 1.0])
-        share = education.inspection_share(network, schools, [self.cell], minutes=25, minimum=3)
-        assert share[self.cell] == pytest.approx(200 / 3)
-
-    def test_with_fewer_judged_schools_than_the_minimum_there_is_no_value(self):
-        network, schools = self.setup([400, 800], [1.0, 1.0])
-        share = education.inspection_share(network, schools, [self.cell], minutes=25, minimum=3)
-        assert np.isnan(share[self.cell])
+        assert np.isnan(self.level())
 
 
 class TestGiasKeepsTheUrn:
     def test_the_schools_have_their_urn(self, tmp_path):
         header = (
-            "URN,EstablishmentStatus (name),EstablishmentTypeGroup (name),"
+            "LA (code),EstablishmentNumber,URN,"
+            "EstablishmentStatus (name),EstablishmentTypeGroup (name),"
             "TypeOfEstablishment (name),PhaseOfEducation (name),Easting,Northing\n"
         )
         path = tmp_path / "edubasealldata20261028.csv"
         path.write_text(
-            header + "100001,Open,Academies,Academy converter,Primary,530000,180000\n",
+            header + "202,2001,100001,Open,Academies,Academy converter,Primary,530000,180000\n",
             encoding="cp1252",
         )
         assert gias.read_schools(path)["URN"].tolist() == [100001]

@@ -8,6 +8,7 @@ downloaded is kept, so a build reads the same one until it is deleted.
 from datetime import date, timedelta
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import requests
 
@@ -27,6 +28,8 @@ PRIMARY = {"Primary", "Middle-deemed primary", "All-through"}
 SECONDARY = {"Secondary", "Middle-deemed secondary", "All-through"}
 COLUMNS = [
     "URN",
+    "LA (code)",
+    "EstablishmentNumber",
     "EstablishmentStatus (name)",
     "EstablishmentTypeGroup (name)",
     "TypeOfEstablishment (name)",
@@ -56,8 +59,10 @@ def fetch(data_dir: Path, today: date | None = None) -> Path:
 
 def read_schools(path: Path) -> pd.DataFrame:
     """The open, state-funded, mainstream schools with a location, as a table with the columns
-    `URN`, `Easting`, `Northing` (metres of British National Grid), `primary` and `secondary`. An
-    all-through school is both."""
+    `URN`, `LAESTAB`, `Easting`, `Northing` (metres of British National Grid), `primary` and
+    `secondary`. An all-through school is both. `LAESTAB` is the number of the
+    school's authority and of the school in it, which stays when a school becomes an academy and
+    gets a new URN (0 where unknown)."""
     frame = pd.read_csv(path, encoding="cp1252", usecols=COLUMNS, low_memory=False)
     kind = frame["TypeOfEstablishment (name)"].fillna("").str.lower()
     mainstream = ~kind.str.contains("|".join(NOT_MAINSTREAM), regex=True)
@@ -70,8 +75,28 @@ def read_schools(path: Path) -> pd.DataFrame:
     )
     schools = frame.loc[wanted].copy()
     phase = schools["PhaseOfEducation (name)"]
+    authority, number = (
+        np.asarray(pd.to_numeric(schools[c], errors="coerce"), dtype=float)
+        for c in ("LA (code)", "EstablishmentNumber")
+    )
+    schools["LAESTAB"] = np.nan_to_num(authority * 10000 + number).astype("int64")
     schools["primary"] = phase.isin(list(PRIMARY))
     schools["secondary"] = phase.isin(list(SECONDARY))
     return schools.loc[schools["primary"] | schools["secondary"]].reset_index(drop=True)[
-        ["URN", "Easting", "Northing", "primary", "secondary"]
+        ["URN", "LAESTAB", "Easting", "Northing", "primary", "secondary"]
     ]
+
+
+def matched(schools: pd.DataFrame, results: pd.DataFrame) -> pd.DataFrame:
+    """The rows of `results` (indexed by URN, with a `LAESTAB` column) for each of `schools`, in the
+    schools' order and with their index. A school that has a new URN since the results were
+    published, as when it became an academy, takes the row of its LAESTAB. NaN where neither is
+    known."""
+    by_urn = results.loc[~results.index.duplicated()]
+    known = results.loc[results["LAESTAB"] > 0]
+    by_number = known.loc[~known["LAESTAB"].duplicated(keep=False)].reset_index()
+    by_number = by_number.set_index("LAESTAB")
+    urn = pd.Series(schools["URN"].to_numpy(), index=schools.index)
+    earlier = schools["LAESTAB"].map(by_number["URN"])
+    urn = urn.where(urn.isin(by_urn.index), earlier)
+    return by_urn.reindex(pd.Index(urn)).set_axis(schools.index)
