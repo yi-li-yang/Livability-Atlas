@@ -58,3 +58,44 @@ So the two agree where they should, and the certificates catch what the boroughs
 ## What is left to the builder
 
 The distance at which two schemes are one place, the site radius, the credible range of storeys, the file's format, the drawing. Choose by measurement and write the reason in the method.
+
+## What the build taught
+
+**What is not a scheme.** Three kinds of record state floorspace or homes and build nothing, and are left out: certificates of lawfulness (a loft conversion had 4,680 m²), temporary buildings and uses, and works such as new cladding or roof plant, whose records often hold the whole building's floorspace. A retrospective application is a finished scheme.
+
+**Measured choices** (London, 23 December 2026; the constants are at the top of `indicators/planned_sites.py`):
+
+| Choice | Value | Why |
+| --- | --- | --- |
+| Reach of a site for certificates | its radius and 60 m | In 1,803 finished schemes, 80% or more of the homes are found within 80 m at 70% to 80% of the sites under a hectare, and at 4% to 10% of points 500 m away. Larger sites need about their own radius and 60 m. |
+| A scheme without a point | the place of its council's other schemes that share two rare words of its name, all within 200 m | Tried on schemes with a known point: 86% land within 100 m, 93% within 250 m. It places 40 of 174. |
+| When a permission is too old | 8, 9, 9 and 12 years for up to 50, 150, 500 and more homes; 4.5 years with no homes | 99 of 100 finished schemes were finished by then (95 of 100 without homes, where no certificate can tell). |
+| Homes of an estate's new plot | certificates from a year after its details were agreed | 75 of 100 schemes of 50 or more homes took 18 months or longer to reach a tenth of their certificates, so earlier ones belong to older plots. |
+| A start that only certificates show | 10% of the homes and at least 5; 30% where the council records the permission as lapsed | Below that, a neighbour's homes made lapsed schemes look alive. |
+
+**An estate is not one permission.** A finished phase keeps its own certificates, or they empty the phase still being built. An outline that is recorded as lapsed or completed is live while one of its plots is. Where no permission covers all plots, their homes are added; otherwise never.
+
+**The file** is `planned-sites.parquet`, named in the manifest with its sources, its radius and the day the records were taken. It is part of the bundle's version.
+
+## What the checks found
+
+**Known sites**, against sources outside the Datahub:
+
+| Site | Outside source | Here |
+| --- | --- | --- |
+| Oaklands Rise, Old Oak Common Lane (605 homes) | Built ([its architect](https://czwg.com/projects/featured-projects/oaklands-rise/)) | Absent |
+| West End Gate, Edgware Road (677) | Homes finished and sold; one last building of about 50 homes ([its builder](https://www.berkeleygroup.co.uk/developments/london/marylebone/west-end-gate)) | Absent |
+| Canada Water (3,778) | 265 homes of the first phase built; the next phase [paused in October 2026](https://www.constructionenquirer.com/2026/10/26/british-land-puts-brakes-on-3-6bn-london-scheme/) | Being built, 3,643 left |
+| Convoys Wharf, Deptford (3,500) | [Work began in 2021](https://www.fromthemurkydepths.co.uk/2021/11/10/construction-finally-begins-at-convoys-wharf-development-in-deptford/), 10 to 15 years in three phases | Being built, 3,486 left |
+| Westferry Printworks (1,358) | [Approved in August 2024](https://www.theconstructionindex.co.uk/news/view/tower-hamlets-approves-desmonds-westferry-printworks); no start reported | Has permission |
+| New Bermondsey, Surrey Canal Road (3,500) | [Backed in January 2022](https://studioegretwest.com/news/new-bermondsey-receives-unanimous-planning-support-from-lewisham-council); no start reported | Has permission |
+| Liverpool Street Station | [Backed by the City in February 2026](https://www.networkrailmediacentre.co.uk/news/planning-approval-for-network-rails-transformation-of-britains-busiest-station); permission not confirmed as issued | Waiting for a decision |
+| Beckton Riverside, phase 1 | [Backed in September 2026](https://data.london.gov.uk/download/ep94g/lnc/Beckton%20Riverside%20Phase%201%20Stage%203%20Report.pdf), subject to a legal agreement; 2,977 homes | Waiting for a decision, but **5,776 homes**: the council's record is about double |
+
+All eight are at the right place and stage; one has the wrong number of homes. Known misses: the Stag Brewery in Mortlake (its application is older than three years), High Road West in Tottenham and the London Museum at West Smithfield (recorded as lapsed). "Being built" cannot tell that a builder has paused.
+
+**London's total.** 251,000 homes are left on sites being built (171,700) or with permission (79,300), and 50,700 more are asked for. The GLA's [Annual Monitoring Report 21](https://data.london.gov.uk/download/2rjko/9kv/AMR%2021%20January%202026.pdf) (paragraph 1.1.5) counts 347,111 homes with permission and not completed at the end of March 2024, about 220,000 of them started. Ours is 28% lower. The reasons are known but were not measured apart: schemes under 10 homes are not here; homes with a certificate are taken off at once, theirs when a council reports them; old permissions with no sign of life are dropped; an outline and its parts count once; and ours is almost three years later. About 5,500 homes are on schemes with no place, and are left out.
+
+**Random sites read against the raw records.** One reader read three samples of 30, each drawn after the faults of the one before were fixed: 29, 29 and 30 were right on join and stage. In the last, one site had the wrong number of homes (2 Trafalgar Way: an older permission for 395 homes is recorded as started beside the later one for 80 that took its place). The spec asks for two people; a second reader has not done it. This checks against the record, not against the street.
+
+**The homes a description states** agree with the recorded number at 709 of 867 sites that state one. Most of the others state one part only, or the council counts shared-living and student rooms as homes. A few records hold exactly twice the homes, as Beckton does. They are not corrected.

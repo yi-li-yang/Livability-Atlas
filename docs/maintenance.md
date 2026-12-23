@@ -80,6 +80,10 @@ The first run, on v49 (September 2026), found 86.3% and was right for 95.2%. It 
 
 The LAEI and Defra's background maps are marked `public: false`, so the public build leaves out NO₂ and PM2.5 (D07). When the GLA Air Quality Team and Defra confirm an open licence, set `public: true` with the licence and its check date, run `just data london`, and let the next refresh publish it. A local build with them is `atlas build london --local-only`, which is never published.
 
+## The list of planned sites
+
+`gla-planning-schemes` is marked `public: false`, so the public build leaves out the file of the planned sites, and the live app shows neither the switch "What is going to be built" nor the list in the reasons. The total for each hex cell, `planned-homes`, is public. When the GLA confirms that the schemes may be republished, or the owner decides, set `public: true` in `catalogue/datasets.yaml` with the licence and its check date, and let the next refresh publish it. Until then `atlas build london --local-only` holds them.
+
 ## Leaving maintenance mode
 
 Reverse D27 in `docs/decisions.md`, then move work from the backlog into "Next" in `docs/progress.md`. The task loop in `CLAUDE.md` applies again.
