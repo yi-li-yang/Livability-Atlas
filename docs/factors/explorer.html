@@ -1237,33 +1237,77 @@ factors:
         default_weight: 3
         children:
           - id: walk-to-green-space
-            name: Walk to a green space
-            description: Walking minutes to the nearest public park or other green space of at least 2 hectares.
+            name: Green space on foot
+            description: >-
+              How far the nearest green space is, and how far the nearest large
+              park is.
             default_weight: 3
             starts_counted: true
             scales: [within-city]
-            status: built
-            unit: minutes on foot
-            preference_type: fixed
-            curve: {shape: ramp, t0: 15, t1: 4}
-            curve_reason: >-
-              1 within 4 minutes and 0 at 15 minutes: about 300 m and 1,200 m at
-              4.8 km/h. Natural England's Accessible Greenspace Standard (2024)
-              asks for a natural green space of at least 2 ha within 300 m of
-              home, and 1,200 m is the preferred maximum walking distance for
-              trips other than commuting in Table 3.2 of the CIHT's Guidelines
-              for Providing for Journeys on Foot (2000).
-            evidence_type: direct
-            comparable_across_regions: true
-            method: >-
-              The walking time along streets and paths from the hex cell's
-              centre to the nearest way in on foot to a public park or playing
-              field of at least 2 ha, natural or not, at 4.8 km/h, from OS Open
-              Greenspace. Play spaces, sports facilities, allotments and
-              cemeteries are left out, as are the few sites with no way in on
-              record. Spike S6 measures how far walking routes differ from
-              straight lines.
-            datasets: [os-open-greenspace, openstreetmap]
+            children:
+              - id: nearest-green-space
+                name: Walk to a green space
+                description: Walking minutes to the nearest public park or other green space of at least 2 hectares.
+                default_weight: 3
+                status: built
+                unit: minutes on foot
+                preference_type: fixed
+                curve: {shape: ramp, t0: 15, t1: 5}
+                curve_reason: >-
+                  1 within 5 minutes: 400 m at 4.8 km/h. The London Plan 2021
+                  (Table 8.1) asks for a local park of 2 ha within 400 m of
+                  home, and Natural England's Accessible Greenspace Standard
+                  asks for 2 ha within 300 m in a straight line, which is about
+                  400 m along streets (spike S6: a walk is 1.33 times its
+                  straight line). 0 at 15 minutes: Natural England's standards
+                  put the focus on green space within a 15-minute walk, and the
+                  People and Nature Survey finds that people who live further
+                  than that have about 60% lower odds of visiting often.
+                evidence_type: direct
+                comparable_across_regions: true
+                method: &green-space-method >-
+                  The walking time along streets and paths, at 4.8 km/h, from the
+                  hex cell's centre to the nearest place where a path enters the
+                  green space, or to a gate that Ordnance Survey maps. No one
+                  source lists London's green spaces, so four are read together:
+                  the public parks of OS Open Greenspace; the parks, nature
+                  reserves, commons and village greens of OpenStreetMap; local
+                  nature reserves; and the commons with old rights of access,
+                  such as Epping Forest. A playing field or recreation ground
+                  counts where its name says that it is the public's, and not
+                  where it names a club or a school, or has no name. Land that
+                  OpenStreetMap marks as private or as charging a fee, such as
+                  Kew Gardens, and golf courses are taken out. Cemeteries,
+                  allotments and woods that are none of these are left out.
+                  Pieces that only a street parts (up to 20 m) are one green
+                  space, and its size is the land in all of them. Streets stop
+                  at London's border, so a park outside it is measured to its
+                  mapped gates, the last part in a straight line.
+                datasets: &green-space-datasets [os-open-greenspace, openstreetmap, local-nature-reserves, crow-section-15-land]
+              - id: large-park-walk
+                name: Walk to a large park
+                description: Walking minutes to the nearest park, common or forest of at least 20 hectares, a little less than Clissold Park.
+                default_weight: 3
+                status: built
+                unit: minutes on foot
+                preference_type: fixed
+                curve: {shape: ramp, t0: 30, t1: 5}
+                curve_reason: >-
+                  20 ha is the size of a district park in the London Plan 2021
+                  (Table 8.1), wanted within 1.2 km of home, and of Natural
+                  England's "wider neighbourhood" green space, wanted within
+                  2 km. 1 within 5 minutes, as for any green space: what is
+                  close is used most. 0 at 30 minutes: 2 km at Natural
+                  England's 15 minutes a kilometre. The London Plan's 1.2 km,
+                  15 minutes, scores 0.6. People go further for a large park: in
+                  Perth, adults with a larger attractive park within 1.6 km were
+                  more likely to walk 150 minutes a week, while a shorter
+                  distance only went with walking at all (Sugiyama and others,
+                  2010).
+                evidence_type: direct
+                comparable_across_regions: true
+                method: *green-space-method
+                datasets: *green-space-datasets
           - id: tree-canopy
             name: Tree canopy cover
             description: The share of the land around the home that is covered by trees.
@@ -2908,6 +2952,7 @@ datasets:
     attribution: © OpenStreetMap contributors, available under the Open Database License.
     tells:
       - Streets and paths, for walking routes and times
+      - Parks, nature reserves, commons and golf courses, and which are private or charge a fee
       - Stations, stops, and the routes of rail, Tube, tram and bus lines
 
   - id: defra-road-noise
@@ -2991,6 +3036,26 @@ datasets:
     attribution: Contains OS data © Crown copyright and database right 2026.
     tells:
       - Green spaces likely to be open to the public, such as parks, playing fields and sports facilities, with the points where people can get in
+
+  - id: crow-section-15-land
+    name: Commons with older rights of access (CRoW Act 2000, Section 15)
+    publisher: Natural England
+    url: https://naturalengland-defra.opendata.arcgis.com/datasets/c48778d5b5fb4172b53dad2a2438ba94
+    tier: country
+    area: England
+    resolution: one outline for each area of land
+    date: "2024"
+    licence: OGL-UK-3.0
+    licence_checked: 2026-12-23
+    commercial_use: true
+    licence_note: >-
+      The dataset's record names the Open Government Licence and links to
+      version 3.0, and says that there are no public access constraints.
+    attribution: >-
+      © Natural England copyright. Contains Ordnance Survey data © Crown
+      copyright and database right 2024.
+    tells:
+      - The outline of land where a law older than the Countryside and Rights of Way Act 2000 lets the public walk, such as Epping Forest and Hayes Common
 
   - id: os-code-point-open
     name: OS Code-Point Open

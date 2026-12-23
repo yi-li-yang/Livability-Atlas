@@ -154,6 +154,11 @@ class Network:
         )
         return cls(refs, xy, src, dst, shortest)
 
+    @property
+    def nodes(self) -> np.ndarray:
+        """The easting and northing of every node that a walk can reach."""
+        return self.xy[self._main]
+
     def _nearest(self, points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """The distance from each point to the nearest node, and that node's index."""
         gap, node = self._tree.query(points)

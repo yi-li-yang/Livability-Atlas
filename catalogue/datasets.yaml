@@ -168,6 +168,7 @@ datasets:
     attribution: © OpenStreetMap contributors, available under the Open Database License.
     tells:
       - Streets and paths, for walking routes and times
+      - Parks, nature reserves, commons and golf courses, and which are private or charge a fee
       - Stations, stops, and the routes of rail, Tube, tram and bus lines
 
   - id: defra-road-noise
@@ -251,6 +252,26 @@ datasets:
     attribution: Contains OS data © Crown copyright and database right 2026.
     tells:
       - Green spaces likely to be open to the public, such as parks, playing fields and sports facilities, with the points where people can get in
+
+  - id: crow-section-15-land
+    name: Commons with older rights of access (CRoW Act 2000, Section 15)
+    publisher: Natural England
+    url: https://naturalengland-defra.opendata.arcgis.com/datasets/c48778d5b5fb4172b53dad2a2438ba94
+    tier: country
+    area: England
+    resolution: one outline for each area of land
+    date: "2024"
+    licence: OGL-UK-3.0
+    licence_checked: 2026-12-23
+    commercial_use: true
+    licence_note: >-
+      The dataset's record names the Open Government Licence and links to
+      version 3.0, and says that there are no public access constraints.
+    attribution: >-
+      © Natural England copyright. Contains Ordnance Survey data © Crown
+      copyright and database right 2024.
+    tells:
+      - The outline of land where a law older than the Countryside and Rights of Way Act 2000 lets the public walk, such as Epping Forest and Hayes Common
 
   - id: os-code-point-open
     name: OS Code-Point Open

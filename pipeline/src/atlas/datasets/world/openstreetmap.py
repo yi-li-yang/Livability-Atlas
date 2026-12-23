@@ -6,8 +6,11 @@ reads the same file until it is deleted. Open Database Licence 1.0, with attribu
 
 from pathlib import Path
 
+import geopandas as gpd
 import osmium
 import pandas as pd
+import shapely
+from osmium.geom import WKBFactory
 
 from atlas.fetch import download
 
@@ -190,3 +193,54 @@ def places(data_dir: Path, region_id: str) -> pd.DataFrame:
     table = read_places(extract)
     table.to_parquet(kept)
     return table
+
+
+# The tags of the areas that can be a green space, open or closed.
+GREEN_VALUES = {
+    "leisure": {"park", "nature_reserve", "common", "garden", "golf_course"},
+    "landuse": {"village_green", "recreation_ground"},
+}
+GREEN_FIELDS = ["kind", "name", "closed"]
+# What `access` says of an area that is not open to anyone who walks up to it.
+NOT_PUBLIC = {"private", "no", "customers", "members", "permit", "appointment"}
+
+
+class _GreenAreas(osmium.SimpleHandler):
+    def __init__(self) -> None:
+        super().__init__()
+        self.rows: list[tuple[str, str | None, bool]] = []
+        self.shapes: list[str] = []
+        self._outline = WKBFactory()
+
+    def area(self, a) -> None:
+        tags = a.tags
+        kind = next(
+            (tags[key] for key, values in GREEN_VALUES.items() if tags.get(key) in values), None
+        )
+        if kind is None or tags.get("landuse") == "cemetery":
+            return
+        try:
+            shape = self._outline.create_multipolygon(a)
+        except RuntimeError:  # an outline that crosses itself has no area
+            return
+        closed = (
+            kind == "golf_course"
+            or tags.get("access") in NOT_PUBLIC
+            or tags.get("fee", "no") != "no"
+        )
+        self.rows.append((kind, tags.get("name"), closed))
+        self.shapes.append(shape)
+
+
+def read_green_areas(path: Path) -> gpd.GeoDataFrame:
+    """The parks, reserves, commons, greens, recreation grounds, gardens and golf courses in an
+    OpenStreetMap file, in British National Grid, with their `kind` (the tag's value), `name`, and
+    whether they are `closed` to someone who walks up to them: private, for customers, charging a
+    fee, or a golf course."""
+    handler = _GreenAreas()
+    handler.apply_file(str(path), locations=True)
+    return gpd.GeoDataFrame(
+        pd.DataFrame(handler.rows, columns=GREEN_FIELDS),
+        geometry=shapely.from_wkb(handler.shapes),
+        crs="EPSG:4326",
+    ).to_crs("EPSG:27700")
