@@ -1570,24 +1570,26 @@ factors:
               nearest their home (January 2016). Each school is weighted by its
               pupils in year 6, and by a weight that falls to 37% with every 5
               minutes of walk. With 5 minutes, the average came closest to the
-              results of the schools that each small area's children did go to,
-              by the London Schools Atlas (a correlation of 0.85 over 4,600
-              areas, against 0.69 for the nearest school alone and 0.72 for all
-              schools within 25 minutes alike). A school's results are the three
-              school years 2023/24 to 2025/26 together, because one year group
-              is small: a school's share moves by about 7 points from year to
-              year, mostly by the chance of who is in the year, and by about 4
-              over three years, where schools differ by about 10. The share shows what pupils reached, not what
-              the school added. Among London's schools it is lower where more
-              pupils are disadvantaged (a correlation of -0.31) and higher where
-              pupils were already ahead at age 7 (0.56). The measure of progress
-              that allows for this exists for 2025/26 only, since the tests at
-              age 7 were cancelled in 2020 and 2021. Independent and special
+              results of the schools that each small area's children did go
+              to, by the London Schools Atlas (a correlation of 0.85 over
+              4,600 areas, against 0.69 for the nearest school alone and 0.72
+              for all schools within 25 minutes alike). A school's results are
+              the three school years 2023/24 to 2025/26 together, because one
+              year group is small: a school's share moves by about 7 points
+              from year to year, mostly by the chance of who is in the year,
+              and by about 4 over three years, where schools differ by about
+              10. The share shows what pupils reached, not what the school
+              added. Among London's schools it is lower where more pupils are
+              disadvantaged (a correlation of -0.31) and higher where pupils
+              were already ahead at age 7 (0.56). The measure of progress that
+              allows for this exists for 2025/26 only, since the tests at age
+              7 were cancelled in 2020 and 2021. Independent and special
               schools, and infant schools, which end before year 6, are not in
               it. A school that opened lately counts by the years it has, and
-              one with 5 or fewer pupils in the year has no figure. A cell with
-              no school with results within the walk has no value. Admission
-              follows each school's own criteria, such as distance or faith.
+              one with 5 or fewer pupils in the year has no figure. A cell
+              with no school with results within the walk has no value.
+              Admission follows each school's own criteria, such as distance
+              or faith.
             datasets: [dfe-ks2-performance, dfe-gias, gla-schools-atlas, openstreetmap]
       - id: secondary-education
         name: Secondary school
