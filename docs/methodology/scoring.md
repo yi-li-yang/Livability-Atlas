@@ -45,6 +45,7 @@ Data reaches hex cells according to its type:
 | Polygons | An area-weighted share | Parks, flood zones |
 | Rasters | An area-weighted mean, computed with exactextract. For noise, the mean of the levels at the cell's addresses, which matches the average of the addresses' own scores far better ([S5](../spikes/S5-noise-aggregation.md)) | Air quality, noise |
 | Values for administrative areas | Joined to hex cells by containment | Council tax by borough |
+| Values for administrative areas, with finer evidence of how they differ inside | The area's value, moved in each hex cell by a formula and scaled so that the area still averages its value. An estimate ([S3](../spikes/S3-sales-and-rents.md#reopened-a-rent-for-each-hex-cell)) | Rent by borough, moved by prices per m² and by the rents of postcode districts |
 
 ## 2. The factor tree
 
@@ -106,7 +107,7 @@ score
 
 **Lookup.** A category that the curve does not list counts as missing data.
 
-**Region ramp.** Where no standard and no natural scale gives the thresholds, the build takes them from the region's own values and writes them into the bundle as a plain ramp, so that the bundle states its thresholds as numbers (D25). It uses the values of the hex cells with homes (section 1), in the displayed region without the buffer zone. From each end it leaves out the most extreme cells, up to 1 in 100 of them, but never a value that a whole area shares: 0.1% or more of the cells, and at least two. So a value per borough, such as a rent, keeps the dearest and the cheapest borough; a value per cell loses its most extreme 1% at each end; and a count keeps 0 as its low end. The catalogue says which end is better (`better: lower` puts the highest value at $t_0$) and whether the ramp is on a log scale. Where the region's values are all the same, the measured indicator cannot tell cells apart, so it has no curve in that bundle, and no score. A choice indicator takes the ends of each option from that option's own values.
+**Region ramp.** Where no standard and no natural scale gives the thresholds, the build takes them from the region's own values and writes them into the bundle as a plain ramp, so that the bundle states its thresholds as numbers (D25). It uses the values of the hex cells with homes (section 1), in the displayed region without the buffer zone. From each end it leaves out the most extreme cells, up to 1 in 100 of them, but never a value that a whole area shares: 0.1% or more of the cells, and at least two. So a value per borough, such as council tax, keeps the dearest and the cheapest borough; a value per cell loses its most extreme 1% at each end; and a count keeps 0 as its low end. The catalogue says which end is better (`better: lower` puts the highest value at $t_0$) and whether the ramp is on a log scale. Where the region's values are all the same, the measured indicator cannot tell cells apart, so it has no curve in that bundle, and no score. A choice indicator takes the ends of each option from that option's own values.
 
 **Why thresholds, and why not ranks.** With a region ramp, every region's best hex cell scores 1, so a score means "good for this region", not "good". Fixed thresholds keep scores comparable across regions, as long as the measured indicator itself is comparable (section 9), so a standard or a natural scale comes first. A rank (a percentile) would also be relative to the region, and it hides the amount. Until D25, London's rents of £2,834 and £3,739 a month scored 6 and 0.5, because a rank follows how many hex cells each borough has, and £5 between two outer boroughs moved a cell 6 points.
 
@@ -182,6 +183,8 @@ D = \sum_{i \text{ with data}} P_i
 
 Hex cells with data coverage below 70% ($D < 0.7$) are flagged.
 
+**What skipping does to a ranking.** Skipping a missing part gives it, in effect, the mean score of the hex cell's other parts. That is fair where the data are missing by chance. It flatters a hex cell whose missing part would be weak: until December 2026 the City of London had no rent, so its cells were ranked on everything but their rent, and two of them came first and second in London. The flag does not catch this, because one missing essential leaves the coverage above 70%. So each essential (a factor that counts at the start) must have a value in every neighbourhood: a build where a whole neighbourhood with homes lacks one fails its QA report.
+
 A hex cell with few or no homes (section 1) is not a case of missing data: it has no score at all, whatever data it has, and no data coverage.
 
 ## 8. Explanation: score contributions
@@ -242,6 +245,7 @@ Some factors overlap:
 - Deprivation indices already contain crime and income.
 - Published rankings and resident wellbeing already reflect other factors.
 - Brand presence partly mirrors house prices.
+- Renting cost takes part of its differences inside a borough from the price per m², which is buying cost. A user who counts both counts those differences twice.
 
 Composite indices and supporting factors therefore get low default weights, and the factor tree shows what overlaps.
 

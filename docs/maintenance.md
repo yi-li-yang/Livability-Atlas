@@ -52,6 +52,7 @@ Most sources give their newest data at the same address, so a refresh picks it u
 | Module | Pinned to | Next release |
 | --- | --- | --- |
 | `countries/gb/ons_rents.py` | `RELEASE = "21october2026"` | ONS price index of private rents, monthly |
+| `cities/london/ons_london_rents.py` | `RELEASE` and the file's name in `fetch` (April 2025 to March 2026) | ONS private rental market in London, published as ad hoc releases, each at its own address; none newer was found on 2026-12-23 |
 | `world/overture.py` | `RELEASE = "2026-10-21.0"` | Overture Maps, monthly |
 | `countries/gb/ons_hsle.py` | `RELEASE = "2019to2023"` | ONS health state life expectancy, yearly |
 | `countries/gb/bres.py` | `YEAR = 2024` | BRES jobs, yearly (autumn) |
