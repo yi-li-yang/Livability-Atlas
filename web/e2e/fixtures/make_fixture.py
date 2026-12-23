@@ -6,7 +6,8 @@ cell (so the parks around Soho have few or none), and the travel
 files cut to these cells (their stations, the matrix between those, and the postcodes around)
 come from a real
 London bundle, so run `just data london` first. The other two indicators are FABRICATED, only so
-that the tests have several factors to weigh: see README.md beside this file. From the repo root:
+that the tests have several factors to weigh, and so are the planned sites, whose real list may not
+be published: see README.md beside this file. From the repo root:
 
     uv run --project pipeline python web/e2e/fixtures/make_fixture.py
 """
@@ -21,7 +22,15 @@ import pyarrow.parquet as pq
 from atlas.catalogue.load import load_catalogue
 from atlas.indicators import crime
 from atlas.paths import REPO_ROOT, data_dir
-from atlas.publish.bundle import Choice, Homes, Neighbourhoods, Travel, write_bundle
+from atlas.publish.bundle import (
+    Choice,
+    Homes,
+    Neighbourhoods,
+    PlannedSite,
+    PlannedSites,
+    Travel,
+    write_bundle,
+)
 
 OUT = REPO_ROOT / "web" / "e2e" / "fixtures" / "bundles"
 SOHO = h3.latlng_to_cell(51.5136, -0.1337, 9)
@@ -99,9 +108,42 @@ def main() -> None:
         neighbourhoods=neighbourhoods,
         homes=homes,
         travel=travel,
+        planned=_planned(),
         out_dir=OUT,
     )
     print(f"{len(cells)} cells in {bundle}")
+
+
+def _planned() -> PlannedSites:
+    """Six invented sites around Soho: one of each stage, one without homes, and enough of them
+    near the middle that a hex cell's reasons cut the list short."""
+
+    def site(n: int, name: str, stage: str, lat: float, lng: float, **what) -> PlannedSite:
+        fields = {
+            "homes": 0,
+            "left": what.get("homes", 0),
+            "floorspace": None,
+            "storeys": None,
+            "since": "2024-06",
+        }
+        return PlannedSite(
+            name, "Example", f"EX/{n:02}/TEST", stage, lat, lng, **{**fields, **what}
+        )
+
+    return PlannedSites(
+        sites=[
+            site(1, "Example Yard", "building", 51.5136, -0.1337, homes=900, left=340, storeys=12),
+            site(2, "Example Wharf", "permission", 51.5150, -0.1337, homes=120, storeys=8),
+            site(3, "Example Mews", "waiting", 51.5136, -0.1310, homes=45, since="2026-03"),
+            site(4, "Example Offices", "permission", 51.5120, -0.1337, floorspace=12500.0),
+            site(5, "Example Arcade", "waiting", 51.5136, -0.1385, homes=18, storeys=5),
+            site(6, "Example Dock", "building", 51.5250, -0.1337, homes=2400, left=2400),
+        ],
+        dataset="gla-planning-schemes",
+        also_from=(),
+        radius=500.0,
+        as_of="2026-12-23",
+    )
 
 
 def _travel(folder, manifest, all_cells, cells) -> Travel | None:

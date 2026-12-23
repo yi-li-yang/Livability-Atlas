@@ -116,6 +116,7 @@ export function WhyPanel({
   places = [],
   report,
   shortlist,
+  planned,
   phone = false,
   onClose,
 }: {
@@ -134,6 +135,8 @@ export function WhyPanel({
   report?: string;
   /** Whether this hex cell is on the shortlist, whether the shortlist is full, and the button. */
   shortlist?: { on: boolean; full: boolean; onToggle: () => void };
+  /** What is going to be built near this hex cell, where the bundle has the sites. */
+  planned?: ReactNode;
   /**
    * Whether to lay it out for a phone: a sheet from the bottom, across the width, which opens as a
    * short peek (the score, the rank, the strengths and weakness) so that the cell tapped stays in
@@ -327,6 +330,7 @@ export function WhyPanel({
                 <Line key={factor.id} line={factor} widest={widest} />
               ))}
           </ul>
+          {planned}
           {report && (
             <p className="mt-3 text-xs text-muted">
               Does a number here look wrong?{" "}

@@ -1,6 +1,6 @@
 {
   "format_version": 2,
-  "version": "af2f50ff4eeb",
+  "version": "76a4620a2046",
   "region": {
     "id": "london",
     "name": "London"
@@ -425,6 +425,15 @@
       "date": "certificates lodged since 2008"
     },
     {
+      "id": "gla-planning-schemes",
+      "name": "Planning London Datahub, scheme by scheme",
+      "publisher": "Greater London Authority (GLA)",
+      "url": "https://www.london.gov.uk/what-we-do/planning/digital-planning-0/planning-london-datahub",
+      "licence": "unknown",
+      "attribution": "Greater London Authority, Planning London Datahub.",
+      "date": "updated daily; decided since 2014, or received in the last three years"
+    },
+    {
       "id": "hoc-msoa-names",
       "name": "MSOA Names (House of Commons Library)",
       "publisher": "House of Commons Library",
@@ -765,5 +774,11 @@
     "walk_metres_a_minute": 80.0,
     "street_factor": 1.33,
     "postcodes": "postcodes.parquet"
+  },
+  "planned_sites": {
+    "file": "planned-sites.parquet",
+    "dataset": "gla-planning-schemes",
+    "radius": 500.0,
+    "as_of": "2026-12-23"
   }
 }
