@@ -37,6 +37,8 @@ When you add a term, put it in the part where it is used. A contributor term tha
 | GP practice | A family doctor's surgery that people register with, and the first place the NHS sends them for care | The nearest GP practice is a 7-minute walk away |
 | Supermarket | A grocery store with a sales area of 280 m² or more, the line of the Sunday Trading Act 1994. Convenience shops such as a Tesco Express or a Sainsbury's Local are smaller | The walk to a supermarket, one of the two parts of Groceries |
 | Grocery shops nearby | The supermarkets, convenience shops, grocery stores and greengrocers within a 10-minute walk | 12 grocery shops nearby |
+| Green space | A park, common, nature reserve or public playing field of at least 2 hectares that anyone can enter free of charge. Golf courses, cemeteries and club grounds are not counted | The walk to a green space, one of the two parts of Green space on foot |
+| Large park | A green space of at least 20 hectares, a little less than Clissold Park. A common or a forest counts too | Victoria Park, Epping Forest |
 | A&E | The hospital department for emergencies, short for accident and emergency. The app counts only the departments open 24 hours with a consultant in charge, which NHS England calls type 1 | The nearest A&E is 4 km away |
 
 ### Factors and scores
