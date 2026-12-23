@@ -463,6 +463,22 @@ datasets:
     tells:
       - The average Band D council tax of each billing authority, including precepts
 
+  - id: voa-dwellings
+    name: "Council Tax: stock of properties, by property type and LSOA (table CTSOP3.1)"
+    publisher: Valuation Office (HM Revenue and Customs)
+    url: https://www.gov.uk/government/statistics/council-tax-stock-of-properties-2026
+    tier: country
+    area: England and Wales
+    resolution: 2021 LSOAs, about 700 homes each, rounded to 10 homes
+    date: 31 March 2026, published each September
+    next_edition: 2027-10-01
+    licence: OGL-UK-3.0
+    licence_checked: 2026-12-23
+    commercial_use: true
+    attribution: Contains public sector information licensed under the Open Government Licence v3.0.
+    tells:
+      - The number of homes of each type (bungalow, flat or maisonette, terraced, semi-detached, detached) and number of bedrooms, by council tax band
+
   - id: ea-flood-risk-rivers-sea
     name: Risk of Flooding from Rivers and Sea (Environment Agency)
     publisher: Environment Agency

@@ -48,6 +48,9 @@ PLACES = {
     "Heathrow": (51.4700, -0.4543),
     "Richmond": (51.4613, -0.3037),
     "Stratford": (51.5416, -0.0034),
+    "Barbican": (51.5202, -0.0938),
+    "Upminster": (51.5590, 0.2560),
+    "Becontree": (51.5480, 0.1290),  # the council's estate of cottages from the 1920s
 }
 
 FACTS = Facts()
@@ -602,6 +605,41 @@ def price_per_square_metre(cells: Cells) -> str:
     expect(price["Barking"] < 6000 and price["Croydon"] < 6000, f"outer east {price}")
     expect(bool(np.isnan(cells.at("Richmond Park (west)", column))), "the park has sales")
     return ", ".join(f"{p} £{v:,.0f}" for p, v in price.items()) + " a m²"
+
+
+@FACTS.add(
+    "The Barbican and Canary Wharf are flats, and Upminster and the Becontree estate are houses",
+    needs=("houses",),
+)
+def houses(cells: Cells) -> str:
+    column = "houses"
+    # The council tax list of March 2026 has 42% of London's homes as houses. The middle cell has
+    # more, because houses fill more land.
+    middle = median(cells, column)
+    expect(45 < middle < 75, f"the median cell has {middle:.0f}% houses")
+    of = {p: cells.at(p, column) for p in ("Barbican", "Canary Wharf", "Upminster", "Becontree")}
+    expect(of["Barbican"] < 10 and of["Canary Wharf"] < 10, f"towers {of}")
+    expect(of["Upminster"] > 80 and of["Becontree"] > 75, f"houses {of}")
+    return ", ".join(f"{p} {v:.0f}%" for p, v in of.items())
+
+
+@FACTS.add(
+    "A house costs far more than a flat, and both cost most in Hampstead and least in Dagenham",
+    needs=("flat_price", "house_price"),
+)
+def price_of_a_home(cells: Cells) -> str:
+    flat, house = (
+        {p: cells.at(p, column) for p in ("Hampstead", "Croydon", "Becontree")}
+        for column in ("flat_price", "house_price")
+    )
+    expect(all(house[p] > 1.2 * flat[p] for p in flat), f"flats {flat}, houses {house}")
+    expect(flat["Hampstead"] > 2 * flat["Becontree"], f"flats {flat}")
+    expect(house["Hampstead"] > 4 * house["Becontree"], f"houses {house}")
+    expect(bool(np.isnan(cells.at("Barbican", "house_price"))), "the Barbican has sold houses")
+    middle = median(cells, "flat_price"), median(cells, "house_price")
+    expect(250_000 < middle[0] < 500_000, f"the median flat is £{middle[0]:,.0f}")
+    expect(450_000 < middle[1] < 950_000, f"the median house is £{middle[1]:,.0f}")
+    return ", ".join(f"{p} £{flat[p]:,.0f} and £{house[p]:,.0f}" for p in flat)
 
 
 @FACTS.add(
@@ -1234,6 +1272,20 @@ RELATIONS = [
         1,
         0.3,
         "the air model (LAEI) and the noise maps (Defra) both follow road traffic",
+    ),
+    Relation(
+        "houses",
+        "density",
+        -1,
+        0.3,
+        "houses take more land than flats (council tax list and EPC, against the census)",
+    ),
+    Relation(
+        "flat_price",
+        "renting_cost",
+        1,
+        0.4,
+        "flats are dear to buy where homes are dear to rent (Land Registry, against ONS)",
     ),
     Relation(
         "buying_cost",

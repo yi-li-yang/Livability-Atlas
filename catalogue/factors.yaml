@@ -203,6 +203,105 @@ factors:
           (Code-Point Open). A block of new flats that sells all at once in one
           year raises its cell, and a home that sells twice counts twice.
         datasets: [hm-land-registry-price-paid, os-code-point-open, ons-census-2021-residents]
+      - id: houses
+        name: Share of houses
+        description: How many of the homes here are houses, and not flats.
+        default_weight: 3
+        scales: [within-city]
+        status: built
+        unit: "% of homes"
+        preference_type: user-direction
+        curve: {shape: ramp, t0: 0, t1: 100}
+        curve_reason: >-
+          A share has natural ends, so none scores 0 and all scores 1, on a
+          straight scale. Whether a house or a flat is better is taste, and the
+          user can flip the direction. It starts with more houses as better,
+          because most people in Britain say they want one: 89% of 1,018 people
+          in a MORI survey of 2002 wanted a house in a street, and 2% a modern
+          loft flat (cited in Policy Exchange's Create Streets, 2013). That is
+          old and not about London, so it settles only where the switch starts.
+          Someone who must have a house, or a flat, sets a hard limit.
+        evidence_type: estimate
+        comparable_across_regions: true
+        method: >-
+          The share of the homes in the hex cell that are houses or bungalows.
+          The rest are flats and maisonettes. The Valuation Office counts every
+          home with a council tax band by its type, lived in or empty, for each
+          LSOA (about 700 homes) at 31 March 2026. The energy certificates then
+          say how an LSOA's houses and flats fall between its cells: each
+          certified home, at its postcode's centre (Code-Point Open), stands for
+          as many homes of its kind as its LSOA has for each certified one.
+          Neither source is enough alone. The certificates cover about 90% of
+          London's flats and 65% of its houses, because a house changes hands
+          less often, so by themselves they make 35% of London's homes houses,
+          against 42% on the council tax list. Census 2021 lacks what was built
+          since: in the cells that gained the most flats it was the further from
+          the mix of homes sold. The Valuation Office rounds to 10 homes and
+          hides counts of one to four, which are taken as two. A maisonette
+          counts as a flat, a converted house as the flats in it, and the source
+          does not say which homes have a garden.
+        datasets: [voa-dwellings, epc-domestic, os-code-point-open, ons-lsoa-boundaries]
+      - id: flat-price
+        name: Price of a flat
+        description: What a typical flat sold nearby cost in all, about 61 m² or a small two-bedroom flat.
+        default_weight: 0
+        weight_reason: &price-sum-weight >-
+          Buying cost already scores how dear a place is, and this follows it
+          closely, so counting both would count price twice. It is here for a
+          hard limit, which holds a budget, and for the map. A user who counts
+          it gives it a weight.
+        scales: [within-city]
+        status: built
+        unit: £
+        preference_type: fixed
+        curve: {shape: region-ramp, better: lower, log: true}
+        curve_reason: *cost-curve-reason
+        evidence_type: direct
+        comparable_across_regions: false
+        method: >-
+          The median price of the flats and maisonettes sold in and around the
+          hex cell over the last 24 months of HM Land Registry's Price Paid
+          Data (standard sales). A sale sits in the cell of its postcode's
+          centre (Code-Point Open), and the cells within two steps are pooled,
+          as for the buying cost. It is what the flats that sold cost, not the
+          price of a fixed size. The size hardly moves it: where the certificates
+          give one, the typical flat sold is 61 m² around the middle cell and
+          between 53 and 70 m² around 80% of them, and 61 m² is also the
+          smallest two-bedroom flat for three people that the national space
+          standard allows. A cell with fewer than 10 sales of flats around it
+          has no price (8% of London's cells with homes, mostly streets of
+          houses), and a hard limit then keeps the cell and says it
+          could not check. With 10 to 19 sales the figure is within about 12%
+          nine times in ten, by comparing halves of the sales, and with 40 or
+          more within 5%.
+        datasets: [hm-land-registry-price-paid, os-code-point-open]
+      - id: house-price
+        name: Price of a house
+        description: What a typical house sold nearby cost in all, about 100 m² or three bedrooms.
+        default_weight: 0
+        weight_reason: *price-sum-weight
+        scales: [within-city]
+        status: built
+        unit: £
+        preference_type: fixed
+        curve: {shape: region-ramp, better: lower, log: true}
+        curve_reason: *cost-curve-reason
+        evidence_type: direct
+        comparable_across_regions: false
+        method: >-
+          The median price of the detached, semi-detached and terraced houses
+          sold in and around the hex cell over the last 24 months, found as the
+          price of a flat is. Houses differ in size more than flats: the typical
+          one sold is 101 m² around the middle cell, and between 83 and 144 m²
+          around 80% of them, so a dear cell may be one of large houses. The
+          smallest three-bedroom house for five people on two floors that the
+          national space standard allows is 93 m². A cell with fewer than 10
+          sales of houses around it has no price (2% of London's cells with
+          homes, mostly in the centre and in areas of towers). With 10 to 19 sales the
+          figure is within about 19% nine times in ten, and with 40 or more
+          within 6%. A few houses may sell near a cell of flats, so set a limit
+          on the share of houses as well.
+        datasets: [hm-land-registry-price-paid, os-code-point-open]
       - {id: rent-and-price-levels, name: "Rent and price levels", default_weight: 3, scales: [across-cities]}
       - {id: purchasing-power, name: "Purchasing power", default_weight: 3, scales: [across-cities]}
       - {id: tax-burden, name: "Tax burden", default_weight: 3, scales: [across-cities]}
