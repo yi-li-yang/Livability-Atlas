@@ -23,7 +23,9 @@ KEY = [
     "Latest OEIF personal development",
     "Latest OEIF effectiveness of leadership and management",
 ]
-OLD = [*KEY, "Ungraded inspection overall outcome"]
+GRADED_ON = "Inspection start date of latest OEIF graded inspection"
+VISITED_ON = "Date of latest ungraded inspection"
+OLD = [*KEY, "Ungraded inspection overall outcome", GRADED_ON, VISITED_ON]
 HEADER = ",".join(["URN", "Ofsted phase", "Safeguarding standards", *AREAS, *OLD])
 
 
@@ -36,7 +38,7 @@ def row(
     phase: str = "Primary",
 ) -> str:
     values = [str(urn), phase, safeguarding, *[area] * len(AREAS), *[grade] * len(KEY), ungraded]
-    return ",".join(values)
+    return ",".join([*values, "", ""])
 
 
 def inspections(tmp_path: Path, *rows: str) -> Path:
@@ -134,20 +136,44 @@ class TestInspectionLevel:
         ("outcome", "level"),
         [
             ("School remains Good", 50),
-            ("School remains Good (Concerns) - S5 Next", 50),
-            ("School remains Good (Improving) - S5 Next", 50),
             ("Standards maintained", 50),
-            ("Improved significantly", 50),
             ("School remains Outstanding", 100),
-            ("School remains Outstanding (Concerns) - S5 Next", 100),
+            # What inspectors say a graded inspection would find now:
+            ("School remains Good (Improving) - S5 Next", 100),
+            ("Improved significantly", 100),
+            ("School remains Outstanding (Concerns) - S5 Next", 50),
+            ("School remains Good (Concerns) - S5 Next", 0),
+            ("Some aspects not as strong", 0),
         ],
     )
     def test_a_school_with_no_grade_follows_its_visit_without_grades(self, outcome, level):
         assert self.level(Ungraded_inspection_overall_outcome=outcome) == level
 
-    def test_an_outcome_that_names_no_level_leaves_the_school_unjudged(self):
-        weaker = "Some aspects not as strong"
-        assert np.isnan(self.level(Ungraded_inspection_overall_outcome=weaker))
+    def after(self, grade, graded, outcome, visited):
+        """The level of a school with a graded inspection and a visit without grades."""
+        return self.level(
+            Latest_OEIF_quality_of_education=grade,
+            Inspection_start_date_of_latest_OEIF_graded_inspection=graded,
+            Ungraded_inspection_overall_outcome=outcome,
+            Date_of_latest_ungraded_inspection=visited,
+        )
+
+    @pytest.mark.parametrize("grade", ["1", "2"])
+    def test_a_later_visit_that_finds_no_change_leaves_the_grade(self, grade):
+        found = self.after(grade, "03/10/2021", "Standards maintained", "12/02/2025")
+        assert found == {"1": 100, "2": 50}[grade]
+
+    def test_a_later_visit_that_finds_a_change_goes_before_the_grade(self):
+        better = self.after("2", "03/10/2021", "Improved significantly", "12/02/2025")
+        worse = self.after("2", "03/10/2021", "Some aspects not as strong", "12/02/2025")
+        assert (better, worse) == (100, 0)
+
+    def test_a_grade_goes_before_an_earlier_visit(self):
+        hoped = "School remains Good (Improving) - S5 Next"
+        assert self.after("2", "03/10/2023", hoped, "12/02/2022") == 50
+
+    def test_an_outcome_that_the_rule_does_not_know_leaves_the_school_unjudged(self):
+        assert np.isnan(self.level(Ungraded_inspection_overall_outcome="Something new"))
 
     def test_a_school_never_inspected_is_unjudged(self):
         assert np.isnan(self.level())

@@ -1546,7 +1546,8 @@ factors:
             name: Primary school results
             description: >-
               The share of pupils who reach the expected standard at age 11, in the primary
-              schools a child living here would likely go to.
+              schools a child living here would likely go to. It reflects who attends a school
+              as well as its teaching.
             default_weight: 3
             status: built
             unit: "% of pupils"
@@ -1560,36 +1561,37 @@ factors:
             evidence_type: indirect
             comparable_across_regions: false
             method: >-
-              The percentage of pupils who reached the expected standard in all
-              of reading, writing and maths at the end of year 6 (key stage 2),
-              from the Department for Education's performance tables, averaged
-              over the open, state-funded, mainstream primary schools within a
-              25-minute walk of the hex cell's centre. It is the average for the
-              schools a child living here would likely go to, not a school's own
-              result: only a third of London's primary pupils went to the school
-              nearest their home (January 2016). Each school is weighted by its
-              pupils in year 6, and by a weight that falls to 37% with every 5
-              minutes of walk. With 5 minutes, the average came closest to the
-              results of the schools that each small area's children did go
-              to, by the London Schools Atlas (a correlation of 0.85 over
-              4,600 areas, against 0.69 for the nearest school alone and 0.72
-              for all schools within 25 minutes alike). A school's results are
-              the three school years 2023/24 to 2025/26 together, because one
-              year group is small: a school's share moves by about 7 points
-              from year to year, mostly by the chance of who is in the year,
-              and by about 4 over three years, where schools differ by about
-              10. The share shows what pupils reached, not what the school
-              added. Among London's schools it is lower where more pupils are
-              disadvantaged (a correlation of -0.31) and higher where pupils
-              were already ahead at age 7 (0.56). The measure of progress that
-              allows for this exists for 2025/26 only, since the tests at age
-              7 were cancelled in 2020 and 2021. Independent and special
-              schools, and infant schools, which end before year 6, are not in
-              it. A school that opened lately counts by the years it has, and
-              one with 5 or fewer pupils in the year has no figure. A cell
-              with no school with results within the walk has no value.
-              Admission follows each school's own criteria, such as distance
-              or faith.
+              The percentage of pupils who reached the expected standard in
+              all of reading, writing and maths at the end of year 6 (key
+              stage 2), from the Department for Education's performance
+              tables, averaged over the open, state-funded, mainstream primary
+              schools within a 25-minute walk of the hex cell's centre. It is
+              the average for the schools a child living here would likely go
+              to, not a school's own result: only a third of London's primary
+              pupils went to the school nearest their home (January 2016).
+              Each school is weighted by its pupils in year 6, and by a weight
+              that falls to 37% with every 5 minutes of walk. With 5 minutes,
+              the average came closest to the results of the schools that each
+              small area's children did go to, by the London Schools Atlas (a
+              correlation of 0.85 over 4,600 areas, against 0.78 for the best
+              way without such a weight, all schools within 15 minutes alike). A school's
+              results are the three school years 2023/24 to 2025/26 together,
+              because one year group is small: a school's share moves by about
+              7 points from year to year, mostly by the chance of who is in
+              the year, and by about 4 over three years, where schools differ
+              by about 10. The share shows what pupils reached, not what the
+              school added. Among London's schools it is lower where more
+              pupils are disadvantaged (a correlation of -0.31) and higher
+              where pupils were already ahead at age 7 (0.56). The measure of
+              progress that allows for this exists for 2025/26 only, since the
+              tests at age 7 were cancelled in 2020 and 2021. Independent and
+              special schools, and infant schools, which end before year 6,
+              are not in it. A school that opened lately counts by the years
+              it has, and one with 5 or fewer pupils in the year has no
+              figure. A cell with no school with results within the walk has
+              no value. Near London's edge the value can rest on one or two
+              schools, and then follows them. Admission follows each school's
+              own criteria, such as distance or faith.
             datasets: [dfe-ks2-performance, dfe-gias, gla-schools-atlas, openstreetmap]
       - id: secondary-education
         name: Secondary school
@@ -1612,7 +1614,9 @@ factors:
             datasets: [dfe-gias, openstreetmap]
           - id: school-league-tables
             name: Secondary school results
-            description: How well pupils do at GCSE in the secondary schools a child living here would likely go to.
+            description: >-
+              How well pupils do at GCSE in the secondary schools a child living here would
+              likely go to. It reflects who attends a school as well as its teaching.
             default_weight: 3
             status: built
             unit: Attainment 8 points
@@ -1637,19 +1641,22 @@ factors:
               that each small area's children did go to in 2016, by the London
               Schools Atlas (a correlation of 0.73 over 4,600 areas, against
               0.65 for all schools within 3 km alike, which this measure used
-              before). It is a straight line because a pupil's route is by bus or
-              train as often as on foot. The score shows what pupils reached, not
-              what the school added, since Progress 8 is not published for
-              2024/25: schools with better-prepared pupils score higher whatever
-              the teaching, and grammar schools, which select by a test, lift the
-              score of the areas around them. Children do not always go to the
-              nearest school.
+              before). It is a straight line because a pupil's route is by bus
+              or train as often as on foot. The score shows what pupils
+              reached, not what the school added, since Progress 8 is not
+              published for 2024/25: schools with better-prepared pupils score
+              higher whatever the teaching, and grammar schools, which select
+              by a test, lift the score of the areas around them. Children do
+              not always go to the nearest school. Near London's edge the
+              value can rest on very few schools: at Biggin Hill one has 96%
+              of the weight.
             datasets: [dfe-ks4-performance, dfe-gias, gla-schools-atlas]
-      - id: school-inspections
+      - id: inspection-levels
         name: School inspection results
         description: >-
           How the schools a child living here would likely go to did at their latest Ofsted
-          inspection. 50 means that they all meet the standard, and 100 that they are all above it.
+          inspection. Each school counts 0 if it is below the standard, 50 if it meets it and
+          100 if it is above it, and the value is their average.
         default_weight: 3
         scales: [within-city]
         status: built
@@ -1665,33 +1672,45 @@ factors:
         evidence_type: direct
         comparable_across_regions: false
         method: >-
-          Each school's latest inspection counts 0 if it is below the standard,
-          50 if it meets it and 100 if it is above it, from Ofsted's monthly
-          record of each state-funded school's latest inspections (September
-          2026), matched to the register of schools by URN. The value is the
-          mean over the schools a child living here would likely go to, with the
-          same weights as the results: the primary schools within a 25-minute
-          walk and the secondary schools within 5 km. Each phase counts for half,
-          because a child goes through both. Ofsted has changed its grades
-          twice, so the level rests on what each kind of inspection says. A
-          report card (since 10 November 2025) is below the standard if
-          safeguarding standards are not met or any area needs attention or
-          urgent improvement, and above it if both curriculum and teaching, and
-          achievement, are graded strong or exceptional. An earlier inspection
-          with grades is below it if any of the four key judgements is requires
-          improvement or inadequate, and above it if the quality of education is
-          outstanding. The single overall grade is not used, because Ofsted gave
-          its last one in September 2024. A school with neither, visited without
-          grades, is above it if it remains outstanding, and meets it if it
-          remains good, kept its standards or improved. Ofsted says that the
-          grades of report cards do not compare directly with earlier ones. The
-          levels are this project's rule, but they agree with test results: 56%,
-          69% and 80% of pupils reach the expected standard at age 11 in
-          London's schools below, meeting and above the standard, and each kind
-          of inspection shows the same steps. Report cards put more schools
-          below it (19%) than earlier grades did (4%), so an area whose schools
-          were inspected lately can score lower for that reason. Ofsted
-          inspects schools in England only.
+          Each school's latest inspection counts 0 if it is below the
+          standard, 50 if it meets it and 100 if it is above it, from Ofsted's
+          monthly record of each state-funded school's latest inspections
+          (September 2026), matched to the register of schools by URN. The
+          value is the mean over the schools a child living here would likely
+          go to, with the same weights as the results: the primary schools
+          within a 25-minute walk and the secondary schools within 5 km. Each
+          phase counts for half, because a child goes through both. Ofsted has
+          changed its grades twice, so the level rests on what each kind of
+          inspection says. A report card (since 10 November 2025) is below the
+          standard if safeguarding standards are not met or any area needs
+          attention or urgent improvement, and above it if both curriculum and
+          teaching, and achievement, are graded strong or exceptional. An
+          earlier inspection with grades is below it if any of the four key
+          judgements is requires improvement or inadequate, and above it if
+          the quality of education is outstanding. The single overall grade is
+          not used, because Ofsted gave its last one in September 2024. Since
+          2019 Ofsted has also visited good and outstanding schools without
+          giving grades. Its handbooks say what each outcome means, and the
+          visit counts by the grade that it says a graded inspection would
+          find: above the standard if the school remains outstanding, might
+          now be judged outstanding or improved significantly; meeting it if
+          it remains good, or might no longer be outstanding; and below it if
+          it might no longer be good, or some aspects are not as strong. Such
+          an outcome is what inspectors expect, and does not change a school's
+          grade. The latest inspection counts, and a visit that finds that
+          standards were maintained leaves an earlier grade as it was. Where
+          the file has no earlier grade, that outcome counts as meeting the
+          standard, though a few of these schools may be outstanding. Ofsted
+          says that the grades of report cards do not compare directly with
+          earlier ones. The levels are this project's rule, but they agree
+          with test results: 56%, 68% and 79% of pupils reach the expected
+          standard at age 11 in London's schools below, meeting and above the
+          standard, and each kind of inspection shows the same steps. Report
+          cards put more schools below it (19%) than earlier grades did (4%),
+          so an area whose schools were inspected lately can score lower for
+          that reason. Near London's edge the value can rest on very few
+          schools: at Biggin Hill one secondary school has nearly all of its
+          phase's weight. Ofsted inspects schools in England only.
         datasets: [ofsted-school-inspections, dfe-gias, gla-schools-atlas, openstreetmap]
       - {id: school-quality, name: "School quality", default_weight: 3, scales: [across-cities]}
       - {id: international-schools, name: "International schools", default_weight: 3, scales: [across-cities]}

@@ -14,7 +14,13 @@ import numpy as np
 import pandas as pd
 from scipy.spatial import KDTree
 
-from atlas.datasets.countries.gb.ofsted import AREAS, KEY_JUDGEMENTS, QUALITY
+from atlas.datasets.countries.gb.ofsted import (
+    AREAS,
+    GRADED_ON,
+    KEY_JUDGEMENTS,
+    QUALITY,
+    VISITED_ON,
+)
 from atlas.spatial.grid import cell_centres_bng
 from atlas.spatial.walking import Network
 
@@ -98,17 +104,21 @@ BELOW_EXPECTED = ["Needs attention", "Urgent improvement"]
 STRONG = ["Strong standard", "Exceptional"]
 TEACHING = ["Curriculum and teaching", "Achievement"]  # what quality of education became
 GRADES = ["1", "2", "3", "4"]  # outstanding, good, requires improvement, inadequate
-STILL_GOOD = [
-    "School remains Good",
-    "School remains Good (Concerns) - S5 Next",
-    "School remains Good (Improving) - S5 Next",
-    "Standards maintained",
-    "Improved significantly",
-]
-STILL_OUTSTANDING = [
-    "School remains Outstanding",
-    "School remains Outstanding (Concerns) - S5 Next",
-]
+# A visit without grades says whether the school keeps its grade, or what inspectors would expect
+# of an inspection with grades now (Ofsted's school inspection handbooks, "Outcomes of an ungraded
+# inspection").
+UNCHANGED = {
+    "School remains Good": MEETS,
+    "School remains Outstanding": ABOVE,
+    "Standards maintained": MEETS,  # good or outstanding: the file does not say which
+}
+CHANGED = {
+    "School remains Good (Improving) - S5 Next": ABOVE,  # it might have been judged outstanding
+    "Improved significantly": ABOVE,  # every judgement would be outstanding
+    "School remains Outstanding (Concerns) - S5 Next": MEETS,  # it might not have been outstanding
+    "School remains Good (Concerns) - S5 Next": BELOW,  # it might not have been good
+    "Some aspects not as strong": BELOW,  # a judgement would be below good
+}
 
 
 def inspection_level(judgements: pd.DataFrame) -> pd.Series:
@@ -123,10 +133,10 @@ def inspection_level(judgements: pd.DataFrame) -> pd.Series:
     - An inspection with grades (2019 to 2025) is below if any of its four key judgements is
       requires improvement or inadequate, and above if its quality of education is outstanding. The
       single overall grade is not used: Ofsted gives none since September 2024.
-    - A school with neither, whose latest visit was without grades, is above if it remains
-      outstanding, and meets the standard if it remains good, kept its standards or improved.
+    - A visit without grades counts by what it says a graded inspection would find: outstanding is
+      above, good meets the standard, and less than good is below.
 
-    The report card is the later inspection, and a visit without grades does not overturn a grade.
+    The latest inspection counts. A visit that finds no change leaves an earlier grade as it was.
     """
 
     def among(columns: list[str], words: list[str]) -> np.ndarray:
@@ -134,15 +144,20 @@ def inspection_level(judgements: pd.DataFrame) -> pd.Series:
             [np.isin(judgements[c].to_numpy(dtype=object), words) for c in columns]
         )
 
-    outcome = judgements["Ungraded inspection overall outcome"].to_numpy(dtype=object)
-    level = np.full(len(judgements), np.nan)
-    level[np.isin(outcome, STILL_GOOD)] = MEETS
-    level[np.isin(outcome, STILL_OUTSTANDING)] = ABOVE
+    outcomes = judgements["Ungraded inspection overall outcome"].tolist()
+    level = np.array([UNCHANGED.get(outcome, np.nan) for outcome in outcomes])
 
     graded = among([QUALITY], GRADES)[:, 0]
     level[graded] = MEETS
     level[graded & among([QUALITY], ["1"])[:, 0]] = ABOVE
     level[graded & among(KEY_JUDGEMENTS, ["3", "4"]).any(axis=1)] = BELOW
+
+    graded_on, visited_on = (
+        pd.to_datetime(judgements[c], format="%d/%m/%Y") for c in (GRADED_ON, VISITED_ON)
+    )
+    changed = np.array([CHANGED.get(outcome, np.nan) for outcome in outcomes])
+    latest = np.isfinite(changed) & (~graded | np.asarray(visited_on > graded_on))
+    level[latest] = changed[latest]
 
     safeguarding = judgements["Safeguarding standards"].to_numpy(dtype=object)
     card = np.asarray(pd.notna(safeguarding))

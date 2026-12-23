@@ -189,7 +189,7 @@ def test_the_nearer_schools_of_each_phase_count_more(tmp_path, monkeypatch):
     near, far = np.exp(-1), np.exp(-2)
     assert out["primary-school-results"] == pytest.approx((60 + 90 * near) / (1 + near), abs=0.2)
     assert out["school-league-tables"] == pytest.approx((40 + 60 * far) / (1 + far), abs=0.2)
-    assert out["school-inspections"] == pytest.approx(75.0)  # each phase counts for half
+    assert out["inspection-levels"] == pytest.approx(75.0)  # each phase counts for half
 
 
 def test_a_primary_beyond_the_walk_and_a_secondary_beyond_5_km_do_not_count(tmp_path, monkeypatch):
@@ -214,14 +214,16 @@ def test_an_infant_school_has_no_results_but_its_inspection_counts(tmp_path, mon
         levels={1: 100.0, 2: 50.0},
     )
     assert out["primary-school-results"] == pytest.approx(70.0)
-    assert out["school-inspections"] == pytest.approx(75.0)
+    assert out["inspection-levels"] == pytest.approx(75.0)
     assert out["school-league-tables"] is None
 
 
 def test_the_family_is_found_and_its_indicators_are_in_the_catalogue():
     assert "school_results" in {f.name for f in discover()}
     ids = {n.id for n in _leaves(load_catalogue(CATALOGUE_DIR).factors.factors)}
-    assert {"primary-school-results", "school-league-tables", "school-inspections"} <= ids
+    assert {"primary-school-results", "school-league-tables", "inspection-levels"} <= ids
+    # Its values were a share of schools before: a limit saved on that share must not read a level.
+    assert "school-inspections" not in ids
 
 
 def _leaves(nodes):

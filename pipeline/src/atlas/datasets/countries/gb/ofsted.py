@@ -4,7 +4,8 @@ The monthly management information file lists every state-funded school with the
 latest inspections. Since 10 November 2025 a full inspection ends in a report card that grades
 up to eight areas on a five-point scale and says whether safeguarding standards are met. Before
 that, a full inspection graded four key judgements from 1 (outstanding) to 4 (inadequate), and a
-school judged good was visited without grades, with an outcome that says whether it remains good.
+school judged good or outstanding was visited without grades, with an outcome that says whether it
+still is.
 Until September 2024 it also graded the overall effectiveness, which the file gives as "Not judged"
 for every inspection since. The release is pinned: each month's file has its own address. Open
 Government Licence v3.0.
@@ -38,13 +39,17 @@ KEY_JUDGEMENTS = [
     "Latest OEIF personal development",
     "Latest OEIF effectiveness of leadership and management",
 ]
+GRADED_ON = "Inspection start date of latest OEIF graded inspection"
+VISITED_ON = "Date of latest ungraded inspection"
 COLUMNS = [
     "URN",
     "Ofsted phase",
     "Safeguarding standards",
     *AREAS,
     *KEY_JUDGEMENTS,
+    GRADED_ON,
     "Ungraded inspection overall outcome",
+    VISITED_ON,
 ]
 PHASES = {"Primary", "Secondary"}
 

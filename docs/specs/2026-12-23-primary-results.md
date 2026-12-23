@@ -28,7 +28,7 @@ The London Schools Atlas (GLA, Open Government Licence v2.0) counts the pupils o
 | Scale 3 minutes | 0.83 | 4.6 | 8.2 |
 | Scale 8 minutes | 0.82 | 3.9 | 5.8 |
 
-The true spread is 6.9 points. Fitting the scale on half of the areas gave 5 minutes for each half, with a correlation of 0.84 and 0.86 on the other half. About four schools share the weight in a typical area, so the value does not follow one school, except at the edge of London where there is only one.
+The true spread is 6.9 points. Fitting the scale on half of the areas gave 5 minutes for each half, with a correlation of 0.84 and 0.86 on the other half. About four schools share the weight in a typical area, so the value seldom follows one school (see Limits).
 
 For secondary schools, by straight line: 0.65 for all within 3 km (as before), and **0.73 with a scale of 1 km**. Every cell now has a value. Leaving grammar schools out did not come closer.
 
@@ -58,14 +58,34 @@ Below the standard (0), meeting it (50), above it (100), read from what each kin
 | Kind of inspection | Below | Meets | Above |
 | --- | --- | --- | --- |
 | Report card (since November 2025) | 57% | 69% | 81% |
-| With grades (2019 to 2025) | 54% | 68% | 80% |
-| Without grades | | 70% | 79% |
+| With grades (2019 to 2025), or a later visit that found a change | 54% | 68% | 80% |
+| Without grades | 62% (4 schools) | 69% | 78% |
 
-The steps are near equal, which supports 0, 50 and 100. Now 19 schools of 2,256 have no level. The value is the mean of the primary and the secondary schools a child would likely go to, each phase for half.
+The steps are near equal, which supports 0, 50 and 100. Now 18 schools of 2,256 have no level.
+
+**Visits without grades** count by the grade that Ofsted says a graded inspection would find. The rule comes from the outcomes in its handbooks ([section 8, 2019](https://dera.ioe.ac.uk/33390/1/School_inspection_handbook_Section_8.pdf), [the merged handbook](https://dera.ioe.ac.uk/id/eprint/40467/1/School%20inspection%20handbook%20-%20GOV.pdf), and [the last one](https://www.gov.uk/government/publications/school-inspection-handbook-eif/school-inspection-handbook-for-september-2023), paragraph 204), not from the results:
+
+| Outcome in the file | What a graded inspection would find | Level |
+| --- | --- | --- |
+| School remains Outstanding | outstanding | 100 |
+| School remains Good (Improving) | it might be judged outstanding | 100 |
+| Improved significantly (since September 2024) | every judgement would be outstanding | 100 |
+| School remains Good | good | 50 |
+| Standards maintained (since September 2024) | as before, or lower but still good | the earlier grade if the file has one, else 50 |
+| School remains Outstanding (Concerns) | less than outstanding; if it would be less than good, the visit becomes a graded inspection | 50 |
+| School remains Good (Concerns) | less than good | 0 |
+| Some aspects not as strong (since September 2024) | a judgement below good | 0 |
+
+These outcomes are what inspectors expect, and change no grade, so an inspection with grades after the visit goes before it. Limits: 152 London schools have "Standards maintained" and no earlier grade in the file, and some of them may be outstanding. The value is the mean of the primary and the secondary schools a child would likely go to, each phase for half.
 
 ## The factor tree
 
-Education is grouped by the stage of a child's schooling, so that a family weights the stage it needs: Nurseries, **Primary school** (walk, results), **Secondary school** (walk, results), and School inspection results. The ids of the measured indicators stay, so links keep their weights. The group `schools` is gone, and a link's weight for it is ignored.
+Education is grouped by the stage of a child's schooling, so that a family weights the stage it needs: Nurseries, **Primary school** (walk, results), **Secondary school** (walk, results), and School inspection results. The ids of the walks and of the secondary results stay, so links keep their weights and limits.
+
+Two ids are gone, and the app drops what a link or a browser saved on them, as it does for every id that the tree no longer has (`pruneProfile`):
+
+- `school-inspections` became `inspection-levels`, because its values changed from a share of schools to a level. A saved limit of "at least 80" passed 92% of cells and would now pass about 4%.
+- The group `schools` was split. **Known loss:** a user who had set `schools` or `school-inspections` to 0 finds them counted again at their default weights wherever Education counts, and must set them to 0 once more. The profile code has no general way to carry a weight from one id to others, and code for this one case was not worth keeping.
 
 "Family with children" weights primary 5, secondary 4, inspections 3 and nurseries 2: a child is seven years in primary school, five to seven in secondary and two or three in a nursery. Within a phase, results count more than the walk.
 
@@ -80,25 +100,25 @@ Shares of the variance of the score of "Family with children", with the share of
 | Primary results | none | 2.8% (3.1%) |
 | Secondary walk | 1.5% (1.0%) | 2.3% (1.3%) |
 | Secondary results | 1.2% (4.5%) | 0.8% (2.6%) |
-| Inspections | 1.5% (1.2%) | 2.3% (3.0%) |
-| Education | 21.1% (13.9%) | 16.0% (13.9%) |
+| Inspections | 1.5% (1.2%) | 2.5% (3.0%) |
+| Education | 21.1% (13.9%) | 16.2% (13.9%) |
 
-Education's share falls because the walk to a nursery follows how dense a place is, as many other factors do. The schools' own share doubles, from 5.5% to 11.1%. Secondary results stay small in the total because they are highest where other factors are low, in outer London; as a score they now spread more (a standard deviation of 0.18, from 0.13).
+Education's share falls because the walk to a nursery follows how dense a place is, as many other factors do. The schools' own share doubles, from 5.5% to 11.3%. Secondary results stay small in the total because they are highest where other factors are low, in outer London; as a score they now spread more (a standard deviation of 0.18, from 0.13).
 
 | Place | Pupils at the expected standard | Education before | After |
 | --- | --- | --- | --- |
-| Richmond | 85% | 65 | 70 |
+| Richmond | 85% | 65 | 71 |
 | Hampstead | 84% | 67 | 64 |
 | Teddington | 82% | 77 | 81 |
-| Stoke Newington | 81% | 70 | 74 |
-| Pinner | 80% | 72 | 73 |
+| Stoke Newington | 81% | 70 | 73 |
+| Pinner | 80% | 72 | 72 |
 | Muswell Hill | 78% | 74 | 75 |
-| Dulwich Village | 78% | 54 | 72 |
+| Dulwich Village | 78% | 54 | 73 |
 | Wimbledon village | 75% | 73 | 70 |
 | Walthamstow Village | 70% | 73 | 64 |
-| New Addington | 64% | 87 | 41 |
-| Yeading | 60% | 71 | 57 |
-| Edmonton Green | 59% | 62 | 46 |
+| New Addington | 64% | 87 | 45 |
+| Yeading | 60% | 71 | 56 |
+| Edmonton Green | 59% | 62 | 45 |
 | Harold Hill | 52% | 54 | 37 |
 | St Paul's Cray | 47% | 54 | 26 |
 | Biggin Hill | 46% | 76 | 30 |
@@ -109,4 +129,5 @@ The median cell has 71%, the figure that the Department publishes for London in 
 
 - Not a promise of a place: admission rules, such as faith or a catchment, are not in it. Faith schools are 29% of London's primaries, and giving them less weight did not come closer to where children go.
 - A school with a unit for pupils with special needs shows a lower share for that reason.
+- Near London's edge a value can rest on very few schools. At Biggin Hill one secondary school has 96% of the weight. One school has 80% or more of the weight in 9% of cells with homes for primary results, and in 0.5% for secondary results.
 - A cell with no primary school with results within a 25-minute walk has no value (0.7% of cells with homes).

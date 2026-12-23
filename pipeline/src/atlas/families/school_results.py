@@ -1,6 +1,6 @@
 """Education: what the schools that a child would go to are like. How well their pupils do at the
 end of primary school (`primary-school-results`) and at GCSE (`school-league-tables`), and how
-their latest inspections went (`school-inspections`).
+their latest inspections went (`inspection-levels`).
 
 Each is a mean over the open, state-funded, mainstream schools near a cell, weighted by their
 pupils and by how likely a child is to go so far (`education.likely_mean`). See the indicators'
@@ -52,7 +52,7 @@ def columns(ctx: Context) -> dict[str, Sequence[Any]]:
                 _numbers(at_sixteen["pupils"]),
             )
         ),
-        "school-inspections": _values(education.both_phases(*inspected)),
+        "inspection-levels": _values(education.both_phases(*inspected)),
     }
 
 

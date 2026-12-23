@@ -1113,10 +1113,10 @@ def primary_school_results(cells: Cells) -> str:
 
 @FACTS.add(
     "Most schools near a home meet Ofsted's standard, and enough are above it to tell areas apart",
-    needs=("school_inspections",),
+    needs=("inspection_levels",),
 )
-def school_inspections(cells: Cells) -> str:
-    column = "school_inspections"
+def inspection_levels(cells: Cells) -> str:
+    column = "inspection_levels"
     everywhere(cells, column)
     values = present(cells, column)
     expect(bool(((values >= 0) & (values <= 100)).all()), "a level is outside 0 to 100")
