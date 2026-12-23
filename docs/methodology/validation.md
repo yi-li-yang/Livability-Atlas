@@ -29,7 +29,7 @@ It is built ([the spec](../specs/2026-10-29-qa-report.md)). `atlas build` runs i
 
 - **The bundle's structure:** the rows, the cells, the columns and the neighbourhoods agree with the manifest.
 - **Datasets:** every dataset an indicator cites is listed, credited, and licensed (an unknown licence is a warning).
-- **Values:** none is infinite or negative, a percentage is within 0 to 100, an index within 0 to 1, a text value is one that its curve can score, and no indicator is empty, mostly empty or constant.
+- **Values:** none is infinite or negative, a percentage is within 0 to 100, an index within 0 to 1, a text value is one that its curve can score, and no indicator is empty, mostly empty or constant. Every neighbourhood with homes has the essentials ([why](scoring.md#7-missing-data-and-data-coverage)).
 - **Relations** (cross-checks): pairs of columns from independent datasets whose rank correlation must have the expected sign and strength, such as the walk to a station against the PTAL band.
 - **Known facts:** a region's own list, in `datasets/cities/<region>/facts.py`.
 - **Method tests** stay in the test suite, with the golden cases. **Dataset reproduction checks** (crime counts per borough against Police.uk's totals) need the raw files, so they belong to each indicator's own tests.
