@@ -402,7 +402,8 @@ datasets:
       The release page states that all content is available under the Open
       Government Licence v3.0. The ONS warns that the sample is purposive,
       leaves out Housing Benefit claimants, and should not be compared across
-      areas or periods.
+      areas or periods. The renting cost uses each district only against its
+      own borough, and spike S3 weighs what the caution means for that.
     attribution: "Source: Office for National Statistics, licensed under the Open Government Licence v3.0."
     tells:
       - The count, mean, quartiles and median of private rents in about 250 London postcode districts, for rooms, studios and one to four bedrooms

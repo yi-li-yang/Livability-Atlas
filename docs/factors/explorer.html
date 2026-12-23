@@ -340,7 +340,7 @@ factors:
         datasets: [hm-land-registry-price-paid, epc-domestic, os-code-point-open]
       - id: renting-cost
         name: Renting cost
-        description: The average monthly private rent in the borough.
+        description: An estimate of the average monthly private rent around here.
         default_weight: 3
         starts_counted: true
         scales: [within-city]
@@ -349,19 +349,32 @@ factors:
         preference_type: fixed
         curve: {shape: region-ramp, better: lower, log: true}
         curve_reason: *cost-curve-reason
-        evidence_type: direct
+        evidence_type: estimate
         comparable_across_regions: false
         method: >-
-          The ONS's average monthly private rent for the local authority, for all
-          homes, so every hex cell in a borough shares one value. The ONS also
-          breaks rents down by number of bedrooms, which can follow the user's
-          home size later. It publishes London rents by postcode district too,
-          but warns that its sample is purposive and should not be compared
-          between areas, so they stay out of the score. Spike S3 found that a
-          model of rent from sale prices predicts a district's rent to within
-          7% of the ONS's figure, against 8% for its borough's average, so
-          it adds too little to be worth a per-cell value.
-        datasets: [ons-private-rents, ons-london-rents-by-district]
+          The ONS's average monthly private rent for the borough, for all homes,
+          moved within the borough by two things. First, the price per square
+          metre around the hex cell (as in buying cost): homes 10% dearer to buy
+          than the borough's middle count as 7% dearer to rent. Second, the
+          rents of the postcode district, which the ONS gives as medians for one,
+          two and three bedrooms over a year: how far they are from what the
+          borough and the prices say, counted in full where there are many rents
+          and less where there are few (n rents count n / (n + 50)). Then every
+          hex cell of the borough is scaled by one number, so that the average
+          over its privately rented homes (energy certificates) is still the
+          ONS's figure. It is a formula and an estimate, not a measured rent.
+          Spike S3 tested it: with the year before's district rents, the formula
+          is about 4% off a district's median rent on average, against 6.5% for
+          the borough's, and 5% to 6% off with no district rents. Nothing open
+          can check it below the district. The ONS says that its district rents come from a purposive
+          sample and should not be compared between areas. The same sample puts
+          the boroughs in almost the order of the ONS's own price index (a
+          correlation of 0.98 to 0.99), so this use accepts that risk, sets each
+          district only against its own borough, and draws small samples in. The
+          ONS gives no average for the City of London, so its level comes from its
+          rents in the same sample against the other boroughs'. A hex cell with no
+          homes has no rent.
+        datasets: [ons-private-rents, ons-london-rents-by-district, hm-land-registry-price-paid, epc-domestic, os-code-point-open]
       - id: council-tax
         name: Council tax
         description: The Band D council tax of the borough.
@@ -3142,7 +3155,8 @@ datasets:
       The release page states that all content is available under the Open
       Government Licence v3.0. The ONS warns that the sample is purposive,
       leaves out Housing Benefit claimants, and should not be compared across
-      areas or periods.
+      areas or periods. The renting cost uses each district only against its
+      own borough, and spike S3 weighs what the caution means for that.
     attribution: "Source: Office for National Statistics, licensed under the Open Government Licence v3.0."
     tells:
       - The count, mean, quartiles and median of private rents in about 250 London postcode districts, for rooms, studios and one to four bedrooms
