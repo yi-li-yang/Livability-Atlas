@@ -25,6 +25,7 @@ from atlas.datasets.cities.london import (
     tfl_buses,
     tfl_journeys,
     tfl_lines,
+    tfl_stationdata,
     tfl_timetables,
 )
 from atlas.datasets.countries.gb import (
@@ -77,6 +78,7 @@ from atlas.indicators import (
     transport,
 )
 from atlas.indicators import places as place_pool
+from atlas.indicators import stations as station_ways
 from atlas.paths import CATALOGUE_DIR
 from atlas.paths import data_dir as default_data_dir
 from atlas.publish.bundle import Choice, Homes, Neighbourhoods, Travel, write_bundle
@@ -198,11 +200,20 @@ def build_region(
     columns: dict[str, Sequence[Any]] = {"service-level": service_level}
     columns.update(_crime_columns(ctx))
     columns.update(_flood_columns(cells, region.grid.resolution, data_dir))
-    columns.update(_walking_columns(network, cells, data_dir, postcodes))
+    # One table of stations, so that no two parts of the bundle can disagree on where they are.
+    stops = transport.place_stops(tfl_lines.read_stops(tfl_lines.fetch(data_dir)))
+    doors = tfl_stationdata.read_doors(tfl_stationdata.fetch(data_dir)[0])
+    nodes = [naptan.read_stations(naptan.fetch(data_dir)), tfl_stationdata.entrances(doors)]
+    ways = station_ways.ways_in(
+        pd.DataFrame(stops[stops["kind"] == "rail"]),
+        pd.DataFrame(pd.concat(nodes, ignore_index=True)),
+    )
+    columns.update(_walking_columns(network, cells, data_dir, postcodes, stops, ways))
     columns.update(_amenity_columns(region_id, network, cells, data_dir))
-    travel_columns, travel = _travel(region, network, cells, data_dir, postcodes)
+    travel_columns, travel = _travel(region, network, cells, data_dir, postcodes, ways)
     columns.update(travel_columns)
     ctx.travel = travel
+    ctx.ways = ways
     columns.update(_noise_columns(cells, region.grid.resolution, data_dir, postcodes))
     columns.update(_housing_columns(region_id, cells, data_dir))
     columns.update(_price_columns(region_id, cells, data_dir, region.grid.resolution, postcodes))
@@ -311,6 +322,7 @@ def _travel(
     cells: list[str],
     data_dir: Path,
     postcodes: pd.DataFrame,
+    ways: pd.DataFrame,
 ) -> tuple[dict[str, Sequence[Any]], Travel | None]:
     """Travel time to places: the mean over the region's default places (D09) of the quickest
     door-to-door time by public transport on a weekday morning. The Journey Planner is asked for
@@ -341,8 +353,11 @@ def _travel(
                 columns=["stop", "Latitude", "Longitude"],
             )
         )
-        legs = (stops, station_access.bus_to_station(stops, buses.rides, buses.headways, stations))
-    access = station_access.cell_access(network, stations, cells, buses=legs)
+        by_bus = station_access.bus_to_station(
+            stops, buses.rides, buses.headways, stations, ways=ways
+        )
+        legs = (stops, by_bus)
+    access = station_access.cell_access(network, stations, cells, buses=legs, ways=ways)
     minutes = transport.travel_minutes(access, stations, times, cells)
     columns: dict[str, Sequence[Any]] = {
         "travel-time-to-places": [None if pd.isna(v) else float(v) for v in minutes]
@@ -579,13 +594,18 @@ def _amenity_columns(
 
 
 def _walking_columns(
-    network: walking.Network, cells: list[str], data_dir: Path, postcodes: pd.DataFrame
+    network: walking.Network,
+    cells: list[str],
+    data_dir: Path,
+    postcodes: pd.DataFrame,
+    stops: pd.DataFrame,
+    ways: pd.DataFrame,
 ) -> dict[str, Sequence[Any]]:
     """The indicators that are walks along streets (spike S6): minutes to the nearest station,
     school, GP practice and way into a park; the patients per GP, the rail lines and the bus routes
-    within a walk, and the fare zone of the nearest station."""
-    stations = naptan.read_stations(naptan.fetch(data_dir))
-    minutes = transport.station_minutes(network, stations, cells)
+    within a walk, and the fare zone of the nearest station. `stops` has the lines at each stop
+    and `ways` the ways into each station (`stations.ways_in`)."""
+    minutes = transport.station_minutes(network, ways, cells)
     columns: dict[str, Sequence[Any]] = {
         "station-proximity": [None if pd.isna(m) else float(m) for m in minutes]
     }
@@ -611,13 +631,12 @@ def _walking_columns(
         cells,
     )
     columns["gp-list-size"] = [None if pd.isna(v) else float(v) for v in ratio]
-    stops = transport.place_stops(tfl_lines.read_stops(tfl_lines.fetch(data_dir)))
-    for indicator, kind, minutes in (
-        ("rail-lines-nearby", "rail", 12),
-        ("bus-routes-nearby", "bus", 8),
+    for indicator, kind, walk, doors in (
+        ("rail-lines-nearby", "rail", transport.LINES_WALK, ways),
+        ("bus-routes-nearby", "bus", 8, None),
     ):
         of_kind = pd.DataFrame(stops[stops["kind"] == kind])
-        found = transport.lines_within_a_walk(network, of_kind, cells, minutes)
+        found = transport.lines_within_a_walk(network, of_kind, cells, walk, ways=doors)
         columns[indicator] = [int(n) for n in found]
     zones = transport.fare_zones(pd.DataFrame(stops[stops["kind"] == "rail"]), cells)
     columns["travel-cost"] = [None if pd.isna(z) else str(z) for z in zones]

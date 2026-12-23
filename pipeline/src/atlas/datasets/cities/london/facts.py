@@ -48,6 +48,7 @@ PLACES = {
     "Heathrow": (51.4700, -0.4543),
     "Richmond": (51.4613, -0.3037),
     "Stratford": (51.5416, -0.0034),
+    "Barking Riverside": (51.5192, 0.1163),
 }
 
 FACTS = Facts()
@@ -227,6 +228,20 @@ def station_walk(cells: Cells) -> str:
     expect(walk["Bank"] < 6 < walk["Chingford"], f"walks {walk}")
     expect(walk["Soho"] < 8, f"Soho is {walk['Soho']:.1f} minutes from a station")
     return ", ".join(f"{p} {number(m)} minutes" for p, m in walk.items())
+
+
+@FACTS.add(
+    "Barking Riverside, open since 2022, is a short walk from its own station and line",
+    needs=("station_proximity", "rail_lines_nearby"),
+)
+def barking_riverside(cells: Cells) -> str:
+    # NaPTAN has no longitude or latitude for the station, so the bundles before its
+    # easting and northing were read gave its cell a walk of 39 minutes to another one.
+    walk = cells.at("Barking Riverside", "station_proximity")
+    lines = cells.at("Barking Riverside", "rail_lines_nearby")
+    expect(walk < 8, f"its cell is {walk:.1f} minutes from a station")
+    expect(lines >= 1, "no line is near its cell")
+    return f"{number(walk)} minutes, {lines:.0f} line"
 
 
 @FACTS.add("Most of London is within a 30-minute walk of a station", needs=("station_proximity",))
