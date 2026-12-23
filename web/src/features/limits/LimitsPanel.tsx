@@ -6,23 +6,29 @@ import {
   describeLimit,
   type Limitable,
   limitableIndicators,
+  parseNumber,
   rangeOf,
   withLimit,
   withoutLimit,
 } from "./limits";
 
+const wholeNumber = new Intl.NumberFormat("en-GB");
+
 /**
- * The hard limits: must-have rules on a measured indicator. A hex cell that fails one is greyed out
- * and not ranked. The user adds a rule by choosing an indicator and what it must be: at most or at
+ * The hard limits: must-have rules on a measured indicator. A hex cell that fails one, or has no
+ * data to check it, is greyed out and not ranked; each limit says how many it could not check. The user adds a rule by choosing an indicator and what it must be: at most or at
  * least a number, or one of a list of categories.
  */
 export function LimitsPanel({
   bundle,
   profile,
+  unchecked = [],
   onChange,
 }: {
   bundle: Bundle;
   profile: Profile;
+  /** For each limit of the profile, how many hex cells have no data to check it. */
+  unchecked?: readonly number[];
   onChange: (profile: Profile) => void;
 }) {
   const choices = useMemo(() => limitableIndicators(bundle), [bundle]);
@@ -35,16 +41,25 @@ export function LimitsPanel({
     <section aria-label="Hard limits" className="space-y-2 text-sm">
       <h2 className="group-label">Hard limits</h2>
       <p className="text-xs text-muted">
-        Hex cells that fail a limit are greyed out and not ranked.
+        Only hex cells known to meet every limit are ranked. The rest are greyed
+        out.
       </p>
       {limits.length > 0 && (
         <ul className="space-y-1">
-          {limits.map((limit) => (
+          {limits.map((limit, i) => (
             <li
               key={limit.indicator}
               className="flex items-start justify-between gap-2"
             >
-              <span>{describeLimit(limit, named(limit))}</span>
+              <span>
+                {describeLimit(limit, named(limit))}
+                {unchecked[i] > 0 && (
+                  <span className="block text-xs text-muted">
+                    No data to check: {wholeNumber.format(unchecked[i])} hex{" "}
+                    {unchecked[i] === 1 ? "cell" : "cells"}
+                  </span>
+                )}
+              </span>
               <button
                 type="button"
                 className="shrink-0 underline"
@@ -103,17 +118,15 @@ function AddLimit({
   );
   if (!chosen) return null;
 
-  const number = Number(text);
-  const valid =
-    chosen.kind === "number"
-      ? text.trim() !== "" && Number.isFinite(number)
-      : picked.length > 0;
+  const number = parseNumber(text);
+  const unread = text.trim() !== "" && number === null;
+  const valid = chosen.kind === "number" ? number !== null : picked.length > 0;
   const unit = chosen.indicator.unit;
   const submit = () => {
     if (!valid) return;
     const indicator = chosen.indicator.id;
     if (chosen.kind === "category") onAdd({ indicator, in: picked });
-    else
+    else if (number !== null)
       onAdd(
         kind === "max"
           ? { indicator, max: number }
@@ -171,9 +184,20 @@ function AddLimit({
               inputMode="decimal"
               className="mt-1 w-full border border-edge p-1"
               value={text}
+              aria-invalid={unread}
+              aria-describedby={unread ? `${field}-unread` : undefined}
               onChange={(event) => setText(event.target.value)}
             />
           </label>
+          {unread && (
+            <p
+              id={`${field}-unread`}
+              role="status"
+              className="text-xs font-medium text-ink"
+            >
+              Type a number on its own, such as 1500 or 1,500.
+            </p>
+          )}
           {range && (
             <p className="text-xs text-muted">
               Across the region: {formatValue(range.min, unit)} to{" "}

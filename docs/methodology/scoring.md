@@ -169,8 +169,8 @@ s_n = \exp\left(\frac{\sum_{c \in A(n)} w_c \, \ln \max(s_c,\, \varepsilon)}{\su
 ## 6. Hard limits
 
 - A hard limit is a must-have rule on the raw value of a measured indicator, or on its category: at most a number (`max`), at least a number (`min`), in a list of categories (`in`), or not in one (`not_in`). Rent no higher than the user's cap is a `max`, and flood risk not "high" is a `not_in`. A value that meets a number exactly passes.
-- Hard limits apply before scoring. A hex cell that fails one is excluded: shown grey and not ranked. It still has a score, which its detail view can show.
-- A hex cell that lacks the data a hard limit needs is kept, and flagged "could not check" for that limit. Only a failed limit excludes a hex cell.
+- Hard limits apply before scoring. A hex cell counts only if it is known to meet every one. One that fails a limit is excluded: shown grey and not ranked. It still has a score, which its detail view can show.
+- A hex cell that lacks the data a hard limit needs could not be checked against it, and is excluded too. A hard limit is a must-have, so a place that is not known to meet it must not be offered as one that does. The interface keeps the two apart: a failed limit reads "Left out", and a limit that could not be checked reads "No data to check", with a count. Where a hex cell fails one limit and could not be checked against another, it has failed.
 
 ## 7. Missing data and data coverage
 
@@ -273,7 +273,7 @@ Status: done in step 0.5. `shared/fixtures/scoring/` holds one JSON file for eac
 | `hard_limits` | Each has an `id`, an `indicator` (a measured indicator's `id`), and one of `max`, `min`, `in` or `not_in` |
 | `expected.score` | The livability score, 0 to 100 and unrounded, or `null` when no factor is active |
 | `expected.coverage`, `low_coverage` | Data coverage $D$ (section 7), and whether it is under 0.7 |
-| `expected.excluded`, `limits` | Whether a failed hard limit excludes the hex cell, and each limit as `pass`, `fail` or `could_not_check` |
+| `expected.excluded`, `limits` | Whether the hard limits exclude the hex cell (any result but `pass`), and each limit as `pass`, `fail` or `could_not_check` |
 | `expected.nodes` | For every node: `score`, `share` ($P$), `effective_share` ($E$) and `contribution` ($C$), each `null` where the node has none |
 
 The interface rounds the livability score to a whole number for display, and ranks on the unrounded score.
@@ -297,7 +297,7 @@ The interface rounds the livability score to a whole number for display, and ran
 | `no-score` | With no active factor the hex cell has no livability score |
 | `weights-are-relative` | Children weighted 2 and 2 split a parent like 5 and 5 |
 | `nested-contributions` | Three levels, with contributions that add up at each |
-| `hard-limit-fail`, `hard-limit-pass`, `hard-limit-could-not-check` | Failed, passed, exactly met and unchecked limits |
+| `hard-limit-fail`, `hard-limit-pass`, `hard-limit-could-not-check` | Failed, passed, exactly met and unchecked limits: all but a pass exclude the hex cell |
 | `zero-is-data` | A zero or the lowest band is scored, and an absent value is missing |
 
 A change to the method changes the fixtures in the same pull request, and both engines are run against them in CI.

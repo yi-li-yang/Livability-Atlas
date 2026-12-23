@@ -85,8 +85,11 @@ export interface Explanation {
   factors: FactorLine[];
   /** The user's hard limits and the cell's result on each, in order. */
   limits: LimitLine[];
-  /** Whether a failed hard limit leaves the cell out: greyed on the map and not ranked. */
-  excluded: boolean;
+  /**
+   * Why the hard limits leave the cell out, greyed on the map and not ranked: it fails one, or it
+   * fails none but there is no data to check one. Null where it meets them all.
+   */
+  leftOut: "failed" | "unchecked" | null;
   /** The two best-scoring top-level factors, where they score above the middle. */
   strengths: FactorLine[];
   /** The worst-scoring top-level factor, where it scores below the middle. */
@@ -191,7 +194,11 @@ export function explainCell(
     fewHomes: fewHomes(bundle)[cellIndex] === 1,
     lowCoverage: result.low_coverage,
     limits,
-    excluded: limits.some((l) => l.result === "fail"),
+    leftOut: limits.some((l) => l.result === "fail")
+      ? "failed"
+      : limits.some((l) => l.result === "could_not_check")
+        ? "unchecked"
+        : null,
     factors,
     strengths: scored.filter((f) => f.score > MIDDLE).slice(0, 2),
     weakness:

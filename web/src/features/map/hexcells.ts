@@ -26,7 +26,7 @@ export function toHexCells(bundle: Bundle): HexCell[] {
 /**
  * The colour of each cell, in the order of the cells, from livability scores of 0 to 100 (NaN: no
  * score). A cell with few or no homes (`few` is 1) has no fill, so that the map shows through. A
- * cell that a hard limit leaves out (`excluded` is 1) is grey, whatever its score.
+ * cell that a hard limit leaves out (`excluded` is not 0) is grey, whatever its score.
  */
 export function cellColours(
   scores: Float64Array,

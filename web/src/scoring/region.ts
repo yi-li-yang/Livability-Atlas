@@ -364,6 +364,14 @@ function checkValue(limit: Limit, value: Value | undefined): LimitResult {
   return limit.in.includes(String(value)) ? "pass" : "fail";
 }
 
+/** The values a limit is checked against, or undefined where the bundle has none for it. */
+function valuesFor(bundle: Bundle, limit: Limit): readonly Value[] | undefined {
+  const indicator = indicatorOf(bundle, limit.indicator);
+  return indicator && !indicator.options
+    ? bundle.columns[indicator.column]
+    : undefined;
+}
+
 /** The result of each limit in one cell, in the order of the limits. A limit on an indicator that
  * the bundle does not have could not be checked. */
 export function limitResultsFor(
@@ -371,46 +379,48 @@ export function limitResultsFor(
   limits: readonly Limit[],
   cellIndex: number,
 ): { limit: Limit; result: LimitResult }[] {
-  return limits.map((limit) => {
-    const indicator = indicatorOf(bundle, limit.indicator);
-    const value =
-      indicator && !indicator.options
-        ? bundle.columns[indicator.column][cellIndex]
-        : undefined;
-    return { limit, result: checkValue(limit, value) };
-  });
+  return limits.map((limit) => ({
+    limit,
+    result: checkValue(limit, valuesFor(bundle, limit)?.[cellIndex]),
+  }));
 }
+
+/** Why a cell is left out, in what `excludedCells` returns; 0 is a cell that meets every limit. */
+export const FAILED = 1;
+export const UNCHECKED = 2;
 
 /**
- * Which cells the limits leave out (1) and which they keep (0), over the whole region. A cell is
- * left out if it fails any one limit. A cell that lacks the data a limit needs is kept: only a
- * failed limit excludes. `unchecked` is 1 where a kept cell could not be checked against some limit.
+ * Which cells the limits leave out, over the whole region, and why. A limit is a must-have, so a
+ * cell counts (0) only where it is known to meet every one. It is `FAILED` if it fails any one
+ * limit, and `UNCHECKED` if it fails none but lacks the data to check some limit.
  */
-export function checkLimits(
+export function excludedCells(
   bundle: Bundle,
   limits: readonly Limit[],
-): { excluded: Uint8Array; unchecked: Uint8Array } {
-  const size = bundle.cells.length;
-  const excluded = new Uint8Array(size);
-  const unchecked = new Uint8Array(size);
+): Uint8Array {
+  const excluded = new Uint8Array(bundle.cells.length);
   for (const limit of limits) {
-    const indicator = indicatorOf(bundle, limit.indicator);
-    const values =
-      indicator && !indicator.options
-        ? bundle.columns[indicator.column]
-        : undefined;
-    for (let i = 0; i < size; i++) {
+    const values = valuesFor(bundle, limit);
+    for (let i = 0; i < excluded.length; i++) {
       const result = checkValue(limit, values?.[i]);
-      if (result === "fail") excluded[i] = 1;
-      else if (result === "could_not_check") unchecked[i] = 1;
+      if (result === "fail") excluded[i] = FAILED;
+      else if (result === "could_not_check") excluded[i] ||= UNCHECKED;
     }
   }
-  for (let i = 0; i < size; i++) if (excluded[i]) unchecked[i] = 0;
-  return { excluded, unchecked };
+  return excluded;
 }
 
-/** The cells that the limits leave out: 1 where excluded. */
-export const excludedCells = (
+/** For each limit, in order, how many of the cells that count have no data to check it. */
+export function uncheckedCounts(
   bundle: Bundle,
   limits: readonly Limit[],
-): Uint8Array => checkLimits(bundle, limits).excluded;
+  counts: (cellIndex: number) => boolean,
+): number[] {
+  return limits.map((limit) => {
+    const values = valuesFor(bundle, limit);
+    return bundle.cells.filter(
+      (_, i) =>
+        checkValue(limit, values?.[i]) === "could_not_check" && counts(i),
+    ).length;
+  });
+}

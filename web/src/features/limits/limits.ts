@@ -19,6 +19,16 @@ export function describeLimit(
   return `${name}: only ${unit ? `${unit} ` : ""}${values}`;
 }
 
+/**
+ * The number in what a person typed, such as "450,000" or "£450,000", or null where it is not
+ * plainly one number. A comma counts only between groups of three digits: "4,5" could be 4.5 or 45.
+ */
+export function parseNumber(text: string): number | null {
+  const bare = text.replace(/[\s£]/g, "").replace("−", "-");
+  const plain = /^-?(\d+|\d{1,3}(,\d{3})+)?(\.\d+)?$/.test(bare);
+  return plain && /\d/.test(bare) ? Number(bare.replaceAll(",", "")) : null;
+}
+
 /** An indicator that a limit can be set on, and what kind of value it holds. */
 export interface Limitable {
   indicator: ManifestIndicator;
