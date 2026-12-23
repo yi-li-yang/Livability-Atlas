@@ -33,6 +33,20 @@ What would change a choice of home most, first things first. Status: `building`,
 | 7 | The balance of the essentials: weigh by influence, so that safety moves the map. After 3 and 4, on the new bundle, since both change it. Changes D14 | owner, after the evidence |
 | 8 | Measures that say the same thing share their weight, so that "Everything, equally" is not a map of centrality | owner, after the evidence |
 
+**Where each piece stood when the session's quota ran out (2026-12-23, late evening).** The branches without a pull request exist only on the owner's Windows computer, in `.claude/worktrees/`.
+
+| Piece | Branch | State | To do |
+| --- | --- | --- | --- |
+| 5 | `feat/primary-results` | [#173](https://github.com/yi-li-yang/Livability-Atlas/pull/173), draft; checked independently, the five faults fixed, the fixes not checked again | the joint build |
+| 2 | `fix/station-entrances` | built, committed | its independent check was cut off: run it again. Doubt: walks up to 4.6 minutes too short at East Acton, since a station's own point counts beside its entrances |
+| 4 | `feat/park-size` | built, committed | an independent check. The ranking is sensitive to what "large" means (20 ha now) |
+| 3 | `feat/local-rent` | built; checked independently: error 6.5% to about 4%, with whole boroughs held out | 3 files not committed. Missing prices now fill from nearby cells; still to do: the exponent by nested tuning, the wording of the ONS caution, the error shown to the user |
+| 6 | `feat/home-types` | built, committed; the data checked independently | wait for the next row; say "typical price", never a budget |
+| new | `fix/unchecked-limits` | in progress, nothing committed (42 files) | a hard limit keeps a cell with no data, so "a house at most £600k" puts cells with no house price on top. They must not be ranked, and must be named "No data to check". The phone's short view does not say so yet |
+| 1 | `feat/planned-sites` | 8 commits, not finished; a full build was running | the builder never reported: read the branch against its spec, then an independent check |
+
+Then: one joint build of all branches, known facts, a look at the map, and each pull request marked ready. A build of `main` alone passed on this computer (`0d8d411123a7`), so the comparison has a base.
+
 For the owner:
 
 1. **Publish a bundle with the new Groceries and the known places:** on GitHub, Actions → Data refresh → Run workflow, with "accept_changes" ticked. Until then the site has the new app with the old bundle, so Groceries is still the walk to the nearest shop and "Places you may know" does not show (the old manifest has no `known_places`). Without it, the refresh of 1 January fails its change check, because `groceries` is gone and two measures are new.
