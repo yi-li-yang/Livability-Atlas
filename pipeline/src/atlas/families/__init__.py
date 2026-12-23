@@ -35,6 +35,7 @@ from atlas.catalogue.models import Region
 from atlas.datasets.countries.gb import (
     bres,
     census_residents,
+    code_point,
     epc,
     ons_lsoa,
     ons_msoa,
@@ -74,21 +75,24 @@ class Context:
         east, north = self.postcodes["Easting"], self.postcodes["Northing"]
         return self.postcodes.loc[(east >= x0) & (east <= x1) & (north >= y0) & (north <= y1)]
 
+    def located(self, rows: pd.DataFrame) -> pd.DataFrame:
+        """The rows whose `postcode` is inside the region's reach, with the `cell` that holds the
+        postcode's centre."""
+        inside = self.postcodes_inside()
+        where = inside.reindex(pd.Index([code_point.normalise(p) for p in rows["postcode"]]))
+        easting = where["Easting"].to_numpy(dtype=float)
+        northing = where["Northing"].to_numpy(dtype=float)
+        known = ~np.isnan(easting)
+        located = rows.loc[known].reset_index(drop=True)
+        located["cell"] = cells_at_bng(easting[known], northing[known], self.resolution)
+        return located
+
     @cached_property
     def homes(self) -> pd.DataFrame:
         """The region's homes with an energy certificate, one row each (see `epc.read_stock`), with
         the `cell` that holds their postcode's centre."""
         inside = self.postcodes_inside()
-        homes = epc.stock(self.data_dir, self.region_id, set(inside.index))
-        where = inside.reindex(pd.Index(homes["postcode"]))
-        known = where["Easting"].notna().to_numpy()
-        homes = homes.loc[known].reset_index(drop=True)
-        homes["cell"] = cells_at_bng(
-            where["Easting"].to_numpy(dtype=float)[known],
-            where["Northing"].to_numpy(dtype=float)[known],
-            self.resolution,
-        )
-        return homes
+        return self.located(epc.stock(self.data_dir, self.region_id, set(inside.index)))
 
     @cached_property
     def residents(self) -> pd.Series:
