@@ -30,8 +30,8 @@ What would change a choice of home most, first things first. Status: `building`,
 | 4 | Green space that tells a large park from a small field | in review |
 | 5 | Schools a family can choose from: primary results (key stage 2) and the nearest schools by name | in review; schools by name: next |
 | 6 | The homes themselves: houses or flats, size, and what a typical one costs, from the energy certificates and sales already on disk | in review |
-| 7 | The balance of the essentials: weigh by influence, so that safety moves the map. After 3 and 4, on the new bundle, since both change it. Changes D14 | owner, after the evidence |
-| 8 | Measures that say the same thing share their weight, so that "Everything, equally" is not a map of centrality | owner, after the evidence |
+| 7 | The balance of the essentials: weigh by influence, so that safety moves the map. After 3 and 4, on the new bundle, since both change it. Changes D14 | owner: the evidence is ready |
+| 8 | Measures that say the same thing share their weight, so that "Everything, equally" is not a map of centrality | owner: the evidence is ready |
 
 **Where each piece stands (2026-12-24, 07:00).** Each has its own draft pull request, which explains it. They touch the same files, so merging them one by one would conflict: the owner gets one joint pull request, from the branch that was built and looked at as a whole.
 
@@ -47,11 +47,11 @@ What would change a choice of home most, first things first. Status: `building`,
 
 All were checked by an agent that took no part. The last fixes of #173, #174, #175, #176 and #177 were not checked again by one; the joint build and its tests cover them in part.
 
-**The joint branch** `build/joint-2026-12` (local, in `.claude/worktrees/joint`) holds all of them. The numbers below are from before piece 1 went in; the last full build started on 2026-12-24 at about 07:55 (log: `data/build-joint3-dec.log`). Merging found one real clash: the parks and the hard limits both changed how an old link's limits are read. Fixed there. Its full build `89e6f748de47` passed: 100 checks, 2 warnings, 0 failed, and every known fact but the two on air quality, which a public build leaves out. 128 end-to-end tests pass, and the map, a filtered map, an opened cell and a phone's view look right.
+**The joint branch** `build/joint-2026-12` holds all of them, and is one pull request for the owner. Merging found one real clash: the parks and the hard limits both changed how an old link's limits are read. Fixed there. Its last full build, `c9f93fc7afd9`, passed: 102 checks, 1 warning (the planning records have no stated licence), 0 failed, and every known fact but the two on air quality, which a public build leaves out. Looking at the map then found two small faults, fixed there too: the page had a scroll bar of its own, and hex cells without data had no key in the legend.
 
-What the joint build does to the start's score, against `main` (`0d8d411123a7`): 636 of the top 1,000 cells stay. The Barbican goes from rank 152 to 8,184, Chiswick from 118 to 850, Peckham from 8,550 to 2,929. Green space falls from 41% of the score's variance to 25%, and **groceries rises from 33% to 41%**, which is the evidence that piece 7 waited for. "Everything, equally" hardly moves (955 of 1,000 stay).
+What it does to the start's score, against `main` (`0d8d411123a7`): 636 of the top 1,000 cells stay. The Barbican goes from rank 152 to 8,184, Chiswick from 118 to 850, Peckham from 8,550 to 2,929. In "Everything, equally" 909 of 1,000 stay.
 
-Next: read the last full build, look at the map, open the joint pull request, then the evidence for 7 and 8 and one page with only the owner's decisions.
+**Pieces 7 and 8:** the evidence is in one [note](specs/2026-12-24-balance-of-the-start.md). 7: rent at 4 and safety at 5 would give the five essentials about the same influence; now groceries has 41% and safety 1%. 8: no change is recommended.
 
 For the owner:
 
@@ -103,6 +103,12 @@ Status: `todo`, `in progress`, `PR open`, `merged`, `deferred`. **Order of work 
 | 5 | Across-cities scale: global-tier baseline, Governance and rights, country adapters | not planned (London only, D27) | |
 
 ## Log
+
+### 2026-12-24
+
+- **Seven pieces, one joint build.** Primary school results, hard limits that rank only places known to meet them, houses and typical prices, a rent for each hex cell, station entrances, large parks, and what is going to be built. Each was built by one agent and checked by another; the checks found real faults in every piece, and all that would mislead are fixed. The planned homes took two rounds: the second check still found Canada Water at half its size and Springfield Hospital missing.
+- **Not checked by a second agent:** the last fixes of each piece. The full build, the known facts, 467 unit and 134 end-to-end tests of the app and a look at the map cover them in part.
+- **The balance of the start** was measured, not changed.
 
 ### 2026-12-23
 
