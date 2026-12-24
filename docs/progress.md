@@ -28,7 +28,7 @@ What would change a choice of home most, first things first. Status: `building`,
 | 2 | The walk to a station from its real entrances, and a check that the bundle's two views of stations agree | in review |
 | 3 | Rent finer than the borough, as a labelled estimate if it beats the borough's average, and a value for the City | in review |
 | 4 | Green space that tells a large park from a small field | in review |
-| 5 | Schools a family can choose from: primary results (key stage 2) and the nearest schools by name | in review; schools by name: next |
+| 5 | Schools a family can choose from: primary results (key stage 2) and the nearest schools by name | in review |
 | 6 | The homes themselves: houses or flats, size, and what a typical one costs, from the energy certificates and sales already on disk | in review |
 | 7 | The balance of the essentials: weigh by influence, so that safety moves the map. After 3 and 4, on the new bundle, since both change it. Changes D14 | owner: the evidence is ready |
 | 8 | Measures that say the same thing share their weight, so that "Everything, equally" is not a map of centrality | owner: the evidence is ready |
@@ -37,7 +37,7 @@ What would change a choice of home most, first things first. Status: `building`,
 
 | Piece | Branch | State |
 | --- | --- | --- |
-| 5 | `feat/primary-results` | [#173](https://github.com/yi-li-yang/Livability-Atlas/pull/173). The nearest schools by name are still to do |
+| 5 | `feat/primary-results` | [#173](https://github.com/yi-li-yang/Livability-Atlas/pull/173). The nearest schools by name are a branch on top of the joint one, `feat/nearest-schools` ([spec](specs/2026-12-24-nearest-schools.md)): checked by an agent that took no part, and its three faults of weight are fixed |
 | new | `fix/unchecked-limits` | [#174](https://github.com/yi-li-yang/Livability-Atlas/pull/174): a hard limit ranks only places known to meet it. A change of rule, so the owner's yes |
 | 6 | `feat/home-types` | [#175](https://github.com/yi-li-yang/Livability-Atlas/pull/175), on top of #174 |
 | 3 | `feat/local-rent` | [#176](https://github.com/yi-li-yang/Livability-Atlas/pull/176) |
@@ -50,6 +50,8 @@ All were checked by an agent that took no part. The last fixes of #173, #174, #1
 **The joint branch** `build/joint-2026-12` holds all of them, and is one pull request for the owner: [#180](https://github.com/yi-li-yang/Livability-Atlas/pull/180). Merging found one real clash: the parks and the hard limits both changed how an old link's limits are read. Fixed there. Its last full build, `c9f93fc7afd9`, passed: 102 checks, 1 warning (the planning records have no stated licence), 0 failed, and every known fact but the two on air quality, which a public build leaves out. Looking at the map then found two small faults, fixed there too: the page had a scroll bar of its own, and hex cells without data had no key in the legend.
 
 What it does to the start's score, against `main` (`0d8d411123a7`): 636 of the top 1,000 cells stay. The Barbican goes from rank 152 to 8,184, Chiswick from 118 to 850, Peckham from 8,550 to 2,929. In "Everything, equally" 909 of 1,000 stay.
+
+**The build with the schools by name**, `28accd232d31`, passed: 106 checks, 1 warning, 0 failed, and no known fact failed. Against `c9f93fc7afd9` only the homes to come nearby changed, by the last two small fixes to the planned sites, which that build did not have.
 
 **Pieces 7 and 8:** the evidence is in one [note](specs/2026-12-24-balance-of-the-start.md). 7: rent at 4 and safety at 5 would give the five essentials about the same influence; now groceries has 41% and safety 1%. 8: no change is recommended.
 
