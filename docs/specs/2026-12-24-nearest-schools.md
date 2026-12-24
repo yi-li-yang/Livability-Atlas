@@ -11,7 +11,7 @@ The reasons give a family a walk and an average: "Primary school results: 79". T
 Open "Education", then "Primary school" or "Secondary school" in the reasons. Under the measures is a list, nearest first:
 
 > **Dulwich Hamlet Junior School**, 4 min walk
-> 80% of pupils reached the expected standard at 11, 2023/24 to 2025/26 (80% in 2025/26)
+> 80% of pupils reached the expected standard in reading, writing and maths at 11, 2023/24 to 2025/26 (80% in 2025/26)
 > Ages 7 to 11
 
 - **Only inside its own factor.** A factor with no weight has no line in the reasons, so a user who does not count schools never meets the list, and the app does not load it. Two clicks deep is right for detail that explains a number (interface.md).
@@ -36,25 +36,39 @@ The list has only schools that the average reads: within a 25-minute walk for pr
 
 ## Which result
 
-- **Primary: three years together**, as the average uses, because one year of a small school moves by chance. The Department publishes the same three-year figure on its own page. The latest year is beside it, since a school can change: Emmanuel Community School in Walthamstow has 45% over three years and 67% in 2025/26.
+- **Primary: three years together**, as the average uses, because one year of a small school moves by chance. The Department publishes the same three-year figure on its own page. The latest year is beside it, since a school can change: Emmanuel Community School in Walthamstow has 45% over three years and 67% in 2025/26. Where a year between two others has no figure, the years are named one by one ("2023/24 and 2025/26"), never as a range.
 - **Secondary: Attainment 8 for 2024/25**, the last final year and the one in the average. The Department's page already shows 2025/26 figures that are not final, so the year is always written.
 
 ## Schools without a result
 
-Of 1,869 primary schools within reach, 118 have none; of 567 secondary schools, 8.
+Of 1,871 primary schools named for a hex cell with homes, 118 have none; of 552 secondary schools, 8.
 
 | School | What the list says |
 | --- | --- |
 | Infant school (106) | "No result: its pupils leave at 7, before the tests at 11" |
-| Others (12 primary, 8 secondary), mostly opened or formed again since 2020 | "No result published", and "In its present form since September 2024" where the register has the date |
+| Others (12 primary, 8 secondary), mostly opened or formed again since 2020 | "No final result for 2024/25" (primary: "for 2023/24 to 2025/26"), and "In its present form since September 2024" where the register has the date |
 
 The reason is given only where the register proves it: the age at which pupils leave. For the others the words state two facts and link neither to the other.
 
+The words do not say that nothing is published. A secondary school may have a provisional result for 2025/26 on its official page, and in our own file: Ark Soane 63.7, North Brent 51.8, London Nautical 42. We do not show it, because the others' figures are final and of another year. The 12 primary schools have no figure in any of the three years, in the file or on their pages.
+
+A school that the register calls "Open, but proposed to close" has the day under its name: "Proposed to close on 31 December 2026" (Garden Suburb Junior).
+
 Junior schools show as any other, with their ages. What narrows who can go to a school comes from the register: one sex, a faith, or "selects pupils by ability" (24 grammar schools). Special and private schools are left out, as in the average, and the list says so.
+
+## Walks to schools outside London
+
+The street network ends soon after London does. A walk to a school beyond it follows the streets to the nearest one that we have, and then a straight line. Every London school is within 137 m of a street; of the 167 schools outside London, 146 are more than 150 m from one. **The walks to those 146 are marked: "about 33 min walk"**, with a line that says that we have no street map there and that the walk can be much longer.
+
+- **Why not "at least 33 min"?** It would often be untrue. On 45 such walks, the public OpenStreetMap foot routing gave a median 1.09 times our figure and up to 1.43 times, but 9 of the 45 were shorter, the shortest 0.67 times: a walk can cross the edge where our last street does not. An independent check found longer cases still, such as 52 minutes for a listed 33. On 15 walks to schools beside our streets the median was 1.01.
+- **Why not more streets?** The extract that we keep is Greater London's and holds none beyond the edge. A wider one would change every measure of walking, not only the schools.
+- **How many:** 240 of the 12,300 hex cells with homes have a marked school among the first three of a phase, and 610 among all six.
+
+**The older measures share the limit, and this work does not change them** (no hex cell's value moves). The walk to the nearest school ends in such a straight line in 65 hex cells with homes (35 for primary, 41 for secondary), and 161 have such a primary school in their average of results, with a weight that comes from its walk. Secondary results use straight lines throughout, so they are not affected.
 
 ## How it is built
 
-A family of measures could already list things by name: the planned sites. That is now one idea, a **listing** (`publish/listings.py`): it names the datasets it comes from, its entry in the manifest and its tables. `write_bundle` takes any number of them, and a listing is left out unless every dataset it names may be in the build. Planned sites and schools are both listings, and no code in the bundle knows either.
+A family of measures could already list things by name: the planned sites. That is now one idea, a **listing** (`publish/listings.py`): it names the datasets it comes from, its entry in the manifest and its tables. `write_bundle` takes any number of them, and a listing is left out unless every dataset it names may be in the build. A family with a listing must name those datasets, and a listing that credits any other is an error, so a forgotten name stops the build instead of publishing. Planned sites and schools are both listings, and no code in the bundle knows either.
 
 - `schools.parquet`: 2,462 rows (a school in a phase), 62 kB.
 - `cell-schools.parquet`: 174,978 links from a hex cell to a school, with whole minutes, 526 kB.
@@ -81,7 +95,7 @@ Together they add 3% to a bundle of 19.6 MB, and only a user who counts schools 
 
 ## Limits
 
-- The Department rounds each school's yearly share to a whole percentage before we pool the years, so our three-year figure can differ from its own by one point (Dulwich Hamlet: 80% and 79%).
+- The Department rounds each school's yearly share to a whole percentage before we pool the years, so our three-year figure can differ from its own by one point (Dulwich Hamlet: 80% and 79%). Where the Department holds back a year for a small school, its own average still counts that year and ours cannot, so the difference can be larger. That is one school in reach, Downe Primary: 86% and 88%.
 - The walk starts at the middle of the hex cell, so a home at its edge can be a few minutes nearer or further.
 - A school that opened or closed since the register was downloaded is wrong until the next build.
 - Nothing is said about admission: how far away the last child offered a place lived is published by each council in its own form.

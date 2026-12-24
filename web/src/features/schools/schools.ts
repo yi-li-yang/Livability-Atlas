@@ -18,10 +18,11 @@ export interface School {
   faith: string | null;
   selective: boolean;
   result: number | null;
-  first_year: string | null;
-  last_year: string | null;
+  years: readonly string[];
   latest: number | null;
   since: string | null;
+  closes: string | null;
+  walk_estimated: boolean;
 }
 
 /** The schools nearest to each hex cell, and what finds them. */
@@ -58,10 +59,11 @@ export async function loadSchools(
       faith: textOrNull(row.faith),
       selective: Boolean(row.selective),
       result: numberOrNull(row.result),
-      first_year: textOrNull(row.first_year),
-      last_year: textOrNull(row.last_year),
+      years: (row.years as unknown[]).map(String),
       latest: numberOrNull(row.latest),
       since: textOrNull(row.since),
+      closes: textOrNull(row.closes),
+      walk_estimated: Boolean(row.walk_estimated),
     })),
     starts: runsByCell(links, bundle.cells.length),
     school: Int32Array.from(links, (link) => Number(link.school)),
@@ -88,26 +90,39 @@ export function schoolsNear(
 const TESTED_AT = 11;
 
 /**
- * A school's published result in words, with its years. Without one, only what is known: that its
- * pupils leave before the tests, or since when it is open in its present form. Never a reason that
- * the Department does not give.
+ * School years in words: "2023/24 to 2025/26" only where no year between them is missing, and else
+ * each year by name.
+ */
+export function yearsText(years: readonly string[]): string {
+  const [first, last] = [years[0], years[years.length - 1]];
+  const start = (year: string) => Number(year.slice(0, 4));
+  if (years.length > 2 && start(last) - start(first) === years.length - 1)
+    return `${first} to ${last}`;
+  return years.join(" and ");
+}
+
+/**
+ * A school's result in words, with its years. Without one, only what is known: that its pupils
+ * leave before the tests, or that the years we read have no final result, and since when it is
+ * open in its present form. Never a reason that the Department does not give, and never that
+ * nothing is published: its page shows a secondary school's newest result before it is final.
  */
 export function resultText(school: School): string {
-  const { result, first_year, last_year, latest, high_age } = school;
+  const { result, years, latest, high_age } = school;
+  const when = yearsText(years);
   if (result !== null) {
     if (school.phase === "secondary")
-      return `${result.toFixed(1)} points at GCSE (Attainment 8), ${last_year}`;
-    const share = `${Math.round(result)}% of pupils reached the expected standard at 11`;
+      return `${result.toFixed(1)} points at GCSE (Attainment 8), ${when}`;
+    const share = `${Math.round(result)}% of pupils reached the expected standard in reading, writing and maths at 11`;
     return latest === null
-      ? `${share}, ${last_year}`
-      : `${share}, ${first_year} to ${last_year} (${Math.round(latest)}% in ${last_year})`;
+      ? `${share}, ${when}`
+      : `${share}, ${when} (${Math.round(latest)}% in ${years[years.length - 1]})`;
   }
   if (school.phase === "primary" && high_age !== null && high_age < TESTED_AT)
     return `No result: its pupils leave at ${high_age}, before the tests at 11`;
   const since = monthText(school.since);
-  return since
-    ? `No result published. In its present form since ${since}`
-    : "No result published";
+  const none = `No final result for ${when}`;
+  return since ? `${none}. In its present form since ${since}` : none;
 }
 
 /** Whom a school is for, from the register: its ages, and what narrows who can go there. */

@@ -83,8 +83,7 @@ def listing(ctx: Context) -> Schools:
     primary, at_eleven, secondary, at_sixteen = _phases(ctx)
     at_eleven = at_eleven.rename(columns={"expected": "result"})
     # The score is of one year, so it has no latest year of its own.
-    at_sixteen = at_sixteen.rename(columns={"attainment8": "result", "year": "last_year"})
-    at_sixteen = at_sixteen.assign(first_year=at_sixteen["last_year"], latest=np.nan)
+    at_sixteen = at_sixteen.rename(columns={"attainment8": "result"}).assign(latest=np.nan)
 
     schools: list[School] = []
     nearest: list[tuple[int, int, float]] = []
@@ -96,17 +95,35 @@ def listing(ctx: Context) -> Schools:
         used = sorted({school for _, school, _ in found})
         position = {school: len(schools) + i for i, school in enumerate(used)}
         nearest += [(cell, position[school], minutes) for cell, school, minutes in found]
+        looked_at = sorted({year for years in results["years"].dropna() for year in years})
+        estimated = education.walk_estimated(ctx.network, places)
         schools += [
-            _school(phase, int(places["URN"].iloc[s]), details, results.iloc[s]) for s in used
+            _school(
+                phase,
+                int(places["URN"].iloc[s]),
+                details,
+                results.iloc[s],
+                looked_at,
+                bool(estimated[s]),
+            )
+            for s in used
         ]
     nearest.sort(key=lambda link: link[0])  # by cell: each phase's schools stay nearest first
     return Schools(schools, nearest, FACTORS, LISTED_FROM)
 
 
-def _school(phase: str, urn: int, details: pd.DataFrame, result: pd.Series) -> School:
+def _school(
+    phase: str,
+    urn: int,
+    details: pd.DataFrame,
+    result: pd.Series,
+    looked_at: Sequence[int],
+    walk_estimated: bool,
+) -> School:
+    """A school of the listing. One without a result has the years `looked_at` for the others."""
     about = details.loc[urn]
     known = bool(np.isfinite(result["result"]))
-    one_year = result["first_year"] == result["last_year"]
+    years = result["years"] if known else looked_at
     return School(
         urn=urn,
         phase=phase,
@@ -117,10 +134,11 @@ def _school(phase: str, urn: int, details: pd.DataFrame, result: pd.Series) -> S
         faith=about["faith"],
         selective=bool(about["selective"]),
         result=round(float(result["result"]), 1) if known else None,
-        first_year=_school_year(result["first_year"]) if known else None,
-        last_year=_school_year(result["last_year"]) if known else None,
-        latest=float(result["latest"]) if known and not one_year else None,
+        years=tuple(_school_year(year) for year in years),
+        latest=float(result["latest"]) if known and len(years) > 1 else None,
         since=None if known else about["since"],
+        closes=about["closes"],
+        walk_estimated=walk_estimated,
     )
 
 
@@ -128,9 +146,9 @@ def _whole(number: float) -> int | None:
     return None if np.isnan(number) else int(number)
 
 
-def _school_year(period: float) -> str:
+def _school_year(period: int) -> str:
     """202526 as "2025/26"."""
-    text = str(int(period))
+    text = str(period)
     return f"{text[:4]}/{text[4:]}"
 
 

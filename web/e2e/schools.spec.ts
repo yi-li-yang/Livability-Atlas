@@ -32,7 +32,7 @@ test("the primary school factor names the nearest schools, with their results", 
   await expect(items).toHaveCount(3);
   await expect(items.nth(0)).toContainText("4 min walk");
   await expect(items.nth(0)).toContainText(
-    "71% of pupils reached the expected standard at 11, 2023/24 to 2025/26 (78% in 2025/26)",
+    "71% of pupils reached the expected standard in reading, writing and maths at 11, 2023/24 to 2025/26 (78% in 2025/26)",
   );
   await expect(items.nth(1)).toContainText(
     "No result: its pupils leave at 7, before the tests at 11",
@@ -46,11 +46,21 @@ test("the primary school factor names the nearest schools, with their results", 
     "https://find-compare-schools-colleges.service.gov.uk/school/1",
   );
 
+  await expect(list).not.toContainText("It can be much longer");
   await list.getByRole("button", { name: "Show all 5" }).click();
   await expect(items).toHaveCount(5);
   await expect(items.nth(3)).toContainText(
-    "No result published. In its present form since September 2024",
+    "No final result for 2023/24 to 2025/26. In its present form since September 2024",
   );
+  // The walk to the last one is an estimate, and only a list that shows it says so.
+  await expect(items.nth(4)).toContainText("about 15 min walk");
+  await expect(items.nth(4)).toContainText(
+    "2023/24 and 2025/26 (50% in 2025/26)",
+  );
+  await expect(items.nth(4)).toContainText(
+    "Proposed to close on 31 December 2026",
+  );
+  await expect(list).toContainText("It can be much longer");
 });
 
 test("nobody who does not count education meets the schools, or loads them", async ({

@@ -193,6 +193,11 @@ class Network:
         gap, node = self._tree.query(points)
         return np.asarray(gap, dtype=float), self._main[np.asarray(node, dtype=np.int64)]
 
+    def off_the_streets(self, points: np.ndarray) -> np.ndarray:
+        """The metres in a straight line from each point to the nearest node that a walk can reach.
+        A walk crosses that gap in a straight line, so where it is long the walk is an estimate."""
+        return self._nearest(points)[0]
+
     def minutes_to_nearest(self, places: np.ndarray, origins: np.ndarray) -> np.ndarray:
         """The minutes on foot from each of `origins` to the nearest of `places` (points in metres).
 

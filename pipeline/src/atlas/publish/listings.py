@@ -124,10 +124,11 @@ class School:
     faith: str | None
     selective: bool
     result: float | None
-    first_year: str | None
-    last_year: str | None
+    years: tuple[str, ...]
     latest: float | None
     since: str | None
+    closes: str | None
+    walk_estimated: bool
 
 
 @dataclass(frozen=True)
@@ -177,10 +178,11 @@ class Schools:
             "faith": pa.string(),
             "selective": pa.bool_(),
             "result": pa.float64(),
-            "first_year": pa.string(),
-            "last_year": pa.string(),
+            "years": pa.list_(pa.string()),
             "latest": pa.float64(),
             "since": pa.string(),
+            "closes": pa.string(),
+            "walk_estimated": pa.bool_(),
         }
         links = pa.table(
             {

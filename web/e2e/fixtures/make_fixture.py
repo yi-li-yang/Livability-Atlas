@@ -43,9 +43,7 @@ OPTIONS = {
 
 def main() -> None:
     published = data_dir() / "published" / "london"
-    version = json.loads((published / "latest.json").read_text(encoding="utf-8"))[
-        "version"
-    ]
+    version = json.loads((published / "latest.json").read_text(encoding="utf-8"))["version"]
     table = pq.read_table(published / version / "cells.parquet").to_pydict()
     values = dict(zip(table["cell"], table["service_level"], strict=True))
     cells = sorted(set(h3.grid_disk(SOHO, 8)) & set(values))
@@ -53,17 +51,13 @@ def main() -> None:
     real = {
         "service-level": [values[c] for c in cells],
         "station-proximity": [table["station_proximity"][row[c]] for c in cells],
-        "travel-time-to-places": [
-            table["travel_time_to_places"][row[c]] for c in cells
-        ],
+        "travel-time-to-places": [table["travel_time_to_places"][row[c]] for c in cells],
         **{
             indicator: [table[indicator.replace("-", "_")][row[c]] for c in cells]
             for indicator in CRIME
         },
     }
-    manifest = json.loads(
-        (published / version / "manifest.json").read_text(encoding="utf-8")
-    )
+    manifest = json.loads((published / version / "manifest.json").read_text(encoding="utf-8"))
     choices = {}
     for indicator in manifest["indicators"]:
         wanted = OPTIONS.get(indicator["id"])
@@ -108,9 +102,7 @@ def main() -> None:
     fabricated = {
         # A pattern that varies from cell to cell.
         "nearest-green-space": [4 + (i * 7) % 12 for i in range(len(cells))],
-        "gp-walk": [
-            None if c in around_soho else 5 + (i * 5) % 9 for i, c in enumerate(cells)
-        ],
+        "gp-walk": [None if c in around_soho else 5 + (i * 5) % 9 for i, c in enumerate(cells)],
         "primary-schools": [float(WALKS[0])] * len(cells),
         "primary-school-results": [float(60 + (i * 3) % 20) for i in range(len(cells))],
     }
@@ -137,8 +129,8 @@ WALKS = (4, 7, 9, 12, 15)
 
 def _schools(cell_count: int) -> Schools:
     """Five invented primary schools: one with three years of results, one whose pupils leave before
-    the tests, one with a single year, one too new to have any, and one more, so that the reasons
-    cut the list short."""
+    the tests, one with a single year, one too new to have any, and one that is proposed to close,
+    lacks a year and is off the streets, so that the reasons cut the list short."""
 
     def school(n: int, name: str, **what) -> School:
         fields = {
@@ -148,22 +140,35 @@ def _schools(cell_count: int) -> Schools:
             "faith": None,
             "selective": False,
             "result": None,
-            "first_year": None,
-            "last_year": None,
+            "years": ("2023/24", "2024/25", "2025/26"),
             "latest": None,
             "since": None,
+            "closes": None,
+            "walk_estimated": False,
         }
         return School(urn=n, phase="primary", name=name, **{**fields, **what})
 
-    three_years = {"first_year": "2023/24", "last_year": "2025/26"}
-    one_year = {"first_year": "2025/26", "last_year": "2025/26"}
     return Schools(
         schools=[
-            school(1, "Example Primary School", result=71.4, latest=78.0, **three_years),
+            school(1, "Example Primary School", result=71.4, latest=78.0),
             school(2, "Example Infant School", high_age=7),
-            school(3, "Example Church School", faith="Church of England", result=64.0, **one_year),
+            school(
+                3,
+                "Example Church School",
+                faith="Church of England",
+                result=64.0,
+                years=("2025/26",),
+            ),
             school(4, "Example New School", since="2024-09"),
-            school(5, "Example Park School", result=55.0, latest=50.0, **three_years),
+            school(
+                5,
+                "Example Park School",
+                result=55.0,
+                years=("2023/24", "2025/26"),
+                latest=50.0,
+                closes="2026-12-31",
+                walk_estimated=True,
+            ),
         ],
         nearest=[(c, s, float(m)) for c in range(cell_count) for s, m in enumerate(WALKS)],
         factors={"primary": "primary-education"},
@@ -176,9 +181,7 @@ def _planned() -> PlannedSites:
     whose homes nobody counted, and enough of them near the middle that a hex cell's reasons cut the
     list short. The records of one invented council are old, the City of London's."""
 
-    def site(
-        n: int, name: str, stage: str, lat: float, lng: float, **what
-    ) -> PlannedSite:
+    def site(n: int, name: str, stage: str, lat: float, lng: float, **what) -> PlannedSite:
         fields = {
             "homes": 0,
             "left": what.get("homes", 0),
@@ -205,9 +208,7 @@ def _planned() -> PlannedSites:
                 left=340,
                 storeys=12,
             ),
-            site(
-                2, "Example Wharf", "permission", 51.5150, -0.1337, homes=120, storeys=8
-            ),
+            site(2, "Example Wharf", "permission", 51.5150, -0.1337, homes=120, storeys=8),
             site(
                 3,
                 "Example Mews",
@@ -217,13 +218,9 @@ def _planned() -> PlannedSites:
                 homes=45,
                 since="2026-03",
             ),
-            site(
-                4, "Example Offices", "permission", 51.5120, -0.1337, floorspace=12500.0
-            ),
+            site(4, "Example Offices", "permission", 51.5120, -0.1337, floorspace=12500.0),
             site(5, "Example Arcade", "waiting", 51.5136, -0.1385, homes=18, storeys=5),
-            site(
-                6, "Example Dock", "building", 51.5250, -0.1337, homes=2400, left=2400
-            ),
+            site(6, "Example Dock", "building", 51.5250, -0.1337, homes=2400, left=2400),
             site(
                 7,
                 "Example Hall",
@@ -261,24 +258,18 @@ def _travel(folder, manifest, all_cells, cells) -> Travel | None:
     stations = pq.read_table(folder / t["stations"]).to_pydict()
     links = pq.read_table(folder / t["cell_stations"]).to_pydict()
     n = t["station_count"]
-    matrix = (
-        pq.read_table(folder / t["matrix"]).column("minutes").to_numpy().reshape(n, n)
-    )
+    matrix = pq.read_table(folder / t["matrix"]).column("minutes").to_numpy().reshape(n, n)
     position = {c: i for i, c in enumerate(cells)}
     kept = [
         (position[all_cells[c]], s, m)
-        for c, s, m in zip(
-            links["cell"], links["station"], links["minutes"], strict=True
-        )
+        for c, s, m in zip(links["cell"], links["station"], links["minutes"], strict=True)
         if all_cells[c] in position
     ]
     used = sorted({s for _, s, _ in kept})
     renumbered = {s: i for i, s in enumerate(used)}
     centres = np.array([h3.cell_to_latlng(c) for c in cells])
     (south, west), (north, east) = centres.min(axis=0), centres.max(axis=0)
-    codes = (
-        pq.read_table(folder / t["postcodes"]).to_pydict() if t.get("postcodes") else {}
-    )
+    codes = pq.read_table(folder / t["postcodes"]).to_pydict() if t.get("postcodes") else {}
     postcodes = [
         (p, float(lat), float(lng))
         for p, lat, lng in zip(
@@ -290,9 +281,7 @@ def _travel(folder, manifest, all_cells, cells) -> Travel | None:
         if south <= lat <= north and west <= lng <= east
     ]
     return Travel(
-        stations=[
-            (stations["stop"][s], stations["lat"][s], stations["lng"][s]) for s in used
-        ],
+        stations=[(stations["stop"][s], stations["lat"][s], stations["lng"][s]) for s in used],
         cell_stations=[(c, renumbered[s], m) for c, s, m in kept],
         matrix=matrix[np.ix_(used, used)],
         indicator=t["indicator"],

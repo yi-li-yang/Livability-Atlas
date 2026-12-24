@@ -30,6 +30,9 @@ TRAVEL_SCALE = 1000.0  # metres in a straight line, the same for a secondary sch
 TRAVEL_REACH = 5000.0  # metres: beyond five scales a school's weight is under 1%
 NAMED = 6  # the schools of a phase that the reasons can name (spec of 24 December 2026)
 LONGEST_WALK = 90.0  # minutes: from every cell with homes a school of each phase is nearer
+# Metres from a school to the nearest street: beyond this the walk to it is an estimate. Every
+# London school is within 137, and the streets that the pipeline holds end soon after London does.
+OFF_STREETS = 150.0
 
 Near = Sequence[tuple[np.ndarray, np.ndarray]]
 
@@ -71,6 +74,12 @@ def secondaries_near(schools: pd.DataFrame, cells: list[str]) -> Near:
         (which, np.hypot(*(places[which] - origin).T) / TRAVEL_SCALE)
         for which, origin in zip(found, origins, strict=True)
     ]
+
+
+def walk_estimated(network: Network, schools: pd.DataFrame) -> np.ndarray:
+    """Whether the last part of the walk to each school is a straight line over streets that the
+    network does not hold, as for a school outside the region."""
+    return network.off_the_streets(_points(schools).astype(float)) > OFF_STREETS
 
 
 def nearest_schools(

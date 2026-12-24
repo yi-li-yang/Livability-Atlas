@@ -41,7 +41,7 @@ def test_the_results_are_the_latest_final_year_of_the_total_of_each_school(tmp_p
     assert found.loc[100001, "attainment8"] == pytest.approx(50.5)
     assert found.loc[100001, "pupils"] == 200
     assert found.loc[100001, "LAESTAB"] == 2020001
-    assert found.loc[100001, "year"] == 202425
+    assert found.loc[100001, "years"] == (202425,)
     assert 100002 not in found.index
     assert np.isnan(found.loc[100003, "pupils"])
 
@@ -94,8 +94,7 @@ def test_the_primary_results_are_three_years_together_each_by_its_pupils(tmp_pat
     found = dfe_ks2.read_results(*paths)
     assert found.loc[100001, "expected"] == pytest.approx((80 * 30 + 60 * 60 + 50 * 10) / 100)
     assert found.loc[100001, "pupils"] == 100
-    years = found.loc[100001, ["first_year", "last_year", "latest"]].tolist()
-    assert years == [202324, 202526, 80]
+    assert found.loc[100001, ["years", "latest"]].tolist() == [(202324, 202425, 202526), 80]
     assert found.loc[100001, "LAESTAB"] == 2020001
 
 
@@ -108,16 +107,25 @@ def test_a_year_that_is_suppressed_or_before_the_school_opened_is_left_out(tmp_p
             f'202526,100002,Total,"{ALL_THREE}",c',
             f'202425,100003,Total,"{ALL_THREE}",70',
             f'202324,100003,Total,"{ALL_THREE}",70',
+            f'202526,100004,Total,"{ALL_THREE}",81',
+            f'202425,100004,Total,"{ALL_THREE}",c',
+            f'202324,100004,Total,"{ALL_THREE}",92',
         ],
-        ["202526,100001,2020001,30,4,z", "202526,100002,2020002,3,z,z", "202526,100003,z,z,20,20"],
+        [
+            "202526,100001,2020001,30,4,z",
+            "202526,100002,2020002,3,z,z",
+            "202526,100003,z,z,20,20",
+            "202526,100004,2020004,20,5,20",
+        ],
     )
     found = dfe_ks2.read_results(*paths)
     assert found.loc[100001, ["expected", "pupils"]].tolist() == [80, 30]
     assert 100002 not in found.index
     assert found.loc[100003, "pupils"] == 40
-    years = ["first_year", "last_year", "latest"]
-    assert found.loc[100001, years].tolist() == [202526, 202526, 80]
-    assert found.loc[100003, years].tolist() == [202324, 202425, 70]  # none for the latest year
+    years = ["years", "latest"]
+    assert found.loc[100001, years].tolist() == [(202526,), 80]
+    assert found.loc[100003, years].tolist() == [(202324, 202425), 70]  # none for the latest year
+    assert found.loc[100004, years].tolist() == [(202324, 202526), 81]  # a gap between two years
 
 
 def test_the_two_primary_files_must_be_of_the_same_year(tmp_path):
@@ -138,7 +146,7 @@ def test_the_two_primary_files_are_fetched_once_each(tmp_path, monkeypatch):
 
 
 X, Y = cell_centres_bng([CELL])[0]
-KS2_YEARS = {"first_year": 202324, "last_year": 202526, "latest": 78.0}
+KS2_YEARS = (202324, 202425, 202526)
 
 
 def built(monkeypatch, tmp_path, schools, primary, secondary, levels):
@@ -162,10 +170,10 @@ def context(monkeypatch, tmp_path, schools, primary, secondary, levels):
         }
     )
 
-    def table(results, name, **years):
-        return pd.DataFrame(
+    def table(results, name, years, **more):
+        frame = pd.DataFrame(
             {
-                **{k: [v] * len(results) for k, v in years.items()},
+                **{k: [v] * len(results) for k, v in more.items()},
                 "LAESTAB": [2020000.0 + urn for urn in results],
                 name: [v for v, _ in results.values()],
                 "pupils": [n for _, n in results.values()],
@@ -173,10 +181,11 @@ def context(monkeypatch, tmp_path, schools, primary, secondary, levels):
             index=pd.Index(list(results), name="URN", dtype="int64"),
             dtype=float,
         )
+        return frame.assign(years=pd.Series([years] * len(frame), index=frame.index, dtype=object))
 
     nowhere = tmp_path / "x"
-    at_eleven = table(primary, "expected", **KS2_YEARS)
-    at_sixteen = table(secondary, "attainment8", year=202425)
+    at_eleven = table(primary, "expected", KS2_YEARS, latest=78.0)
+    at_sixteen = table(secondary, "attainment8", (202425,))
     monkeypatch.setattr(gias, "fetch", lambda data_dir: nowhere)
     monkeypatch.setattr(gias, "read_schools", lambda path: register)
     monkeypatch.setattr(dfe_ks2, "fetch", lambda data_dir: (nowhere, nowhere))
@@ -244,6 +253,7 @@ def test_the_listing_names_the_schools_behind_the_means(tmp_path, monkeypatch):
         levels={},
     )
     about = {"low_age": 3.0, "high_age": 11.0, "sex": None, "faith": None, "selective": False}
+    about["closes"] = None
     details = pd.DataFrame(
         [{"name": f"School {urn}", "since": "2024-09", **about} for urn in (1, 2, 3, 4)],
         index=pd.Index([1, 2, 3, 4], name="URN"),
@@ -258,17 +268,39 @@ def test_the_listing_names_the_schools_behind_the_means(tmp_path, monkeypatch):
         ("primary", "School 3", 10),
         ("secondary", "School 2", 1),  # and not School 4, which the mean does not read
     ]
-    results = {(s.phase, s.urn): (s.result, s.first_year, s.last_year) for s in out.schools}
+    results = {(s.phase, s.urn): (s.result, s.years) for s in out.schools}
     assert results == {
-        ("primary", 1): (71.3, "2023/24", "2025/26"),
-        ("primary", 2): (60.0, "2023/24", "2025/26"),
-        ("primary", 3): (None, None, None),
-        ("secondary", 2): (48.3, "2024/25", "2024/25"),
+        ("primary", 1): (71.3, ("2023/24", "2024/25", "2025/26")),
+        ("primary", 2): (60.0, ("2023/24", "2024/25", "2025/26")),
+        ("primary", 3): (None, ("2023/24", "2024/25", "2025/26")),  # the years it has none for
+        ("secondary", 2): (48.3, ("2024/25",)),
     }
+    assert not any(s.walk_estimated for s in out.schools)
     latest = {(s.phase, s.urn): (s.latest, s.since) for s in out.schools}
     assert latest[("primary", 1)] == (78.0, None)
     assert latest[("secondary", 2)] == (None, None)  # one year has no latest of its own
     assert latest[("primary", 3)] == (None, "2024-09")
+
+
+def test_a_school_off_the_streets_has_an_estimated_walk(tmp_path, monkeypatch):
+    """The street ends 4,400 m east, as London's streets do at its edge."""
+    ctx = context(
+        monkeypatch,
+        tmp_path,
+        [(1, 4500, "secondary"), (2, 4700, "secondary")],
+        primary={},
+        secondary={1: (50.0, 180.0), 2: (50.0, 180.0)},
+        levels={},
+    )
+    about = {"low_age": 11.0, "high_age": 18.0, "sex": None, "faith": None, "selective": False}
+    details = pd.DataFrame(
+        [{"name": "School", "since": None, "closes": "2026-12-31", **about}] * 2,
+        index=pd.Index([1, 2], name="URN"),
+    )
+    monkeypatch.setattr(gias, "read_details", lambda path: details)
+    out = family.listing(ctx)
+    assert [(s.urn, s.walk_estimated) for s in out.schools] == [(1, False), (2, True)]
+    assert out.schools[0].closes == "2026-12-31"
 
 
 def test_the_listing_may_go_into_every_build_and_its_factors_are_in_the_catalogue():

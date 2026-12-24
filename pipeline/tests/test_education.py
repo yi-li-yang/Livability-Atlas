@@ -73,7 +73,8 @@ class TestReadSchools:
 class TestReadDetails:
     HEADER = (
         "URN,EstablishmentName,StatutoryLowAge,StatutoryHighAge,Gender (name),"
-        "ReligiousCharacter (name),AdmissionsPolicy (name),OpenDate\n"
+        "ReligiousCharacter (name),AdmissionsPolicy (name),OpenDate,"
+        "EstablishmentStatus (name),CloseDate\n"
     )
 
     def details(self, tmp_path, *rows):
@@ -82,7 +83,7 @@ class TestReadDetails:
         return gias.read_details(path)
 
     def test_says_whom_a_school_is_for(self, tmp_path):
-        row = "101,St Mary’s Grammar ,11,18,Girls,Roman Catholic,Selective,01-09-2024"
+        row = "101,St Mary’s Grammar ,11,18,Girls,Roman Catholic,Selective,01-09-2024,Open,"
         assert self.details(tmp_path, row).loc[101].to_dict() == {
             "name": "St Mary’s Grammar",
             "low_age": 11,
@@ -91,15 +92,22 @@ class TestReadDetails:
             "faith": "Roman Catholic",
             "selective": True,
             "since": "2024-09",
+            "closes": None,
         }
 
     @pytest.mark.parametrize("faith", ["Does not apply", "None", ""])
     def test_says_nothing_where_a_school_is_for_anyone_or_the_register_is_silent(
         self, tmp_path, faith
     ):
-        found = self.details(tmp_path, f"101,Park Primary,,,Mixed,{faith},Not applicable,").loc[101]
+        found = self.details(
+            tmp_path, f"101,Park Primary,,,Mixed,{faith},Not applicable,,Open,"
+        ).loc[101]
         assert (found["sex"], found["faith"], found["since"]) == (None, None, None)
         assert not found["selective"] and np.isnan(found["high_age"])
+
+    def test_gives_the_day_that_a_school_is_proposed_to_close(self, tmp_path):
+        row = '101,Park Juniors,7,11,Mixed,,,,"Open, but proposed to close",31-12-2026'
+        assert self.details(tmp_path, row).loc[101, "closes"] == "2026-12-31"
 
 
 class TestMatched:

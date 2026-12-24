@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { dayText } from "../../data/dates";
 import { officialPage, resultText, type School, whomFor } from "./schools";
 
 /** How many schools show before the user asks for the rest. */
@@ -38,11 +39,15 @@ export function NearestSchoolsList({
                 <span className="sr-only"> (opens in a new tab)</span>
               </a>
               <span className="shrink-0 text-muted">
+                {school.walk_estimated && "about "}
                 <span className="font-mono tabular-nums">{minutes}</span> min
                 walk
               </span>
             </p>
             <p>{resultText(school)}</p>
+            {school.closes && (
+              <p>Proposed to close on {dayText(school.closes)}</p>
+            )}
             <p className="text-muted">{whomFor(school)}</p>
           </li>
         ))}
@@ -56,6 +61,12 @@ export function NearestSchoolsList({
         >
           {all ? "Show the nearest only" : `Show all ${near.length}`}
         </button>
+      )}
+      {shown.some(({ school }) => school.walk_estimated) && (
+        <p className="mt-2 text-xs text-muted">
+          An “about” walk goes to a school outside London, where we have no
+          street map. It can be much longer, so check the route.
+        </p>
       )}
       <p className="mt-2 text-xs text-muted">
         Near does not mean a place: each school has its own admission rules. A

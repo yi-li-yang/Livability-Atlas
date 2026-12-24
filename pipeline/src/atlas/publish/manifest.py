@@ -176,10 +176,13 @@ class ManifestSchools(_Model):
     # Each school in one phase: `urn` (its number in the register), `phase`, `name`, `low_age` and
     # `high_age`, `sex` ("girls" or "boys", null where mixed), `faith` (null where none),
     # `selective` (it chooses pupils by ability), `result` (primary: the percentage of pupils who
-    # reached the expected standard, from `first_year` to `last_year`; secondary: the Attainment 8
-    # score; null where none is published), `latest` (the result of `last_year` alone, null where
-    # the result is of one year) and `since` ("2024-09", when a school without a result opened in
-    # its present form).
+    # reached the expected standard; secondary: the Attainment 8 score; null where the Department
+    # has no final one), `years` (["2023/24", "2025/26"]: those that the result covers, and where it
+    # is null, those that were looked at), `latest` (the result of the last of `years` alone, null
+    # where the result is of one year), `since` ("2024-09", when a school without a result opened in
+    # its present form), `closes` ("2026-12-31", the day it is proposed to close, null where there
+    # is no proposal) and `walk_estimated` (the pipeline holds no streets near the school, as for
+    # one outside the region, so the end of the walk is a straight line).
     file: str
     # `cell` (position in cells.parquet), `school` (position in `file`) and walking `minutes`: up to
     # six of each phase, nearest first, in the order of the cells.

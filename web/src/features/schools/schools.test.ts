@@ -21,14 +21,15 @@ const school = (changes: Partial<School> = {}): School => ({
   faith: null,
   selective: false,
   result: 71.4,
-  first_year: "2023/24",
-  last_year: "2025/26",
+  years: ["2023/24", "2024/25", "2025/26"],
   latest: 78,
   since: null,
+  closes: null,
+  walk_estimated: false,
   ...changes,
 });
 
-const none = { result: null, first_year: null, last_year: null, latest: null };
+const none = { result: null, latest: null };
 
 const FIXTURES = fileURLToPath(
   new URL("../../../e2e/fixtures/bundles/", import.meta.url),
@@ -52,7 +53,7 @@ describe("loadSchools", () => {
         ...school({ urn: 3, name: "Example Church School" }),
         faith: "Church of England",
         result: 64,
-        first_year: "2025/26",
+        years: ["2025/26"],
         latest: null,
       });
     }
@@ -72,14 +73,25 @@ describe("loadSchools", () => {
 describe("resultText", () => {
   it("gives three years together, as the average reads them, and the last one", () => {
     expect(resultText(school())).toBe(
-      "71% of pupils reached the expected standard at 11, 2023/24 to 2025/26 (78% in 2025/26)",
+      "71% of pupils reached the expected standard in reading, writing and maths at 11, 2023/24 to 2025/26 (78% in 2025/26)",
     );
   });
 
   it("gives one year where there is one", () => {
-    const one = school({ first_year: "2025/26", latest: null });
+    const one = school({ years: ["2025/26"], latest: null });
     expect(resultText(one)).toBe(
-      "71% of pupils reached the expected standard at 11, 2025/26",
+      "71% of pupils reached the expected standard in reading, writing and maths at 11, 2025/26",
+    );
+  });
+
+  it("names no range over a year that has no figure", () => {
+    const gap = school({
+      result: 86,
+      years: ["2023/24", "2025/26"],
+      latest: 81,
+    });
+    expect(resultText(gap)).toBe(
+      "86% of pupils reached the expected standard in reading, writing and maths at 11, 2023/24 and 2025/26 (81% in 2025/26)",
     );
   });
 
@@ -87,8 +99,7 @@ describe("resultText", () => {
     const secondary = school({
       phase: "secondary",
       result: 48.3,
-      first_year: "2024/25",
-      last_year: "2024/25",
+      years: ["2024/25"],
       latest: null,
     });
     expect(resultText(secondary)).toBe(
@@ -104,9 +115,15 @@ describe("resultText", () => {
 
   it("guesses no reason where a school has none for another cause", () => {
     expect(resultText(school({ ...none, since: "2024-09" }))).toBe(
-      "No result published. In its present form since September 2024",
+      "No final result for 2023/24 to 2025/26. In its present form since September 2024",
     );
-    expect(resultText(school(none))).toBe("No result published");
+  });
+
+  it("says that the year has no final result, since a provisional one may be published", () => {
+    const opened = { phase: "secondary", years: ["2024/25"], since: "2021-09" };
+    expect(resultText(school({ ...none, ...opened }))).toBe(
+      "No final result for 2024/25. In its present form since September 2021",
+    );
   });
 });
 

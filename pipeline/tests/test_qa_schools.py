@@ -14,7 +14,20 @@ from tests.qa_sample import CELLS
 
 N = len(CELLS)
 PARK = School(
-    101, "primary", "Park", 3, 11, None, None, False, 60.0, "2023/24", "2025/26", 62.0, None
+    urn=101,
+    phase="primary",
+    name="Park",
+    low_age=3,
+    high_age=11,
+    sex=None,
+    faith=None,
+    selective=False,
+    result=60.0,
+    years=("2023/24", "2024/25", "2025/26"),
+    latest=62.0,
+    since=None,
+    closes=None,
+    walk_estimated=False,
 )
 HILL = replace(PARK, urn=102, name="Hill", result=80.0)
 HIGH = replace(PARK, urn=103, name="High", phase="secondary", result=48.0)

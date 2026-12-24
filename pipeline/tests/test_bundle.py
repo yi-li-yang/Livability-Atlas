@@ -839,7 +839,8 @@ def _schools(nearest=((0, 1, 4.2), (0, 0, 9.8), (2, 0, 3.0))):
     from atlas.publish.listings import School, Schools
 
     about = {"phase": "primary", "low_age": 3, "high_age": 11, "sex": None, "faith": None}
-    years = {"first_year": "2023/24", "last_year": "2025/26", "latest": 80.0, "since": None}
+    years = {"years": ("2023/24", "2025/26"), "latest": 80.0, "since": None}
+    years |= {"closes": None, "walk_estimated": False}
     return Schools(
         schools=[
             School(urn=101, name="Park", selective=False, result=71.3, **about, **years),
@@ -860,7 +861,9 @@ def test_a_bundle_can_carry_the_nearest_schools_that_the_manifest_names(catalogu
         "factors": {"primary": "primary-education"},
     }
     assert {"dfe-gias", "dfe-ks2-performance"} <= {d["id"] for d in manifest["datasets"]}
-    names = pq.read_table(bundle / "schools.parquet").column("name").to_pylist()
+    schools = pq.read_table(bundle / "schools.parquet")
+    names = schools.column("name").to_pylist()
+    assert schools.column("years").to_pylist() == [["2023/24", "2025/26"]] * 2
     links = pq.read_table(bundle / "cell-schools.parquet").to_pylist()
     assert [(k["cell"], names[k["school"]], k["minutes"]) for k in links] == [
         (0, "Hill", 4),
