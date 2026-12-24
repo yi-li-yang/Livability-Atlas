@@ -1112,16 +1112,15 @@ def test_the_bundle_holds_the_counts_cuisines_and_hygiene_near_each_cell(monkeyp
     assert {"cafes", "restaurant-choice", "cuisine-variety", "food-hygiene"} <= ids
 
 
-def test_the_bundle_gives_a_rent_where_there_are_homes_and_the_boroughs_council_tax(
-    monkeypatch, tmp_path
-):
+def test_the_bundle_gives_every_cell_a_rent_and_the_boroughs_council_tax(monkeypatch, tmp_path):
     use_synthetic_data(monkeypatch, tmp_path)
     bundle = build_region("london", data_dir=tmp_path / "data")
     table = pq.read_table(bundle / "cells.parquet").to_pandas()
     lng = pd.Series([h3.cell_to_latlng(c)[1] for c in table["cell"]], index=table.index)
-    # All the homes are in one cell of Westminster, so that cell has the borough's average rent.
-    assert list(table["renting_cost"].notna()) == list(table["homes"] > 0)
-    assert table["renting_cost"].dropna().to_list() == pytest.approx([3100.0])
+    # All the homes are in one cell of Westminster, so that cell has the borough's average rent,
+    # and the cells without homes take a rent from near them.
+    assert table[table["homes"] > 0]["renting_cost"].to_list() == pytest.approx([3100.0])
+    assert table["renting_cost"].notna().all()
     assert table["council_tax"].notna().all()
     assert set(table[lng < -0.14]["council_tax"]) == {2207.55}
     assert set(table[lng > -0.135]["council_tax"]) == {1056.0}
