@@ -11,7 +11,7 @@
   - A green space of 2 ha counts as much as Richmond Park.
   - "Everything, equally" is a map of how central a place is: jobs within reach explains 67% of its variance.
 - **Sound in the same audit:** a hex cell's centre stands well for its homes (a median 0.8 minutes apart); crime, collisions, sale prices and road noise vary inside boroughs; the essentials cover 99.7% of cells or more.
-- **Phase 1 is done** (2026-11-29). Its last criterion closed when NO₂ and PM2.5 left the public build, because the licences of the LAEI and Defra's background maps are unconfirmed (D07: `public: false`; `atlas build --local-only` keeps them on the owner's computer and is never published). The live site has the public bundle `01eb396a5f73` (QA: 87 checks, 2 warnings, 0 failed), published on 2026-11-29 with the owner's go-ahead.
+- **Phase 1 is done** (2026-11-29). Its last criterion closed when NO₂ and PM2.5 left the public build, because the licences of the LAEI and Defra's background maps are unconfirmed (D07: `public: false`; `atlas build --local-only` keeps them on the owner's computer and is never published). The first public bundle, `01eb396a5f73`, was published on 2026-11-29 with the owner's go-ahead; the live site now has `7745b5bbbf44`, of 2026-12-12.
 - **What runs by itself:** CI on every pull request, with a ruleset on `main` that requires it; the site after every merge and once a month; Dependabot once a quarter, merged when CI passes; the data refresh once a quarter (1 January, April, July and October), which publishes a bundle only if its QA report passes against the live one; and a monthly check that keeps the schedules on and that the site and every dataset's address answer. A failure e-mails the owner and keeps one open issue.
 - **The QA report stops a build that moved far from the previous one** (#144): the cells change, a measure loses 5 points or more of its cells with a value, or its median moves by 25% or more (against the spread, for values that cross zero). `--accept-changes` passes a move that is meant.
 - **A fresh fetch can run anywhere** (#138): `ATLAS_TRAVEL_DATE` gives the Journey Planner a day to come (`atlas travel-date` picks a Wednesday a week ahead, past Christmas), and `TFL_APP_KEY`, if set, makes the TfL fetches about four times quicker.
@@ -20,36 +20,42 @@
 
 ## Next
 
-What would change a choice of home most, first things first. Status: `building`, `next`, `owner` (needs a decision or an answer).
+What would change a choice of home most, first things first. Status: `building`, `in review`, `next`, `owner` (needs a decision or an answer).
 
 | # | Piece | Status |
 | --- | --- | --- |
 | 1 | What is going to be built nearby: planning applications of every borough, one entry per site, checked against the energy certificates of new homes ([spec](specs/2026-12-23-planned-sites.md), in its own pull request) | building |
-| 2 | The walk to a station from its real entrances, and a check that the bundle's two views of stations agree | building |
-| 3 | Rent finer than the borough, as a labelled estimate if it beats the borough's average, and a value for the City | building |
-| 4 | Green space that tells a large park from a small field | building |
-| 5 | Schools a family can choose from: primary results (key stage 2) and the nearest schools by name | next |
-| 6 | The homes themselves: houses or flats, size, and what a typical one costs, from the energy certificates and sales already on disk | next |
+| 2 | The walk to a station from its real entrances, and a check that the bundle's two views of stations agree | in review |
+| 3 | Rent finer than the borough, as a labelled estimate if it beats the borough's average, and a value for the City | in review |
+| 4 | Green space that tells a large park from a small field | in review |
+| 5 | Schools a family can choose from: primary results (key stage 2) and the nearest schools by name | in review; schools by name: next |
+| 6 | The homes themselves: houses or flats, size, and what a typical one costs, from the energy certificates and sales already on disk | in review |
 | 7 | The balance of the essentials: weigh by influence, so that safety moves the map. After 3 and 4, on the new bundle, since both change it. Changes D14 | owner, after the evidence |
 | 8 | Measures that say the same thing share their weight, so that "Everything, equally" is not a map of centrality | owner, after the evidence |
 
-**Where each piece stood when the session's quota ran out (2026-12-23, late evening).** The branches without a pull request exist only on the owner's Windows computer, in `.claude/worktrees/`.
+**Where each piece stands (2026-12-24, 07:00).** Each has its own draft pull request, which explains it. They touch the same files, so merging them one by one would conflict: the owner gets one joint pull request, from the branch that was built and looked at as a whole.
 
-| Piece | Branch | State | To do |
-| --- | --- | --- | --- |
-| 5 | `feat/primary-results` | [#173](https://github.com/yi-li-yang/Livability-Atlas/pull/173), draft; checked independently, the five faults fixed, the fixes not checked again | the joint build |
-| 2 | `fix/station-entrances` | built, committed | its independent check was cut off: run it again. Doubt: walks up to 4.6 minutes too short at East Acton, since a station's own point counts beside its entrances |
-| 4 | `feat/park-size` | built, committed | an independent check. The ranking is sensitive to what "large" means (20 ha now) |
-| 3 | `feat/local-rent` | built; checked independently: error 6.5% to about 4%, with whole boroughs held out | 3 files not committed. Missing prices now fill from nearby cells; still to do: the exponent by nested tuning, the wording of the ONS caution, the error shown to the user |
-| 6 | `feat/home-types` | built, committed; the data checked independently | wait for the next row; say "typical price", never a budget |
-| new | `fix/unchecked-limits` | in progress, nothing committed (42 files) | a hard limit keeps a cell with no data, so "a house at most £600k" puts cells with no house price on top. They must not be ranked, and must be named "No data to check". The phone's short view does not say so yet |
-| 1 | `feat/planned-sites` | 8 commits, not finished; a full build was running | the builder never reported: read the branch against its spec, then an independent check |
+| Piece | Branch | State |
+| --- | --- | --- |
+| 5 | `feat/primary-results` | [#173](https://github.com/yi-li-yang/Livability-Atlas/pull/173). The nearest schools by name are still to do |
+| new | `fix/unchecked-limits` | [#174](https://github.com/yi-li-yang/Livability-Atlas/pull/174): a hard limit ranks only places known to meet it. A change of rule, so the owner's yes |
+| 6 | `feat/home-types` | [#175](https://github.com/yi-li-yang/Livability-Atlas/pull/175), on top of #174 |
+| 3 | `feat/local-rent` | [#176](https://github.com/yi-li-yang/Livability-Atlas/pull/176) |
+| 2 | `fix/station-entrances` | [#177](https://github.com/yi-li-yang/Livability-Atlas/pull/177) |
+| 4 | `feat/park-size` | [#178](https://github.com/yi-li-yang/Livability-Atlas/pull/178) |
+| 1 | `feat/planned-sites` | only on the owner's Windows computer. Built; its independent check found false totals and false zeros (sites with no point, communal rooms counted as homes, estates cut); being fixed. Then it is merged into the joint branch |
 
-Then: one joint build of all branches, known facts, a look at the map, and each pull request marked ready. A build of `main` alone passed on this computer (`0d8d411123a7`), so the comparison has a base.
+All were checked by an agent that took no part. The last fixes of #173, #174, #175, #176 and #177 were not checked again by one; the joint build and its tests cover them in part.
+
+**The joint branch** `build/joint-2026-12` (local, in `.claude/worktrees/joint`) holds all but piece 1. Merging found one real clash: the parks and the hard limits both changed how an old link's limits are read. Fixed there. Its full build `89e6f748de47` passed: 100 checks, 2 warnings, 0 failed, and every known fact but the two on air quality, which a public build leaves out. 128 end-to-end tests pass, and the map, a filtered map, an opened cell and a phone's view look right.
+
+What the joint build does to the start's score, against `main` (`0d8d411123a7`): 636 of the top 1,000 cells stay. The Barbican goes from rank 152 to 8,184, Chiswick from 118 to 850, Peckham from 8,550 to 2,929. Green space falls from 41% of the score's variance to 25%, and **groceries rises from 33% to 41%**, which is the evidence that piece 7 waited for. "Everything, equally" hardly moves (955 of 1,000 stay).
+
+Next: finish piece 1, merge it into the joint branch, one last full build, look at the map, open the joint pull request, then the evidence for 7 and 8 and one page with only the owner's decisions.
 
 For the owner:
 
-1. **Publish a bundle with the new Groceries and the known places:** on GitHub, Actions → Data refresh → Run workflow, with "accept_changes" ticked. Until then the site has the new app with the old bundle, so Groceries is still the walk to the nearest shop and "Places you may know" does not show (the old manifest has no `known_places`). Without it, the refresh of 1 January fails its change check, because `groceries` is gone and two measures are new.
+1. **After the joint pull request is merged, publish its data:** on GitHub, Actions → Data refresh → Run workflow. The live site has the bundle `7745b5bbbf44` of 2026-12-12, which already has the new Groceries; "Places you may know" shows from the next refresh on. On this computer the joint build passed the change check against a build of `main` without "accept_changes". The live bundle has the same measures as that build, so it should pass there too. Without a run, the refresh of 1 January does the same.
 2. Add the site to Google Search Console, verify it with a meta tag, and submit `sitemap.xml` (the spec of #141 has the steps).
 3. Ask the GLA Air Quality Team and Defra to confirm the licences of the LAEI and the background maps; then NO₂ and PM2.5 can return to the public build.
 4. Optionally, ask TfL's WebCAT team for newer PTAL data (the open release is from 2015).
