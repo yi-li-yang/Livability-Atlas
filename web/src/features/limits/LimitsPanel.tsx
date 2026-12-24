@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from "react";
 import type { Bundle } from "../../data/bundle";
 import type { Limit, Profile } from "../../scoring/region";
-import { formatValue } from "../factors/evidence";
+import { formatMeasured } from "../factors/evidence";
 import {
   describeLimit,
   type Limitable,
@@ -176,9 +176,9 @@ function AddLimit({
           </label>
           {range && (
             <p className="text-xs text-muted">
-              Across the region: {formatValue(range.min, unit)} to{" "}
-              {formatValue(range.max, unit)}, middle{" "}
-              {formatValue(range.median, unit)}.
+              Across the region: {formatMeasured(range.min, chosen.indicator)}{" "}
+              to {formatMeasured(range.max, chosen.indicator)}, middle{" "}
+              {formatMeasured(range.median, chosen.indicator)}.
             </p>
           )}
         </>

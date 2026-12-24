@@ -6,7 +6,7 @@ import {
   loadBundle,
   neighbourhoodAt,
 } from "./data/bundle";
-import { formatValue } from "./features/factors/evidence";
+import { formatMeasured } from "./features/factors/evidence";
 import { FactorTree } from "./features/factors/FactorTree";
 import { type Layout, loadLayout, saveLayout } from "./features/factors/layout";
 import { atStart } from "./features/factors/level";
@@ -585,7 +585,7 @@ export function App() {
               score: Number.isNaN(onMap) ? null : onMap,
               value:
                 viewed && raw !== null && !Number.isNaN(onMap)
-                  ? formatValue(raw, viewed.unit)
+                  ? formatMeasured(raw, viewed)
                   : null,
             }
           : null,
