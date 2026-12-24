@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import { STAGES, type Stage } from "../planned/sites";
 import { FEW_HOMES_OUTLINE, PALETTE, type Rgba, scoreToCss } from "./colour";
 import type { ColourBy } from "./rank";
@@ -103,7 +102,6 @@ export function Legend({
   topMarked = false,
   leftOut = null,
   planned = null,
-  onHeight,
 }: {
   title: string;
   low: string;
@@ -137,17 +135,7 @@ export function Legend({
   leftOut?: { count: number; of: number } | null;
   /** The switch that draws what is going to be built, where the bundle has the sites. */
   planned?: { on: boolean; onToggle: (on: boolean) => void } | null;
-  /** Told how tall the legend is, in pixels, whenever that changes. */
-  onHeight?: (height: number) => void;
 }) {
-  const section = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const element = section.current;
-    if (!element || !onHeight) return;
-    const observer = new ResizeObserver(() => onHeight(element.offsetHeight));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [onHeight]);
   const byRank = colourBy === "rank";
   const fifths = `linear-gradient(to right, ${PALETTE.map(
     ([r, g, b], i) => `rgb(${r} ${g} ${b}) ${i * 20}% ${(i + 1) * 20}%`,
@@ -294,14 +282,13 @@ export function Legend({
   );
   return (
     <section
-      ref={section}
       aria-label="Legend"
       data-covers-map
       data-guide="legend"
       className={
         phone
           ? "absolute left-2 right-2 top-2 z-10 bg-raised p-2 text-sm shadow-float"
-          : "absolute bottom-6 left-4 z-10 w-72 bg-raised p-3 text-sm shadow-float"
+          : "pointer-events-auto w-72 shrink-0 bg-raised p-3 text-sm shadow-float"
       }
     >
       <label className="mb-2 block text-xs text-muted">

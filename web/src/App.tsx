@@ -249,7 +249,6 @@ export function App() {
   // have loaded, and where it does not. The reasons always list them; the map draws them on request.
   const [sites, setSites] = useState<readonly PlannedSite[] | null>(null);
   const [showSites, setShowSites] = useState(false);
-  const [legendHeight, setLegendHeight] = useState(304);
   const [focus, setFocus] = useState<{
     lng: number;
     lat: number;
@@ -769,6 +768,34 @@ export function App() {
       </>
     ) : null;
 
+  const legend =
+    state.status === "ready" ? (
+      <Legend
+        title={viewName ? `${viewName} score` : "Livability score"}
+        low={ends?.low ?? "Worse"}
+        high={ends?.high ?? "Better"}
+        unit={ends?.unit}
+        options={viewChoices}
+        view={viewName ? view : null}
+        note={viewNote}
+        fewHomes={countsHomes}
+        phone={phone}
+        onView={setView}
+        opacity={opacity}
+        onOpacity={setOpacity}
+        colourBy={colourBy}
+        onColourBy={(next) => {
+          setColourBy(next);
+          saveColourBy(next, browserStorage());
+        }}
+        region={state.bundle.manifest.region.name}
+        spread={spread}
+        topMarked={!viewName && top.length > 0}
+        leftOut={leftOut}
+        planned={sites && { on: showSites, onToggle: setShowSites }}
+      />
+    ) : null;
+
   return (
     <div className="flex h-dvh flex-col">
       <header className="border-b border-rule px-4 py-2">
@@ -877,16 +904,17 @@ export function App() {
               </div>
             </aside>
           ) : (
-            <aside
-              aria-label="Your preferences"
-              data-covers-map
-              className="absolute left-4 top-4 z-10 w-80 max-w-[calc(100%-2rem)] overflow-y-auto bg-raised p-3 shadow-float"
-              // It ends above the legend, however tall that is: 1rem over the panel, half between
-              // the two, and 1.5 under the legend.
-              style={{ maxHeight: `calc(100% - ${legendHeight + 48}px)` }}
-            >
-              {preferences}
-            </aside>
+            // One column, so that the preferences give way as the legend grows and never lie under it.
+            <div className="pointer-events-none absolute bottom-6 left-4 top-4 z-10 flex max-w-[calc(100%-2rem)] flex-col justify-between gap-2">
+              <aside
+                aria-label="Your preferences"
+                data-covers-map
+                className="pointer-events-auto min-h-0 w-80 max-w-full overflow-y-auto bg-raised p-3 shadow-float"
+              >
+                {preferences}
+              </aside>
+              {legend}
+            </div>
           ))}
         {hover && hovered && !phone && (
           <div
@@ -947,33 +975,7 @@ export function App() {
             onClose={() => setSelected(null)}
           />
         )}
-        {state.status === "ready" && (
-          <Legend
-            title={viewName ? `${viewName} score` : "Livability score"}
-            low={ends?.low ?? "Worse"}
-            high={ends?.high ?? "Better"}
-            unit={ends?.unit}
-            options={viewChoices}
-            view={viewName ? view : null}
-            note={viewNote}
-            fewHomes={countsHomes}
-            phone={phone}
-            onView={setView}
-            opacity={opacity}
-            onOpacity={setOpacity}
-            colourBy={colourBy}
-            onColourBy={(next) => {
-              setColourBy(next);
-              saveColourBy(next, browserStorage());
-            }}
-            region={state.bundle.manifest.region.name}
-            spread={spread}
-            topMarked={!viewName && top.length > 0}
-            leftOut={leftOut}
-            planned={sites && { on: showSites, onToggle: setShowSites }}
-            onHeight={setLegendHeight}
-          />
-        )}
+        {phone && legend}
         {guideStep !== null && (
           <Guide
             step={guideStep}
