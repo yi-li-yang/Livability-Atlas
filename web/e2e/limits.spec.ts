@@ -59,7 +59,9 @@ test("the form shows what the region's values are, and will not add a limit with
   await expect(page.getByRole("button", { name: "Add limit" })).toBeDisabled();
   await page.getByLabel(/^Value/).fill("abc");
   await expect(page.getByRole("button", { name: "Add limit" })).toBeDisabled();
-  await expect(section(page)).toContainText("Type a number on its own");
+  await expect(section(page)).toContainText("Type one number");
+  await page.getByLabel(/^Value/).fill("-5");
+  await expect(section(page)).toContainText("never below 0");
   await page.getByLabel(/^Value/).fill("4.5");
   await expect(page.getByRole("button", { name: "Add limit" })).toBeEnabled();
 });
@@ -97,6 +99,26 @@ test("a place with no data to check a limit is not ranked, and is told apart fro
   // Shortlisted, it keeps its score and says why it has no rank.
   await panel.getByRole("button", { name: /shortlist/i }).click();
   await expect(page.getByTestId("shortlist")).toContainText("No data to check");
+});
+
+test("limits that no place meets say so where the list was", async ({
+  page,
+}) => {
+  await page.goto("/#l=station-proximity:max:0,gp-walk:max:100");
+  await expect(page.getByTestId("factor-tree")).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "No place meets all" }),
+  ).toContainText("Loosening or removing a limit may help");
+  await expect(page.getByTestId("top-neighbourhoods")).toHaveCount(0);
+});
+
+test("a limit on a choice, from an edited link, is dropped and does not empty the map", async ({
+  page,
+}) => {
+  await page.goto("/#v=2&s=all&l=your-community:max:5");
+  await expect(page.getByTestId("top-neighbourhoods")).toBeVisible();
+  await expect(section(page)).not.toContainText("at most");
+  await expect.poll(() => page.url()).not.toContain("l=");
 });
 
 test("a limit on categories lists the values in the data", async ({ page }) => {

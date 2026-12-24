@@ -1,3 +1,4 @@
+import { OUT_OF_REACH } from "../data/bundle";
 import type { Curve } from "../generated/manifest.schema";
 
 /** A curve that is set, as the manifest gives it (the generated type also allows null). */
@@ -43,13 +44,15 @@ function rampScore(
 
 /**
  * The score of a raw value, from 0 (worst) to 1 (best), as docs/methodology/scoring.md, section 3
- * defines it, or null where the curve cannot score it: a category it does not list. The Python
+ * defines it, or null where the curve cannot score it: a category it does not list, or an infinite
+ * value, which is a place out of reach. The Python
  * reference scorer gives the same numbers.
  */
 export function curveScore(
   curve: SetCurve,
   value: number | string,
 ): number | null {
+  if (value === OUT_OF_REACH) return null;
   switch (curve.shape) {
     case "ramp":
       return rampScore(curve, Number(value));

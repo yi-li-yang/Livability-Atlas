@@ -5,6 +5,7 @@ import {
   fewHomes,
   loadBundle,
   neighbourhoodAt,
+  OUT_OF_REACH,
 } from "./data/bundle";
 import { formatValue } from "./features/factors/evidence";
 import { FactorTree } from "./features/factors/FactorTree";
@@ -22,7 +23,12 @@ import {
 import { KnownPlaces } from "./features/known-places/KnownPlaces";
 import { knownPlaceRows } from "./features/known-places/known";
 import { LimitsPanel } from "./features/limits/LimitsPanel";
-import { rangeOf } from "./features/limits/limits";
+import {
+  canLimit,
+  limitableIndicators,
+  nothingListed,
+  rangeOf,
+} from "./features/limits/limits";
 import { CELL_OPACITY } from "./features/map/colour";
 import { HexMap, type Hover } from "./features/map/HexMap";
 import { cellColours, cellOutlines, toHexCells } from "./features/map/hexcells";
@@ -297,11 +303,10 @@ export function App() {
   useEffect(() => {
     if (state.status !== "ready") return;
     const known = idsIn(state.bundle.manifest);
+    const limitable = limitableIndicators(state.bundle);
     setProfile((current) => {
-      const pruned = pruneProfile(
-        current,
-        known,
-        new Set(state.bundle.manifest.indicators.map((i) => i.id)),
+      const pruned = pruneProfile(current, known, (limit) =>
+        canLimit(limitable, limit),
       );
       return encodeProfile(pruned) === encodeProfile(current)
         ? current
@@ -629,6 +634,7 @@ export function App() {
       <>
         <TopNeighbourhoods
           top={top}
+          none={nothingListed(leftOut)}
           stability={stability}
           onChoose={(neighbourhood) => {
             const [lat, lng] = cellToLatLng(
@@ -946,7 +952,7 @@ export function App() {
               selected !== null && perPlace.length === places.length
                 ? places.map((place, i) => ({
                     name: place.name,
-                    minutes: perPlace[i]?.[selected] ?? Number.NaN,
+                    minutes: perPlace[i]?.[selected] ?? OUT_OF_REACH,
                   }))
                 : []
             }

@@ -118,7 +118,8 @@ function AddLimit({
   );
   if (!chosen) return null;
 
-  const number = parseNumber(text);
+  const belowZero = (range?.min ?? 0) < 0;
+  const number = parseNumber(text, belowZero);
   const unread = text.trim() !== "" && number === null;
   const valid = chosen.kind === "number" ? number !== null : picked.length > 0;
   const unit = chosen.indicator.unit;
@@ -195,7 +196,9 @@ function AddLimit({
               role="status"
               className="text-xs font-medium text-ink"
             >
-              Type a number on its own, such as 1500 or 1,500.
+              {!belowZero && parseNumber(text, true) !== null
+                ? "This measure is never below 0."
+                : "Type one number, such as 1500, 1,500, 1.5k or 7.5."}
             </p>
           )}
           {range && (

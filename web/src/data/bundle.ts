@@ -10,6 +10,13 @@ export const FORMAT_VERSION = 2;
 export type Cell = string;
 export type Value = string | number | null;
 
+/**
+ * A travel time to a place that cannot be reached: infinite, so it fails any limit of "at most" as
+ * it should. It is known, where `null` is a value that nobody has. No curve scores it
+ * (docs/methodology/scoring.md, section 7).
+ */
+export const OUT_OF_REACH = Number.POSITIVE_INFINITY;
+
 /** A region's data bundle, read: its manifest, its hex cells, and one column of values for each indicator. */
 export interface Bundle {
   manifest: Manifest;
@@ -46,6 +53,24 @@ export function neighbourhoodAt(
   const position = bundle.neighbourhoodOf?.[cellIndex];
   if (position === null || position === undefined) return null;
   return bundle.manifest.neighbourhoods?.[position] ?? null;
+}
+
+/**
+ * The columns with `OUT_OF_REACH` in the travel indicator that the manifest's `travel` names, where
+ * the file has no value: the build leaves one out only where there is no way to a station or from
+ * it to a place.
+ */
+export function withOutOfReach(
+  manifest: Manifest,
+  columns: Record<string, Value[]>,
+): Record<string, Value[]> {
+  const id = manifest.travel?.indicator;
+  const column = manifest.indicators.find((i) => i.id === id)?.column;
+  if (!column) return columns;
+  return {
+    ...columns,
+    [column]: columns[column].map((value) => value ?? OUT_OF_REACH),
+  };
 }
 
 const fewHomesCache = new WeakMap<Bundle, Uint8Array>();
@@ -130,7 +155,7 @@ export async function loadBundle(
   return {
     manifest,
     cells,
-    columns,
+    columns: withOutOfReach(manifest, columns),
     neighbourhoodOf: named,
     homes,
     folder: `${root}/${version}`,

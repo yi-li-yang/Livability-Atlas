@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
+import { OUT_OF_REACH } from "../../data/bundle";
 import type { Explanation, FactorLine } from "../../scoring/explain";
 import { describeLimit } from "../limits/limits";
 import { scoreToCss } from "../map/colour";
@@ -226,7 +227,7 @@ export function WhyPanel({
             <p role="note" className="mt-2 bg-surface p-2 text-xs">
               {explanation.leftOut === "failed"
                 ? "Left out of the ranking: this hex cell fails a hard limit."
-                : "Left out of the ranking: there is no data here to check one of your hard limits, so it may not meet it."}{" "}
+                : "Left out of the ranking: there is no data here to check one of your hard limits, so it may not meet it. A measure has no value where its source has nothing for a place, or too little to go on."}{" "}
               Its score is shown for reference.
             </p>
           )}
@@ -268,7 +269,7 @@ export function WhyPanel({
                   <li key={place.name} className="flex justify-between gap-2">
                     <span>{place.name}</span>
                     <span>
-                      {Number.isNaN(place.minutes) ? (
+                      {place.minutes === OUT_OF_REACH ? (
                         "No way within reach"
                       ) : (
                         <>

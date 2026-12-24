@@ -25,10 +25,18 @@ The cost is that some places that would meet the limit are not ranked, because t
 
 With two keys more, the legend grew under a desktop's preferences panel, whose height was a fixed guess at the legend's. Both now stand in one column, so the preferences give way by as much as the legend takes.
 
+## Out of reach is not unknown
+
+A cell with no way to a station, or to a place of the user's, had no travel time, so "at most 45 minutes" said "No data to check" where the answer is known to be no. Such a travel time is now infinite in the app (`OUT_OF_REACH`), so it fails like any time that is too long, with no special case in the limits. The travel files hold no station within 40 minutes for all 35 of London's cells with homes that have no travel time, so the app reads an empty travel time in a bundle this way. The travel factor's own score is as it was: no curve scores an infinite value.
+
+## When nothing is left
+
+Where the limits leave no neighbourhood to list, the panel says so in place of the list, with how many cells have no data to check, and that loosening a limit may help.
+
 ## The form
 
-The form refused "450,000" and "£450,000" with a dead button and no reason. It now reads a number as people write it: a pound sign, spaces, and commas between groups of three digits. It does not guess at "4,5" or "500 m", and says what to type instead.
+The form refused "450,000" and "£450,000" with a dead button and no reason. It now reads a number as people write it: a pound sign, a comma or a space between groups of three digits, and "450k". It does not guess at what can be read in two ways ("450.000", "4,5", "1500 2000", "500 m"), nor take a number below 0 for a measure that has none, and says what to type instead.
 
 ## Left as it is
 
-A limit on a measure that the bundle no longer has is dropped when the profile is read, as before (`pruneProfile`).
+A limit that the form could not have made, such as one on a choice in an edited link, or on a measure that the bundle no longer has, is dropped when the profile is read (`pruneProfile`, `canLimit`). The app drops the other unknown parts of a link in the same silence, and has no place yet to say so.
