@@ -1260,7 +1260,7 @@ def test_a_commercial_build_leaves_out_a_familys_indicator_whose_dataset_is_not_
 
 def _with_a_planned_site(monkeypatch):
     from atlas.families import Family
-    from atlas.publish.bundle import PlannedSite, PlannedSites
+    from atlas.publish.listings import PlannedSite, PlannedSites
 
     site = PlannedSite(
         name="Gas Works",
@@ -1281,8 +1281,8 @@ def _with_a_planned_site(monkeypatch):
     family = Family(
         "sites",
         lambda ctx: {},
-        planned=lambda ctx: PlannedSites([site], "gla-planning-schemes", (), 500.0, "2026-12-23"),
-        planned_dataset="gla-planning-schemes",
+        listing=lambda ctx: PlannedSites([site], "gla-planning-schemes", (), 500.0, "2026-12-23"),
+        listing_from=("gla-planning-schemes",),
     )
     monkeypatch.setattr(build_module.families, "discover", lambda: [family])
 

@@ -43,10 +43,12 @@ def test_the_report_of_a_sound_bundle_says_that_it_passed(tmp_path, catalogue):
     assert not report.failed
     assert text.startswith("# QA report: London\n")
     assert f"`{folder.name}`" in text and "7 cells" in text and "5 indicators" in text
-    assert "**Passed.** 16 checks passed, 0 warnings, 0 failed, 4 skipped." in text
-    # The sample has no lines, step-free walk or travel files for the station checks to compare.
+    assert "**Passed.** 16 checks passed, 0 warnings, 0 failed, 5 skipped." in text
+    # The sample has no lines, step-free walk or travel files for the station checks to compare, and
+    # it names no schools.
     look = section(text, "What needs a look").strip().splitlines()
-    assert len(look) == 4 and all(line.startswith("- **Skipped**, Stations: ") for line in look)
+    groups = [line.removeprefix("- **Skipped**, ").split(":")[0] for line in look]
+    assert groups == ["Stations"] * 4 + ["Schools"]
 
 
 def test_a_large_number_of_cells_has_a_thousands_separator(tmp_path, catalogue):
@@ -72,7 +74,7 @@ def test_warnings_are_listed_but_do_not_fail_the_report(tmp_path, catalogue):
     report = report_of(spoil(write_sample(tmp_path), manifest=unknown), catalogue)
     text = report.markdown()
     assert not report.failed
-    assert "**Passed.** 15 checks passed, 1 warning, 0 failed, 4 skipped." in text
+    assert "**Passed.** 15 checks passed, 1 warning, 0 failed, 5 skipped." in text
     assert "Warning" in section(text, "What needs a look")
 
 

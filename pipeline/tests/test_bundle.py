@@ -760,7 +760,7 @@ def test_a_bundle_with_none_of_the_known_places_has_no_list(catalogue, tmp_path)
 
 
 def _planned(left=340):
-    from atlas.publish.bundle import PlannedSite, PlannedSites
+    from atlas.publish.listings import PlannedSite, PlannedSites
 
     return PlannedSites(
         sites=[
@@ -789,19 +789,19 @@ def _planned(left=340):
     )
 
 
-def build_with_sites(catalogue, tmp_path, planned):
+def build_with(catalogue, tmp_path, listing):
     return write_bundle(
         catalogue,
         region_id="london",
         cells=CELLS,
         columns={"service-level": ["6b", "2", None]},
-        planned=planned,
+        listings=[listing] if listing else [],
         out_dir=tmp_path,
     )
 
 
 def test_a_bundle_can_carry_the_planned_sites_that_the_manifest_names(catalogue, tmp_path):
-    bundle = build_with_sites(catalogue, tmp_path, _planned())
+    bundle = build_with(catalogue, tmp_path, _planned())
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["planned_sites"] == {
         "file": "planned-sites.parquet",
@@ -818,15 +818,66 @@ def test_a_bundle_can_carry_the_planned_sites_that_the_manifest_names(catalogue,
 
 
 def test_a_bundle_without_planned_sites_has_no_file_and_names_none(catalogue, tmp_path):
-    bundle = build_with_sites(catalogue, tmp_path, None)
+    bundle = build_with(catalogue, tmp_path, None)
     assert not (bundle / "planned-sites.parquet").exists()
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
     assert manifest.get("planned_sites") is None
 
 
 def test_the_planned_sites_are_part_of_the_version(catalogue, tmp_path):
-    a = build_with_sites(catalogue, tmp_path / "a", _planned())
-    b = build_with_sites(catalogue, tmp_path / "b", _planned())
-    c = build_with_sites(catalogue, tmp_path / "c", _planned(left=339))
+    a = build_with(catalogue, tmp_path / "a", _planned())
+    b = build_with(catalogue, tmp_path / "b", _planned())
+    c = build_with(catalogue, tmp_path / "c", _planned(left=339))
     assert a.name == b.name
     assert a.name != c.name
+
+
+# --- the nearest schools ---
+
+
+def _schools(nearest=((0, 1, 4.2), (0, 0, 9.8), (2, 0, 3.0))):
+    from atlas.publish.listings import School, Schools
+
+    about = {"phase": "primary", "low_age": 3, "high_age": 11, "sex": None, "faith": None}
+    years = {"first_year": "2023/24", "last_year": "2025/26", "latest": 80.0, "since": None}
+    return Schools(
+        schools=[
+            School(urn=101, name="Park", selective=False, result=71.3, **about, **years),
+            School(urn=102, name="Hill", selective=False, result=65.0, **about, **years),
+        ],
+        nearest=nearest,
+        factors={"primary": "primary-education"},
+        datasets=("dfe-gias", "dfe-ks2-performance"),
+    )
+
+
+def test_a_bundle_can_carry_the_nearest_schools_that_the_manifest_names(catalogue, tmp_path):
+    bundle = build_with(catalogue, tmp_path, _schools())
+    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["schools"] == {
+        "file": "schools.parquet",
+        "nearest": "cell-schools.parquet",
+        "factors": {"primary": "primary-education"},
+    }
+    assert {"dfe-gias", "dfe-ks2-performance"} <= {d["id"] for d in manifest["datasets"]}
+    names = pq.read_table(bundle / "schools.parquet").column("name").to_pylist()
+    links = pq.read_table(bundle / "cell-schools.parquet").to_pylist()
+    assert [(k["cell"], names[k["school"]], k["minutes"]) for k in links] == [
+        (0, "Hill", 4),
+        (0, "Park", 10),
+        (2, "Park", 3),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("nearest", "wrong"),
+    [
+        ([(3, 0, 1.0)], "cell 3"),
+        ([(0, 2, 1.0)], "school 2"),
+        ([(1, 0, 1.0), (0, 0, 1.0)], "order of the cells"),
+        ([(0, 0, 9.0), (0, 1, 1.0)], "nearest first"),
+    ],
+)
+def test_schools_that_do_not_fit_the_cells_are_refused(catalogue, tmp_path, nearest, wrong):
+    with pytest.raises(ValueError, match=wrong):
+        build_with(catalogue, tmp_path, _schools(nearest))

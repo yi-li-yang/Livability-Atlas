@@ -42,7 +42,8 @@ def fetch(data_dir: Path) -> Path:
 def read_attainment(path: Path) -> pd.DataFrame:
     """The average Attainment 8 score (`attainment8`) and the number of pupils (`pupils`, NaN
     where the DfE gives none) of each school, with its `LAESTAB`, indexed by its URN: the whole
-    school, in the latest year with final figures. A school with no score is left out."""
+    school, in the latest year with final figures (`year`, 202425 for 2024/25). A school with no
+    score is left out."""
     table = pacsv.read_csv(
         open_table(path),
         convert_options=pacsv.ConvertOptions(
@@ -60,7 +61,7 @@ def read_attainment(path: Path) -> pd.DataFrame:
     score = numbers(np.array(table["attainment8_average"].to_pylist(), dtype=object)[rows])
     pupils = numbers(np.array(table["pupil_count"].to_pylist(), dtype=object)[rows])
     found = pd.DataFrame(
-        {"LAESTAB": number, "attainment8": score, "pupils": pupils},
+        {"LAESTAB": number, "attainment8": score, "pupils": pupils, "year": float(latest)},
         index=pd.Index(urn.astype(int), name="URN"),
     )
     return found.loc[found["attainment8"].notna()]

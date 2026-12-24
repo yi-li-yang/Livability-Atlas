@@ -8,12 +8,8 @@ import json
 from pathlib import Path
 
 from atlas.catalogue.load import Catalogue
-from atlas.publish.bundle import (
-    PLANNED_SITES_FILE,
-    previous_version,
-    publish_latest,
-    published_version,
-)
+from atlas.publish.bundle import previous_version, publish_latest, published_version
+from atlas.publish.listings import PLANNED_SITES_FILE
 from atlas.qa.regional import Regional
 from atlas.qa.report import Report, check_bundle, write_report
 

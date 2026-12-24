@@ -683,6 +683,34 @@
       "title": "ManifestRegion",
       "type": "object"
     },
+    "ManifestSchools": {
+      "additionalProperties": false,
+      "description": "The files of the state schools nearest to each cell, beside `cells.parquet`, for the reasons:\nthe schools behind the walks and the results. The web app reads them only when a user who counts\nschools opens a hex cell.",
+      "properties": {
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "nearest": {
+          "title": "Nearest",
+          "type": "string"
+        },
+        "factors": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Factors",
+          "type": "object"
+        }
+      },
+      "required": [
+        "file",
+        "nearest",
+        "factors"
+      ],
+      "title": "ManifestSchools",
+      "type": "object"
+    },
     "ManifestTravel": {
       "additionalProperties": false,
       "description": "The files and constants of the travel estimate to a user's places (D10), which the web app\nreads only when the user adds a place. Each file is beside `cells.parquet`.",
@@ -865,6 +893,17 @@
       "anyOf": [
         {
           "$ref": "#/$defs/ManifestPlannedSites"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "schools": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ManifestSchools"
         },
         {
           "type": "null"

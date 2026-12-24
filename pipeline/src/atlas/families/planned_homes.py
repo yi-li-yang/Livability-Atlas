@@ -21,7 +21,7 @@ from atlas.datasets.countries.gb import epc, ons_local_authorities
 from atlas.families import Context, Family
 from atlas.indicators import planned_sites, regeneration
 from atlas.indicators.planned_sites import Site
-from atlas.publish.bundle import PlannedSite, PlannedSites
+from atlas.publish.listings import PlannedSite, PlannedSites
 
 RADIUS = 500.0  # metres, in a straight line: near enough to hear and to walk past
 DATASET = "gla-planning-schemes"
@@ -120,6 +120,6 @@ FAMILY = Family(
     columns,
     regions=("london",),
     built_from={"planned-homes": ("gla-planning-london-datahub", "epc-domestic")},
-    planned=planned,
-    planned_dataset=DATASET,
+    listing=planned,
+    listing_from=(DATASET, *ALSO_FROM),
 )

@@ -14,7 +14,7 @@ from numpy.typing import NDArray
 from scipy.stats import rankdata
 
 from atlas.catalogue.load import load_catalogue
-from atlas.qa.cells import Cells
+from atlas.qa.cells import Cells, OutsideBundle
 from atlas.qa.facts import Facts, expect
 from atlas.qa.format import number, share
 from atlas.qa.relations import Relation
@@ -279,6 +279,30 @@ def school_walks(cells: Cells) -> str:
     expect(4 < primary < 20, f"median primary walk {primary:.1f} minutes")
     expect(8 < secondary < 30, f"median secondary walk {secondary:.1f} minutes")
     return f"median walks {primary:.1f} and {secondary:.1f} minutes"
+
+
+@FACTS.add(
+    "The nearest state secondary school is Charles Darwin School in Biggin Hill and Christ's "
+    "School in Richmond",
+    needs=("secondary_schools",),
+)
+def nearest_schools(cells: Cells) -> str:
+    listed = cells.manifest.schools
+    if listed is None:
+        raise OutsideBundle("the bundle names no schools")
+    schools = pq.read_table(cells.folder / listed.file).to_pylist()
+    links = pq.read_table(cells.folder / listed.nearest).to_pydict()
+    ids = cells.table["cell"].to_pylist()
+    nearest: dict[str, str] = {}
+    for place in ("Biggin Hill", "Richmond"):
+        cell = ids.index(cells.cell_of(place))
+        near = [
+            schools[s] for c, s in zip(links["cell"], links["school"], strict=True) if c == cell
+        ]
+        nearest[place] = next(s["name"] for s in near if s["phase"] == "secondary")
+    expect("Charles Darwin" in nearest["Biggin Hill"], f"Biggin Hill has {nearest['Biggin Hill']}")
+    expect("Christ's" in nearest["Richmond"], f"Richmond has {nearest['Richmond']}")
+    return "; ".join(f"{place}: {name}" for place, name in nearest.items())
 
 
 @FACTS.add(

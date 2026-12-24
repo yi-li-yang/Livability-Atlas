@@ -22,12 +22,14 @@ from atlas.datasets.countries.gb.ofsted import (
     VISITED_ON,
 )
 from atlas.spatial.grid import cell_centres_bng
-from atlas.spatial.walking import Network
+from atlas.spatial.walking import SPEED, Network
 
 WALK_SCALE = 5.0  # minutes: a primary school this much further off counts 1/e (0.37) as much
 WALK_REACH = 25.0  # minutes: 2,000 m, the CIHT's preferred maximum walk to school
 TRAVEL_SCALE = 1000.0  # metres in a straight line, the same for a secondary school
 TRAVEL_REACH = 5000.0  # metres: beyond five scales a school's weight is under 1%
+NAMED = 6  # the schools of a phase that the reasons can name (spec of 24 December 2026)
+LONGEST_WALK = 90.0  # minutes: from every cell with homes a school of each phase is nearer
 
 Near = Sequence[tuple[np.ndarray, np.ndarray]]
 
@@ -68,6 +70,41 @@ def secondaries_near(schools: pd.DataFrame, cells: list[str]) -> Near:
     return [
         (which, np.hypot(*(places[which] - origin).T) / TRAVEL_SCALE)
         for which, origin in zip(found, origins, strict=True)
+    ]
+
+
+def nearest_schools(
+    network: Network,
+    schools: pd.DataFrame,
+    cells: list[str],
+    *,
+    walk: float = np.inf,
+    line: float = np.inf,
+) -> list[tuple[int, int, float]]:
+    """The schools to name for each cell, as (position in `cells`, position in `schools`, minutes on
+    foot), nearest first: the `NAMED` nearest of those that the cell's measures read, within `walk`
+    minutes on foot and `line` metres in a straight line, or the nearest one where none is."""
+    origins, places = cell_centres_bng(cells), _points(schools).astype(float)
+    # A walk is as long one way as the other, and there are fewer schools near than cells to search
+    # from. The register is England's, and a walk is never shorter than the straight line.
+    gap, _ = KDTree(origins).query(places)
+    near = np.flatnonzero(np.asarray(gap) <= LONGEST_WALK * SPEED)
+    if len(near) == 0:
+        return []
+    reached = network.times_within(origins, places[near], LONGEST_WALK)
+    cell = np.concatenate([found for found, _ in reached])
+    minutes = np.concatenate([m for _, m in reached])
+    school = np.repeat(near, [len(found) for found, _ in reached])
+    order = np.lexsort((school, minutes, cell))
+    cell, school, minutes = cell[order], school[order], minutes[order]
+    straight = np.hypot(*(places[school] - origins[cell]).T)
+    nearest = ~pd.Series(cell).duplicated().to_numpy()
+    kept = np.flatnonzero(nearest | ((minutes <= walk) & (straight <= line)))
+    rank = pd.Series(cell[kept]).groupby(cell[kept]).cumcount().to_numpy()
+    kept = kept[rank < NAMED]
+    return [
+        (int(c), int(s), float(m))
+        for c, s, m in zip(cell[kept], school[kept], minutes[kept], strict=True)
     ]
 
 

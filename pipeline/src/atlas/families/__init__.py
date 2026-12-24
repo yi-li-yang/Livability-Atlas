@@ -9,8 +9,11 @@ family (`crime`, `energy`, `collisions`). It names a `FAMILY` at the top level o
 the order of `ctx.cells`, keyed by the indicator's id in `catalogue/factors.yaml`. A family that
 builds a user-choice indicator also gives `choices(ctx)`. `built_from` names, for an indicator
 whose dataset has no licence for commercial use (D07), the datasets it is built from, so that a
-commercial build leaves it out. `atlas build` runs every family it finds, after the indicators
-that `build.py` still builds itself, and it needs no change to `build.py` or any other family.
+commercial build leaves it out. A family that can name the things behind its numbers gives
+`listing(ctx)` too, such as the sites of the homes to come, or the schools near each cell, and
+`listing_from`, the datasets it is from. `atlas build` runs every family it finds, after the
+indicators that `build.py` still builds itself, and it needs no change to `build.py` or any other
+family.
 
 A family reads from `ctx` what it needs (the postcodes, the street network, the output areas) and
 fetches its own datasets, each cached in `data/raw/`. Its own tests call it with a small
@@ -45,7 +48,8 @@ from atlas.datasets.world import overture
 from atlas.indicators import crime, reach
 from atlas.indicators import places as place_pool
 from atlas.indicators.station_matrix import STREET_FACTOR, WALK_METRES_A_MINUTE
-from atlas.publish.bundle import Choice, PlannedSites, Travel
+from atlas.publish.bundle import Choice, Travel
+from atlas.publish.listings import Listing
 from atlas.spatial import walking
 from atlas.spatial.grid import bounds_bng, cell_centres_bng, cells_at_bng, lonlat_box
 
@@ -202,10 +206,10 @@ class Family:
     choices: Callable[[Context], Mapping[str, list[Choice]]] | None = None
     built_from: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     regions: tuple[str, ...] | None = None  # the regions it is for; None means every region
-    # The sites where something is going to be built, for the bundle's file of them, and the dataset
-    # whose marking in the catalogue says whether a build may hold that file.
-    planned: Callable[[Context], PlannedSites] | None = None
-    planned_dataset: str | None = None
+    # The named things near the cells that the family lists for the map or the reasons, and the
+    # datasets they are from, whose marking in the catalogue says whether a build may hold the list.
+    listing: Callable[[Context], Listing] | None = None
+    listing_from: tuple[str, ...] = ()
 
 
 def discover(package: str = "atlas.families") -> list[Family]:
@@ -253,14 +257,16 @@ def run(
     return columns, choices
 
 
-def planned_sites(found: Sequence[Family], ctx: Context, allowed: set[str]) -> PlannedSites | None:
-    """The region's planned sites, from the family that makes them, if their dataset is among the
-    `allowed` ones."""
-    for family in found:
-        here = family.regions is None or ctx.region_id in family.regions
-        if family.planned is not None and here and family.planned_dataset in allowed:
-            return family.planned(ctx)
-    return None
+def listings(found: Sequence[Family], ctx: Context, allowed: set[str]) -> list[Listing]:
+    """The region's listings, from the families that make one, if all of the datasets that a listing
+    is from are among the `allowed` ones."""
+    return [
+        family.listing(ctx)
+        for family in found
+        if family.listing is not None
+        and (family.regions is None or ctx.region_id in family.regions)
+        and set(family.listing_from) <= allowed
+    ]
 
 
 def built_from(found: Sequence[Family]) -> dict[str, tuple[str, ...]]:

@@ -85,6 +85,8 @@ export type File = string;
 export type Dataset = string;
 export type Radius = number;
 export type AsOf = string;
+export type File1 = string;
+export type Nearest = string;
 
 export interface Manifest {
   format_version?: FormatVersion;
@@ -101,6 +103,7 @@ export interface Manifest {
   presets?: Presets;
   travel?: ManifestTravel | null;
   planned_sites?: ManifestPlannedSites | null;
+  schools?: ManifestSchools | null;
 }
 export interface ManifestRegion {
   id: Id;
@@ -250,5 +253,18 @@ export interface ManifestPlannedSites {
   old_records?: OldRecords;
 }
 export interface OldRecords {
+  [k: string]: string;
+}
+/**
+ * The files of the state schools nearest to each cell, beside `cells.parquet`, for the reasons:
+ * the schools behind the walks and the results. The web app reads them only when a user who counts
+ * schools opens a hex cell.
+ */
+export interface ManifestSchools {
+  file: File1;
+  nearest: Nearest;
+  factors: Factors1;
+}
+export interface Factors1 {
   [k: string]: string;
 }
