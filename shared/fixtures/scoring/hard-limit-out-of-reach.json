@@ -1,0 +1,72 @@
+{
+  "id": "hard-limit-out-of-reach",
+  "description": "A place that cannot be reached has an infinite travel time (1e999, which JSON readers take as infinity). It fails any limit at most, meets any limit at least, and has no score.",
+  "tree": {
+    "id": "root",
+    "weight": 1,
+    "children": [
+      {
+        "id": "rent",
+        "weight": 1,
+        "curve": {
+          "shape": "ramp",
+          "t0": 2500,
+          "t1": 500
+        },
+        "value": 1400
+      },
+      {
+        "id": "travel-time",
+        "weight": 1,
+        "curve": {
+          "shape": "ramp",
+          "t0": 90,
+          "t1": 15
+        },
+        "value": 1e999
+      }
+    ]
+  },
+  "hard_limits": [
+    {
+      "id": "travel-floor",
+      "indicator": "travel-time",
+      "min": 60
+    },
+    {
+      "id": "travel-cap",
+      "indicator": "travel-time",
+      "max": 45
+    }
+  ],
+  "expected": {
+    "score": 55,
+    "coverage": 0.5,
+    "low_coverage": true,
+    "excluded": true,
+    "limits": {
+      "travel-floor": "pass",
+      "travel-cap": "fail"
+    },
+    "nodes": {
+      "root": {
+        "score": 0.55,
+        "share": 1,
+        "effective_share": 1,
+        "contribution": 55
+      },
+      "rent": {
+        "score": 0.55,
+        "share": 0.5,
+        "effective_share": 1,
+        "contribution": 55
+      },
+      "travel-time": {
+        "score": null,
+        "share": 0.5,
+        "effective_share": null,
+        "contribution": null
+      }
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
+import { OUT_OF_REACH } from "../../data/bundle";
 import type { Explanation, FactorLine } from "../../scoring/explain";
 import { describeLimit } from "../limits/limits";
 import { scoreToCss } from "../map/colour";
@@ -221,6 +222,15 @@ export function WhyPanel({
               </span>
             )}
           </p>
+          {/* Beside the score, so that a phone's peek never shows one with no word that it is not ranked. */}
+          {explanation.leftOut && (
+            <p role="note" className="mt-2 bg-surface p-2 text-xs">
+              {explanation.leftOut === "failed"
+                ? "Left out of the ranking: this hex cell fails a hard limit."
+                : "Left out of the ranking: there is no data here to check one of your hard limits, so it may not meet it. A measure has no value where its source has nothing for a place, or too little to go on."}{" "}
+              Its score is shown for reference.
+            </p>
+          )}
           {/* The answer first, as in the quick look: what helps most, and what holds it back. */}
           {(explanation.strengths.length > 0 || explanation.weakness) && (
             <ul aria-label="In short" className="mt-1">
@@ -259,7 +269,7 @@ export function WhyPanel({
                   <li key={place.name} className="flex justify-between gap-2">
                     <span>{place.name}</span>
                     <span>
-                      {Number.isNaN(place.minutes) ? (
+                      {place.minutes === OUT_OF_REACH ? (
                         "No way within reach"
                       ) : (
                         <>
@@ -275,12 +285,6 @@ export function WhyPanel({
                 the Tube, with a walk or a bus to and from the station.
               </p>
             </section>
-          )}
-          {explanation.excluded && !explanation.fewHomes && (
-            <p role="note" className="mt-2 bg-surface p-2 text-xs">
-              Left out of the ranking: this hex cell fails a hard limit. Its
-              score is shown for reference.
-            </p>
           )}
           {explanation.limits.length > 0 && (
             <section aria-label="Your hard limits" className="mt-3">

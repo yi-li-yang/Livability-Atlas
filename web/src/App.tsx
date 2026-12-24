@@ -5,6 +5,7 @@ import {
   fewHomes,
   loadBundle,
   neighbourhoodAt,
+  OUT_OF_REACH,
 } from "./data/bundle";
 import { formatMeasured } from "./features/factors/evidence";
 import { FactorTree } from "./features/factors/FactorTree";
@@ -22,7 +23,12 @@ import {
 import { KnownPlaces } from "./features/known-places/KnownPlaces";
 import { knownPlaceRows } from "./features/known-places/known";
 import { LimitsPanel } from "./features/limits/LimitsPanel";
-import { rangeOf } from "./features/limits/limits";
+import {
+  canLimit,
+  limitableIndicators,
+  nothingListed,
+  rangeOf,
+} from "./features/limits/limits";
 import { CELL_OPACITY } from "./features/map/colour";
 import { HexMap, type Hover } from "./features/map/HexMap";
 import { cellColours, cellOutlines, toHexCells } from "./features/map/hexcells";
@@ -92,9 +98,12 @@ import {
 import {
   allLeafScores,
   excludedCells,
+  FAILED,
   findFactor,
   type Profile,
   scoreRegion,
+  UNCHECKED,
+  uncheckedCounts,
 } from "./scoring/region";
 import type { TravelData } from "./travel/estimate";
 import { loadPostcodes, loadTravel } from "./travel/load";
@@ -294,11 +303,10 @@ export function App() {
   useEffect(() => {
     if (state.status !== "ready") return;
     const known = idsIn(state.bundle.manifest);
+    const limitable = limitableIndicators(state.bundle);
     setProfile((current) => {
-      const pruned = pruneProfile(
-        current,
-        known,
-        new Set(state.bundle.manifest.indicators.map((i) => i.id)),
+      const pruned = pruneProfile(current, known, (limit) =>
+        canLimit(limitable, limit),
       );
       return encodeProfile(pruned) === encodeProfile(current)
         ? current
@@ -413,7 +421,7 @@ export function App() {
     () => (bundle && leaves ? scoreRegion(bundle, profile, leaves) : null),
     [bundle, leaves, profile],
   );
-  // The cells that a hard limit leaves out are greyed on the map and not ranked.
+  // The cells not known to meet every hard limit are greyed on the map and not ranked.
   const limits = profile.limits;
   const excluded = useMemo(
     () => (bundle ? excludedCells(bundle, limits ?? []) : null),
@@ -476,18 +484,40 @@ export function App() {
         : [],
     [shown, excluded, few, colourBy],
   );
-  // With hard limits, how many hex cells that would count they leave out, for the legend's key.
+  // With hard limits, how many hex cells that would count they leave out and why, for the legend's
+  // keys, and how many each limit has no data to check, for the list of limits.
   const leftOut = useMemo(() => {
     if (!scores || !excluded || (limits ?? []).length === 0) return null;
-    let count = 0;
+    let failed = 0;
+    let unchecked = 0;
     let of = 0;
     scores.forEach((score, i) => {
       if (Number.isNaN(score) || few?.[i]) return;
       of++;
-      if (excluded[i]) count++;
+      if (excluded[i] === FAILED) failed++;
+      else if (excluded[i] === UNCHECKED) unchecked++;
     });
-    return { count, of };
+    return { failed, unchecked, of };
   }, [scores, excluded, few, limits]);
+  const unchecked = useMemo(
+    () =>
+      bundle && scores
+        ? uncheckedCounts(
+            bundle,
+            limits ?? [],
+            (i) => !Number.isNaN(scores[i]) && !few?.[i],
+          )
+        : [],
+    [bundle, scores, few, limits],
+  );
+  // A dot marks a cell left out only for want of data, so that it is not taken for one that fails.
+  const dots = useMemo(
+    () =>
+      cells.flatMap((_, i) =>
+        excluded?.[i] === UNCHECKED && !few?.[i] ? [i] : [],
+      ),
+    [cells, excluded, few],
+  );
   const spread = useMemo(
     () =>
       shown
@@ -604,6 +634,7 @@ export function App() {
       <>
         <TopNeighbourhoods
           top={top}
+          none={nothingListed(leftOut)}
           stability={stability}
           onChoose={(neighbourhood) => {
             const [lat, lng] = cellToLatLng(
@@ -729,10 +760,38 @@ export function App() {
           <LimitsPanel
             bundle={bundle ?? state.bundle}
             profile={profile}
+            unchecked={unchecked}
             onChange={setProfile}
           />
         </div>
       </>
+    ) : null;
+
+  const legend =
+    state.status === "ready" ? (
+      <Legend
+        title={viewName ? `${viewName} score` : "Livability score"}
+        low={ends?.low ?? "Worse"}
+        high={ends?.high ?? "Better"}
+        unit={ends?.unit}
+        options={viewChoices}
+        view={viewName ? view : null}
+        note={viewNote}
+        fewHomes={countsHomes}
+        phone={phone}
+        onView={setView}
+        opacity={opacity}
+        onOpacity={setOpacity}
+        colourBy={colourBy}
+        onColourBy={(next) => {
+          setColourBy(next);
+          saveColourBy(next, browserStorage());
+        }}
+        region={state.bundle.manifest.region.name}
+        spread={spread}
+        topMarked={!viewName && top.length > 0}
+        leftOut={leftOut}
+      />
     ) : null;
 
   return (
@@ -774,6 +833,7 @@ export function App() {
           cells={cells}
           colours={colours}
           outlines={outlines}
+          unchecked={dots}
           opacity={opacity}
           selected={selected}
           focus={focus}
@@ -842,13 +902,17 @@ export function App() {
               </div>
             </aside>
           ) : (
-            <aside
-              aria-label="Your preferences"
-              data-covers-map
-              className="absolute left-4 top-4 z-10 max-h-[calc(100%-22rem)] w-80 max-w-[calc(100%-2rem)] overflow-y-auto bg-raised p-3 shadow-float"
-            >
-              {preferences}
-            </aside>
+            // One column, so that the preferences give way as the legend grows and never lie under it.
+            <div className="pointer-events-none absolute bottom-6 left-4 top-4 z-10 flex max-w-[calc(100%-2rem)] flex-col justify-between gap-2">
+              <aside
+                aria-label="Your preferences"
+                data-covers-map
+                className="pointer-events-auto min-h-0 w-80 max-w-full overflow-y-auto bg-raised p-3 shadow-float"
+              >
+                {preferences}
+              </aside>
+              {legend}
+            </div>
           ))}
         {hover && hovered && !phone && (
           <div
@@ -888,7 +952,7 @@ export function App() {
               selected !== null && perPlace.length === places.length
                 ? places.map((place, i) => ({
                     name: place.name,
-                    minutes: perPlace[i]?.[selected] ?? Number.NaN,
+                    minutes: perPlace[i]?.[selected] ?? OUT_OF_REACH,
                   }))
                 : []
             }
@@ -908,31 +972,7 @@ export function App() {
             onClose={() => setSelected(null)}
           />
         )}
-        {state.status === "ready" && (
-          <Legend
-            title={viewName ? `${viewName} score` : "Livability score"}
-            low={ends?.low ?? "Worse"}
-            high={ends?.high ?? "Better"}
-            unit={ends?.unit}
-            options={viewChoices}
-            view={viewName ? view : null}
-            note={viewNote}
-            fewHomes={countsHomes}
-            phone={phone}
-            onView={setView}
-            opacity={opacity}
-            onOpacity={setOpacity}
-            colourBy={colourBy}
-            onColourBy={(next) => {
-              setColourBy(next);
-              saveColourBy(next, browserStorage());
-            }}
-            region={state.bundle.manifest.region.name}
-            spread={spread}
-            topMarked={!viewName && top.length > 0}
-            leftOut={leftOut}
-          />
-        )}
+        {phone && legend}
         {guideStep !== null && (
           <Guide
             step={guideStep}

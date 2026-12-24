@@ -209,6 +209,10 @@ describe("limits", () => {
     ]);
   });
 
+  it("are dropped where the number is too large to be one", () => {
+    expect(decodeProfile("v=2&l=a:max:1e999").limits).toBeUndefined();
+  });
+
   it("on a factor that is no longer a measured indicator are dropped", () => {
     const old = {
       weights: {},
@@ -219,7 +223,8 @@ describe("limits", () => {
     };
     const known = new Set(["groceries", "supermarket-walk"]);
     expect(
-      pruneProfile(old, known, new Set(["supermarket-walk"])).limits,
+      pruneProfile(old, known, (l) => l.indicator === "supermarket-walk")
+        .limits,
     ).toEqual([{ indicator: "supermarket-walk", max: 8 }]);
   });
 

@@ -1,6 +1,6 @@
 {
   "id": "hard-limit-could-not-check",
-  "description": "A limit met exactly passes, and one without data is flagged but does not exclude the hex cell.",
+  "description": "A limit met exactly passes. One without data could not be checked, so the hex cell is not known to meet it and is excluded too.",
   "tree": {
     "id": "root",
     "weight": 1,
@@ -43,7 +43,7 @@
     "score": 55,
     "coverage": 0.5,
     "low_coverage": true,
-    "excluded": false,
+    "excluded": true,
     "limits": {
       "rent-cap": "pass",
       "noise-cap": "could_not_check"

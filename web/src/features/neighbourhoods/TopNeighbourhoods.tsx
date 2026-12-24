@@ -12,10 +12,13 @@ const WAIT_MS = 300;
  */
 export function TopNeighbourhoods({
   top,
+  none = null,
   stability,
   onChoose,
 }: {
   top: TopNeighbourhood[];
+  /** What to say in place of an empty list, where the user can do something about it. */
+  none?: string | null;
   /**
    * The steps that work out the stability of the list. It is costly, so it runs only while the
    * list is open, one step at a time, with the page free to respond in between.
@@ -46,7 +49,13 @@ export function TopNeighbourhoods({
     timer = setTimeout(next, WAIT_MS);
     return () => clearTimeout(timer);
   }, [open, stability]);
-  if (top.length === 0) return null;
+  if (top.length === 0) {
+    return none ? (
+      <p role="status" className="mb-3 text-sm font-medium text-ink">
+        {none}
+      </p>
+    ) : null;
+  }
   const stay = result
     ? Math.round(result.stability * result.baseline.length)
     : null;

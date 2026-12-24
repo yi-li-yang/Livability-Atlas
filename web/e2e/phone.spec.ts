@@ -270,3 +270,17 @@ test.describe("a phone held sideways", () => {
     expect(overlap(sheetBox, top)).toBe(false);
   });
 });
+
+test("the peek says when a place is not ranked for want of data to check a limit", async ({
+  page,
+}) => {
+  await page.goto("/#l=gp-walk:max:100");
+  await handle(page).tap();
+  const known = page.getByTestId("known-places");
+  await known.locator("summary").tap();
+  await known.getByRole("button", { name: "Soho" }).tap();
+  await expect(
+    reasons(page).getByRole("button", { name: "Show the reasons" }),
+  ).toBeVisible();
+  await expect(reasons(page)).toContainText("no data here to check");
+});

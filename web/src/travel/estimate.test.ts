@@ -67,7 +67,7 @@ describe("the estimate for every cell of a region", () => {
     for (const c of cases) {
       expect(c.stations.length).toBe(c.matrix.length);
       const [got] = placeMinutes(regionOf(c), c.place);
-      if (c.expected === null) expect(got).toBeNaN();
+      if (c.expected === null) expect(got).toBe(Number.POSITIVE_INFINITY);
       else expect(Math.abs(got - c.expected)).toBeLessThan(1e-9);
     }
   });
@@ -77,7 +77,7 @@ describe("the estimate for every cell of a region", () => {
     if (!c) throw new Error("the golden case bus-at-the-far-end is missing");
     // No station is within a walk of the place, so without its cell there is no way.
     const [got] = placeMinutes(regionOf(c, false), c.place);
-    expect(got).toBeNaN();
+    expect(got).toBe(Number.POSITIVE_INFINITY);
   });
 });
 
@@ -100,11 +100,11 @@ describe("the cell that holds a place", () => {
 });
 
 describe("the mean over the user's places", () => {
-  it("is the mean, cell by cell, and no value where one place has none", () => {
+  it("is the mean, cell by cell, and infinity where one place is out of reach", () => {
     const mean = meanMinutes([
       Float64Array.from([10, 20, 5]),
-      Float64Array.from([30, Number.NaN, 15]),
+      Float64Array.from([30, Number.POSITIVE_INFINITY, 15]),
     ]);
-    expect(Array.from(mean)).toEqual([20, Number.NaN, 10]);
+    expect(Array.from(mean)).toEqual([20, Number.POSITIVE_INFINITY, 10]);
   });
 });

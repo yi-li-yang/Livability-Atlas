@@ -195,30 +195,6 @@ test("a view does not change the ranking: the livability score and rank stay the
   expect(rank(during)).toBe(rank(before));
 });
 
-test("the preferences panel cannot grow down over the legend, with its list", async ({
-  page,
-}) => {
-  await openOverCells(page);
-  const reach = await page.evaluate(() => {
-    const panel = document.querySelector("aside");
-    const legend = document.querySelector('section[aria-label="Legend"]');
-    const map = panel?.offsetParent;
-    if (!panel || !legend || !map)
-      throw new Error("the panel or the legend is not shown");
-    // The lowest the panel can ever reach: its top, and the most it may be tall, which the style
-    // gives as a share of the map less a length.
-    const given = getComputedStyle(panel).maxHeight.match(
-      /^calc\(100% - ([\d.]+)px\)$/,
-    );
-    if (!given)
-      throw new Error("the panel has no height limit under the map's");
-    const bottom =
-      panel.getBoundingClientRect().top + map.clientHeight - Number(given[1]);
-    return { bottom, legend: legend.getBoundingClientRect().top };
-  });
-  expect(reach.bottom).toBeLessThanOrEqual(reach.legend);
-});
-
 test("a factor with nothing counted inside it says so", async ({ page }) => {
   await openOverCells(page);
   await view(page).selectOption({ label: "Safety" });

@@ -40,6 +40,23 @@ test("with a hard limit, the legend names the grey and counts the hex cells it l
   await expect(legend(page).getByTestId("left-out-key")).toBeVisible();
 });
 
+test("the preferences give way to the legend as it grows, and never lie under it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // Two limits: one that cells fail and one that cells have no data for, so both keys show.
+  await openApp(page, "/#l=station-proximity:max:3,gp-walk:max:100");
+  await expect(legend(page).getByTestId("left-out-key")).toBeVisible();
+  await expect(legend(page).getByTestId("unchecked-key")).toBeVisible();
+  const panel = await page
+    .getByRole("complementary", { name: "Your preferences" })
+    .boundingBox();
+  const box = await legend(page).boundingBox();
+  if (!panel || !box) throw new Error("a panel is not drawn");
+  expect(panel.y + panel.height).toBeLessThanOrEqual(box.y);
+  expect(panel.height).toBeGreaterThan(150);
+});
+
 test("the slider says it sets how strong the colours are", async ({ page }) => {
   await openApp(page);
   const slider = legend(page).getByRole("slider", { name: "Colour strength" });

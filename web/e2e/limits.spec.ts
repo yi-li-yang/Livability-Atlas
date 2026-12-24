@@ -30,7 +30,9 @@ test("a hard limit is added with a form, listed in words, and removed again", as
   page,
 }) => {
   await openApp(page);
-  await expect(section(page)).toContainText("greyed out and not ranked");
+  await expect(section(page)).toContainText(
+    "Only hex cells known to meet every limit are ranked",
+  );
   await addWalkLimit(page, "5");
   await expect(section(page)).toContainText(
     "Walk to the nearest station: at most 5 minutes on foot",
@@ -57,6 +59,9 @@ test("the form shows what the region's values are, and will not add a limit with
   await expect(page.getByRole("button", { name: "Add limit" })).toBeDisabled();
   await page.getByLabel(/^Value/).fill("abc");
   await expect(page.getByRole("button", { name: "Add limit" })).toBeDisabled();
+  await expect(section(page)).toContainText("Type one number");
+  await page.getByLabel(/^Value/).fill("-5");
+  await expect(section(page)).toContainText("never below 0");
   await page.getByLabel(/^Value/).fill("4.5");
   await expect(page.getByRole("button", { name: "Add limit" })).toBeEnabled();
 });
@@ -72,6 +77,61 @@ test("the form says that the values of an estimate are about right", async ({
   await expect(section(page)).toContainText(
     /Across the region: about .* to about .*, middle about /,
   );
+});
+
+test("a number is read as people write it, with a pound sign and commas", async ({
+  page,
+}) => {
+  await openApp(page);
+  await addWalkLimit(page, "£1,500");
+  await expect(section(page)).toContainText("at most 1,500 minutes on foot");
+});
+
+test("a place with no data to check a limit is not ranked, and is told apart from one that fails", async ({
+  page,
+}) => {
+  // The fixture has no walk to a GP practice for Soho and the six cells around it.
+  await page.goto("/#l=gp-walk:max:100");
+  await expect(page.getByTestId("factor-tree")).toBeVisible();
+  await expect(section(page)).toContainText("No data to check: 7 hex cells");
+  const legend = page.getByRole("region", { name: "Legend" });
+  await expect(legend).toContainText(/No data to check: 7 of \d+/);
+  await expect(legend.getByTestId("unchecked-key")).toBeVisible();
+  await expect(legend).not.toContainText("Left out by your hard limits");
+  const known = page.getByTestId("known-places");
+  await known.locator("summary").click();
+  await expect(
+    known.getByRole("listitem").filter({ hasText: "Soho" }),
+  ).toContainText("No data to check");
+  await known.getByRole("button", { name: "Soho" }).click();
+  const panel = page.getByRole("complementary", { name: "Why this score" });
+  await expect(panel).toContainText(
+    "there is no data here to check one of your hard limits",
+  );
+  await expect(panel).not.toContainText(/rank [\d,]+ of/);
+  // Shortlisted, it keeps its score and says why it has no rank.
+  await panel.getByRole("button", { name: /shortlist/i }).click();
+  await expect(page.getByTestId("shortlist")).toContainText("No data to check");
+});
+
+test("limits that no place meets say so where the list was", async ({
+  page,
+}) => {
+  await page.goto("/#l=station-proximity:max:0,gp-walk:max:100");
+  await expect(page.getByTestId("factor-tree")).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "No place meets all" }),
+  ).toContainText("Loosening or removing a limit may help");
+  await expect(page.getByTestId("top-neighbourhoods")).toHaveCount(0);
+});
+
+test("a limit on a choice, from an edited link, is dropped and does not empty the map", async ({
+  page,
+}) => {
+  await page.goto("/#v=2&s=all&l=your-community:max:5");
+  await expect(page.getByTestId("top-neighbourhoods")).toBeVisible();
+  await expect(section(page)).not.toContainText("at most");
+  await expect.poll(() => page.url()).not.toContain("l=");
 });
 
 test("a limit on categories lists the values in the data", async ({ page }) => {

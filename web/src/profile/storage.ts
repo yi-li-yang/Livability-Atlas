@@ -28,7 +28,11 @@ function decodeLimit(text: string): Limit | null {
   if (rest.length > 0 || !ID.test(indicator ?? "") || value === undefined) {
     return null;
   }
-  if ((kind === "max" || kind === "min") && NUMBER.test(value)) {
+  if (
+    (kind === "max" || kind === "min") &&
+    NUMBER.test(value) &&
+    Number.isFinite(Number(value))
+  ) {
     return kind === "max"
       ? { indicator, max: Number(value) }
       : { indicator, min: Number(value) };
@@ -170,14 +174,15 @@ const MOVED: Readonly<Record<string, string>> = {
 
 /**
  * Keeps only the weights, directions, choices, limits and bands of ids that the region's factor tree has. An
- * option is known as `indicator:option`. Given the ids of the measured indicators, a limit must be on one
- * of them: a factor that was measured once and now has sub-factors (Groceries, 2026-12-03) has no values.
+ * option is known as `indicator:option`. A limit must also be one that the app's form could make
+ * (`canLimit`): an old link may limit a factor that was measured once and now has sub-factors
+ * (Groceries, 2026-12-03), and an edited one a choice, which no place could then meet.
  * Its limit moves to the sub-factor that measures the same (`MOVED`), if there is one.
  */
 export function pruneProfile(
   profile: Profile,
   known: ReadonlySet<string>,
-  indicators: ReadonlySet<string> = known,
+  canLimit: (limit: Limit) => boolean = () => true,
 ): Profile {
   const weights = Object.fromEntries(
     Object.entries(profile.weights).filter(([id]) => known.has(id)),
@@ -202,9 +207,7 @@ export function pruneProfile(
         ? limit
         : { ...limit, indicator: moved };
     })
-    .filter(
-      (limit) => known.has(limit.indicator) && indicators.has(limit.indicator),
-    );
+    .filter((limit) => known.has(limit.indicator) && canLimit(limit));
   const ranges = Object.fromEntries(
     Object.entries(profile.ranges ?? {}).filter(([id]) => known.has(id)),
   );

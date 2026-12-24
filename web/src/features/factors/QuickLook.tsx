@@ -50,8 +50,12 @@ export function QuickLook({
             </span>{" "}
             <span className="text-muted">out of 100</span>
           </p>
-          {explanation.excluded && (
-            <p className="font-medium">Left out by your hard limits</p>
+          {explanation.leftOut && (
+            <p className="font-medium">
+              {explanation.leftOut === "failed"
+                ? "Left out by your hard limits"
+                : "Not ranked: no data to check your hard limits"}
+            </p>
           )}
           {rank !== null && (
             <p className="text-muted">

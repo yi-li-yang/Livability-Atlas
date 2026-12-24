@@ -8,6 +8,13 @@ import {
 } from "./evidence";
 
 describe("formatValue", () => {
+  it("tells a place that cannot be reached from one with no data", () => {
+    expect(formatValue(Number.POSITIVE_INFINITY, "minutes")).toBe(
+      "No way within reach",
+    );
+    expect(formatValue(null, "minutes")).toBe("No data here");
+  });
+
   it("puts a number before its unit and keeps a few significant figures", () => {
     expect(formatValue(7.4999, "minutes on foot")).toBe("7.5 minutes on foot");
     expect(formatValue(12.34, "minutes on foot")).toBe("12.3 minutes on foot");

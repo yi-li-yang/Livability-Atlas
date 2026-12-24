@@ -1,3 +1,4 @@
+import { OUT_OF_REACH } from "../../data/bundle";
 import type {
   EvidenceType,
   ManifestIndicator,
@@ -27,6 +28,7 @@ export function formatValue(
   unit: string,
 ): string {
   if (value === null || value === undefined) return "No data here";
+  if (value === OUT_OF_REACH) return "No way within reach";
   if (typeof value === "string") return unit ? `${unit} ${value}` : value;
   const number = formatNumber(Number(value), unit);
   if (unit.startsWith("%")) return `${number}%${unit.slice(1)}`;

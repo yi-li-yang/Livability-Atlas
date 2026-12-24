@@ -9,10 +9,13 @@ const css = ([r, g, b, a]: Rgba) => `rgb(${r} ${g} ${b} / ${a / 255})`;
 function HexKey({
   fill,
   stroke,
+  dot,
   testId,
 }: {
   fill: string;
   stroke?: string;
+  /** The colour of a dot in the middle, where the map draws one. */
+  dot?: string;
   testId: string;
 }) {
   return (
@@ -28,6 +31,7 @@ function HexKey({
         stroke={stroke ?? "none"}
         strokeWidth={1.5}
       />
+      {dot && <circle cx={10} cy={11} r={3.5} fill={dot} />}
     </svg>
   );
 }
@@ -107,8 +111,11 @@ export function Legend({
   spread?: readonly number[] | null;
   /** Whether the map marks the top neighbourhoods with their places in the list. */
   topMarked?: boolean;
-  /** With hard limits: how many hex cells with homes and a score they leave out, of how many. */
-  leftOut?: { count: number; of: number } | null;
+  /**
+   * With hard limits: of the hex cells with homes and a score, how many fail one, and how many
+   * fail none but have no data to check one.
+   */
+  leftOut?: { failed: number; unchecked: number; of: number } | null;
 }) {
   const byRank = colourBy === "rank";
   const fifths = `linear-gradient(to right, ${PALETTE.map(
@@ -139,12 +146,27 @@ export function Legend({
     </span>
   );
   const wholeNumber = new Intl.NumberFormat("en-GB");
-  const leftOutKey = leftOut && leftOut.count > 0 && (
-    <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
-      <HexKey testId="left-out-key" fill={css(basemap.excluded)} />
-      Left out by your hard limits: {wholeNumber.format(leftOut.count)} of{" "}
-      {wholeNumber.format(leftOut.of)}
-    </p>
+  const leftOutKey = leftOut && (
+    <>
+      {leftOut.failed > 0 && (
+        <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+          <HexKey testId="left-out-key" fill={css(basemap.excluded)} />
+          Left out by your hard limits: {wholeNumber.format(leftOut.failed)} of{" "}
+          {wholeNumber.format(leftOut.of)}
+        </p>
+      )}
+      {leftOut.unchecked > 0 && (
+        <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+          <HexKey
+            testId="unchecked-key"
+            fill={css(basemap.excluded)}
+            dot={css(basemap.uncheckedDot)}
+          />
+          No data to check: {wholeNumber.format(leftOut.unchecked)} of{" "}
+          {wholeNumber.format(leftOut.of)}
+        </p>
+      )}
+    </>
   );
   const topMark = topMarked && (
     <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
@@ -230,7 +252,7 @@ export function Legend({
       className={
         phone
           ? "absolute left-2 right-2 top-2 z-10 bg-raised p-2 text-sm shadow-float"
-          : "absolute bottom-6 left-4 z-10 w-72 bg-raised p-3 text-sm shadow-float"
+          : "pointer-events-auto w-72 shrink-0 bg-raised p-3 text-sm shadow-float"
       }
     >
       <label className="mb-2 block text-xs text-muted">
