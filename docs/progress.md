@@ -53,12 +53,14 @@ What it does to the start's score, against `main` (`0d8d411123a7`): 636 of the t
 
 **Pieces 7 and 8:** the evidence is in one [note](specs/2026-12-24-balance-of-the-start.md). 7: rent at 4 and safety at 5 would give the five essentials about the same influence; now groceries has 41% and safety 1%. 8: no change is recommended.
 
-For the owner:
+**For the owner: the decisions that only they can make.** Each has a recommendation. Everything else was settled by tests and data.
 
-1. **After the joint pull request is merged, publish its data:** on GitHub, Actions → Data refresh → Run workflow. The live site has the bundle `7745b5bbbf44` of 2026-12-12, which already has the new Groceries; "Places you may know" shows from the next refresh on. On this computer the joint build passed the change check against a build of `main` without "accept_changes". The live bundle has the same measures as that build, so it should pass there too. Without a run, the refresh of 1 January does the same.
-2. Add the site to Google Search Console, verify it with a meta tag, and submit `sitemap.xml` (the spec of #141 has the steps).
-3. Ask the GLA Air Quality Team and Defra to confirm the licences of the LAEI and the background maps; then NO₂ and PM2.5 can return to the public build.
-4. Optionally, ask TfL's WebCAT team for newer PTAL data (the open release is from 2015).
+1. **Merge [#180](https://github.com/yi-li-yang/Livability-Atlas/pull/180)?** Recommended: yes. It holds seven pieces, and a piece that is not wanted can come out. One of them changes a rule: a hard limit ranks only places known to meet it. The cost: with "a house at most £600,000", 56 of the first 100 places in "Everything, equally" drop out, because nobody sold enough houses there to know a price. After the merge, run Actions → Data refresh (it should pass without "accept_changes"), or wait for the refresh of 1 January.
+2. **Change the starting weights?** Recommended: rent 4 and safety 5, the others 3. Now groceries makes 41% of the differences in the starting score and safety 1%; then each of the five makes 16% to 26%. The cost: the start is no longer "all equal" ([evidence](specs/2026-12-24-balance-of-the-start.md), D14).
+3. **Ask the GLA about its planning records?** Recommended: yes, by one e-mail from the owner. No licence is stated, so the public map shows only a total of homes to come, not the building sites. If the GLA allows it, one line of the catalogue publishes the list. The same e-mail can ask its air quality team about the LAEI, and Defra needs one for its background maps; then NO₂ and PM2.5 can return.
+4. **Report three errors in other people's open data?** Optional. The station entrances at Borough, Angel and Wembley Central are in the wrong place in NaPTAN, and three grounds (Kempton, Ruxley, London Wetland Centre) are drawn as open parks in OpenStreetMap. These are public edits in the owner's name.
+
+Older and optional: add the site to Google Search Console (the spec of #141 has the steps), and ask TfL's WebCAT team for newer PTAL data (the open release is from 2015).
 
 ## Blocked
 
