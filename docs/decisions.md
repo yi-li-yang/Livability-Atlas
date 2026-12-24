@@ -159,6 +159,7 @@ The living list of project decisions. Each entry holds the current choice and wh
   - 2026-11-29: the owner chose to leave NO₂ and PM2.5 out of the public build while the LAEI's and Defra's licences are unconfirmed, which closes Phase 1. The marking `public: false` (default true) does it for any dataset, `atlas build --local-only` keeps such indicators for a build on the owner's computer, and `atlas qa --publish` refuses a bundle that holds one.
   - 2026-12-03: GEOLYTIX's Open Data License (version 6, September 2021) joined the allowed list, for Retail Points, which checks the rule that tells a supermarket from a convenience shop. The licence in the download takes the Open Government Licence's terms: copy, publish, adapt and use commercially, with attribution. GEOLYTIX's blog calls the data open with no licensing requirements, and the download's README says CC0. I added it on my own judgement, within the owner's delegation.
   - 2026-12-24: the list of planned sites is a dataset of its own (`gla-planning-schemes`, `public: false`), apart from the total for each hex cell. No licence is stated for the GLA's planning records, so a public build holds the total and never the list ([spec](specs/2026-12-23-planned-sites.md)).
+  - 2026-12-24: named things behind a number are listings, in files of their own. A listing names every dataset it is from, and a public build leaves it out unless it may hold all of them. Schools are listed in order of the walk, never of the result ([spec](specs/2026-12-24-nearest-schools.md)).
 
 ## D08 Sensitive data and privacy
 

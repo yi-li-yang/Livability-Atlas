@@ -37,7 +37,7 @@ What would change a choice of home most, first things first. Status: `building`,
 
 | Piece | Branch | State |
 | --- | --- | --- |
-| 5 | `feat/primary-results` | [#173](https://github.com/yi-li-yang/Livability-Atlas/pull/173). The nearest schools by name are a branch on top of the joint one, `feat/nearest-schools` ([spec](specs/2026-12-24-nearest-schools.md)): checked by an agent that took no part, and its three faults of weight are fixed |
+| 5 | `feat/primary-results` | [#173](https://github.com/yi-li-yang/Livability-Atlas/pull/173). The nearest schools by name are [#181](https://github.com/yi-li-yang/Livability-Atlas/pull/181), on top of the joint branch ([spec](specs/2026-12-24-nearest-schools.md)): checked by an agent that took no part, and its three faults of weight are fixed |
 | new | `fix/unchecked-limits` | [#174](https://github.com/yi-li-yang/Livability-Atlas/pull/174): a hard limit ranks only places known to meet it. A change of rule, so the owner's yes |
 | 6 | `feat/home-types` | [#175](https://github.com/yi-li-yang/Livability-Atlas/pull/175), on top of #174 |
 | 3 | `feat/local-rent` | [#176](https://github.com/yi-li-yang/Livability-Atlas/pull/176) |
@@ -57,7 +57,7 @@ What it does to the start's score, against `main` (`0d8d411123a7`): 636 of the t
 
 **For the owner: the decisions that only they can make.** Each has a recommendation. Everything else was settled by tests and data.
 
-1. **Merge [#180](https://github.com/yi-li-yang/Livability-Atlas/pull/180)?** Recommended: yes. It holds seven pieces, and a piece that is not wanted can come out. One of them changes a rule: a hard limit ranks only places known to meet it. The cost: with "a house at most £600,000", 56 of the first 100 places in "Everything, equally" drop out, because nobody sold enough houses there to know a price. After the merge, run Actions → Data refresh (it should pass without "accept_changes"), or wait for the refresh of 1 January.
+1. **Merge [#180](https://github.com/yi-li-yang/Livability-Atlas/pull/180)?** Recommended: yes. It holds seven pieces, and a piece that is not wanted can come out. One of them changes a rule: a hard limit ranks only places known to meet it. The cost: with "a house at most £600,000", 56 of the first 100 places in "Everything, equally" drop out, because nobody sold enough houses there to know a price. Then merge [#181](https://github.com/yi-li-yang/Livability-Atlas/pull/181), the nearest schools by name, which sits on top of it. After both, run Actions → Data refresh (it should pass without "accept_changes"), or wait for the refresh of 1 January.
 2. **Change the starting weights?** Recommended: rent 4 and safety 5, the others 3. Now groceries makes 41% of the differences in the starting score and safety 1%; then each of the five makes 16% to 26%. The cost: the start is no longer "all equal" ([evidence](specs/2026-12-24-balance-of-the-start.md), D14).
 3. **Ask the GLA about its planning records?** Recommended: yes, by one e-mail from the owner. No licence is stated, so the public map shows only a total of homes to come, not the building sites. If the GLA allows it, one line of the catalogue publishes the list. The same e-mail can ask its air quality team about the LAEI, and Defra needs one for its background maps; then NO₂ and PM2.5 can return.
 4. **Report three errors in other people's open data?** Optional. The station entrances at Borough, Angel and Wembley Central are in the wrong place in NaPTAN, and three grounds (Kempton, Ruxley, London Wetland Centre) are drawn as open parks in OpenStreetMap. These are public edits in the owner's name.
@@ -110,6 +110,7 @@ Status: `todo`, `in progress`, `PR open`, `merged`, `deferred`. **Order of work 
 
 ### 2026-12-24
 
+- **The nearest schools by name** ([#181](https://github.com/yi-li-yang/Livability-Atlas/pull/181)), the last piece of the ranked list. The reasons name up to six state schools of each phase, with the walk, the published result and a link to the official page. An independent check found an untrue "No result published", walks beyond London's edge that were too short, and a public rule that failed open; all are fixed.
 - **Seven pieces, one joint build.** Primary school results, hard limits that rank only places known to meet them, houses and typical prices, a rent for each hex cell, station entrances, large parks, and what is going to be built. Each was built by one agent and checked by another; the checks found real faults in every piece, and all that would mislead are fixed. The planned homes took two rounds: the second check still found Canada Water at half its size and Springfield Hospital missing.
 - **Not checked by a second agent:** the last fixes of each piece. The full build, the known facts, 467 unit and 134 end-to-end tests of the app and a look at the map cover them in part.
 - **The balance of the start** was measured, not changed.
