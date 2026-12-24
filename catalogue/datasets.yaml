@@ -287,8 +287,9 @@ datasets:
     licence_checked: 2026-12-24
     commercial_use: true
     licence_note: >-
-      The dataset's record names the Open Government Licence and says that there
-      are no public access constraints. The Commission built it from other
+      The dataset's record names the Open Government Licence, with no version
+      (3.0 is the current one), and says that there are no public access
+      constraints. The Commission built it from other
       bodies' records, among them the Woodland Trust and the National Trust, and
       publishes the result under this licence.
     attribution: >-
