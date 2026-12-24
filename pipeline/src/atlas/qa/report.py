@@ -18,6 +18,7 @@ from atlas.qa.regional import Regional
 from atlas.qa.regional import regional as regional_of
 from atlas.qa.relations import relation_checks
 from atlas.qa.results import Result, some
+from atlas.qa.stations import station_checks
 from atlas.qa.stats import ColumnStats, FactorCoverage, column_stats, factor_coverage
 from atlas.scoring.engine import LOW_COVERAGE
 
@@ -84,6 +85,7 @@ def check_bundle(
         *bundle_checks(cells),
         *dataset_checks(cells),
         *value_checks(cells),
+        *station_checks(cells),
         *relation_checks(cells, regional.relations),
         *fact_checks(cells, regional.facts),
         *known_place_checks(cells, regional.known),

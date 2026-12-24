@@ -17,10 +17,13 @@ from typing import cast
 import pandas as pd
 
 from atlas.fetch import download
+from atlas.indicators.transport import place_stops
 
 GTFS_URL = "https://api.tfl.gov.uk/stationdata/tfl-stationdata-gtfs.zip"
 DETAILED_URL = "https://api.tfl.gov.uk/stationdata/tfl-stationdata-detailed.zip"
 STATION, PLATFORM, ENTRANCE = 1, 0, 3  # GTFS location types
+INTERCHANGE = "HUB"  # how the id of a group of stations that are changed between starts
+OUTSIDE = "-Outside"  # the end of the id of the node that stands for the street at a station
 
 
 def fetch(data_dir: Path) -> tuple[Path, Path]:
@@ -78,6 +81,49 @@ def read_stations(gtfs: Path, detailed: Path) -> pd.DataFrame:
         .mean(),
     )
     return table.join(where)
+
+
+def read_doors(gtfs: Path) -> pd.DataFrame:
+    """The places where a step-free path leads from the street into a station: `station` (its id),
+    `Latitude` and `Longitude`. They are the points joined to the station's "Outside" node, without
+    those that lead out only. A platform beside the street has no place in the data, so about a
+    quarter of the step-free stations have no door here."""
+    stops = _csv(gtfs, "stops.txt")
+    place = {
+        stop: (float(lat), float(lng))
+        for stop, lat, lng in stops[["stop_id", "stop_lat", "stop_lon"]].to_numpy()
+        if lat and lng
+    }
+    found: dict[tuple[str, str], None] = {}  # a set that keeps its order
+    for start, end, both in _csv(gtfs, "pathways.txt")[
+        ["from_stop_id", "to_stop_id", "is_bidirectional"]
+    ].to_numpy():
+        if start.endswith(OUTSIDE):
+            found[(start.removesuffix(OUTSIDE), end)] = None
+        if end.endswith(OUTSIDE) and both.strip() == "1":
+            found[(end.removesuffix(OUTSIDE), start)] = None
+    rows = [(station, *place[point]) for station, point in found if point in place]
+    return pd.DataFrame(rows, columns=pd.Index(["station", "Latitude", "Longitude"]))
+
+
+def nodes(doors: pd.DataFrame) -> pd.DataFrame:
+    """The step-free doors (`read_doors`) in the form of `naptan.read_stations`, for the few that
+    NaPTAN lacks: `code`, `entrance`, `Easting` and `Northing`, with a row for each door and one for
+    its station. The code of an interchange, which is several stations, is its whole id."""
+    placed = place_stops(doors)
+    table = pd.DataFrame(
+        {
+            "code": [
+                station if station.startswith(INTERCHANGE) else station[4:]
+                for station in placed["station"]
+            ],
+            "entrance": True,
+            "Easting": placed["Easting"],
+            "Northing": placed["Northing"],
+        }
+    )
+    stations = table.drop_duplicates("code").assign(entrance=False)
+    return pd.DataFrame(pd.concat([stations, table], ignore_index=True))
 
 
 def _reached(starts: list[str], links: dict[str, list[str]]) -> set[str]:

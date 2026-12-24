@@ -508,8 +508,8 @@ factors:
               The walking time along streets and paths from the hex cell's
               centre to the nearest station entrance, at 4.8 km/h. Spike S6
               measures how far walking routes differ from straight lines.
-              The build reads OpenStreetMap's streets and paths that people may walk, joins them into a network, and measures from each cell's centre to the nearest active rail or metro entrance in NaPTAN. A point first walks in a straight line to the nearest street of the main network, which leaves out cut-off fragments such as private estates. On London the walks run a median 1.36 times their straight line, against 1.33 in spike S6, and none is shorter. Cells near the edge of Greater London may overstate the walk, because the streets beyond it are not in the network.
-            datasets: [tfl-unified-api, naptan, openstreetmap]
+              The build reads OpenStreetMap's streets and paths that people may walk, joins them into a network, and measures from each cell's centre to the nearest way into a station. A station is one where a line stops in TfL's data, so the cable car, a heritage railway and a station that is closed or not open yet do not count. The ways into it are its own point, its active entrances in NaPTAN, and TfL's step-free doors. The point counts too, because some stations have too few entrances in NaPTAN; where a station has a wide site, the walk may then be a few minutes short. The lines nearby, the walk to a step-free station and the travel time use the same stations. A point first walks in a straight line to the nearest street of the main network, which leaves out cut-off fragments such as private estates. On London the walks run a median 1.35 times their straight line, against 1.33 in spike S6, and none is shorter. Cells near the edge of Greater London may overstate the walk, because the streets beyond it are not in the network.
+            datasets: [tfl-unified-api, naptan, tfl-station-topology, openstreetmap]
           - id: line-choice
             name: Line choice
             description: How many rail and Tube lines and bus routes run within a short walk.
@@ -536,12 +536,14 @@ factors:
                 method: >-
                   The number of distinct lines serving stations within a
                   12-minute walk (960 m at 4.8 km/h) along streets and paths,
-                  the walk TfL's PTAL allows to a rail or Tube station. National
+                  the walk TfL's PTAL allows to a rail or Tube station. The walk
+                  ends at the nearest way into each station, the same ones as
+                  for the walk to the nearest station. National
                   Rail services count as TfL's data lists them: by operator, not
                   by route, so a station served by one operator counts once. Cities divide
                   their networks into lines differently, so the count does not
                   compare across regions.
-                datasets: [tfl-unified-api, openstreetmap]
+                datasets: [tfl-unified-api, naptan, tfl-station-topology, openstreetmap]
               - id: bus-routes-nearby
                 name: Bus routes nearby
                 description: Day bus routes at stops within an 8-minute walk.
@@ -668,15 +670,19 @@ factors:
               such as Stratford and Canary Wharf; Waterloo (3 of 8 platforms)
               and Oxford Circus (none) are not. It counts the way to the
               platform, not the step or gap from the platform to the train,
-              which may need a ramp. Stations served by National Rail alone
+              which may need a ramp. The walk ends at a step-free door of the
+              station, where TfL's data place one (about three quarters),
+              and otherwise at any way into it. The cable car's two terminals
+              are step-free in the data, but no line stops there, so they do
+              not count. Stations served by National Rail alone
               (about 140 in London) are not in TfL's data: for them,
               OpenStreetMap's tag `wheelchair=yes`, set by its mappers, counts at a
               station more than 300 m from any of TfL's (44 stations, such as
-              Feltham and Surbiton). That tag is community data, less certain
+              Feltham and Surbiton), and the walk ends at any way into it. That tag is community data, less certain
               than TfL's, and a National Rail station tagged `limited`, `no`
               or not at all is not counted, so a cell near one (such as
               Barnes) may have a longer walk here than it has.
-            datasets: [tfl-station-topology, openstreetmap]
+            datasets: [tfl-station-topology, tfl-unified-api, naptan, openstreetmap]
           - id: cycling
             name: Cycling
             description: Cycle tracks kept apart from traffic, and cycle hire docks nearby.
@@ -773,7 +779,8 @@ factors:
           a station is the walk along streets, or a walk of up to 10 minutes to
           a bus stop and a bus, whichever is quicker, within 40 minutes; the
           bus times come from TfL's timetables, with a wait of half the time
-          between buses (spike S9). A cell with no station within 40 minutes
+          between buses (spike S9). The walk ends at the nearest way into the
+          station, the same ones as for the walk to the nearest station. A cell with no station within 40 minutes
           this way (5% of London's: parks and the edge) has no value. A user's
           own places get an estimate in the browser instead, from the
           timetables' times between stations and the same ways to and from
@@ -783,7 +790,7 @@ factors:
           half the time between trains or buses where a planned journey leaves
           in time for one. The weekday-morning timetable is one departure, not
           a range of them.
-        datasets: [tfl-unified-api, openstreetmap]
+        datasets: [tfl-unified-api, naptan, tfl-station-topology, openstreetmap]
       - {id: airport-connectivity, name: "Airport connectivity", default_weight: 3, scales: [across-cities]}
       - {id: intercity-rail, name: "Intercity rail", default_weight: 3, scales: [across-cities]}
 
@@ -2913,6 +2920,7 @@ datasets:
       rights 2016 and Geomni UK Map data © and database rights [2019].
     tells:
       - The platforms of 509 stations of the Tube, DLR, Overground, Elizabeth line, trams and the National Rail stations TfL serves, and the step-free paths (level ways, ramps, lifts) from the street to each
+      - Where the step-free doors are, for about three quarters of the step-free stations
       - The step and gap between each platform and the train
       - Not the stations served by National Rail alone
   - id: tfl-unified-api
@@ -2976,6 +2984,7 @@ datasets:
     attribution: Contains public sector information licensed under the Open Government Licence v3.0.
     tells:
       - The location and type of every public transport stop and station, for bus, coach, rail, metro, Underground, tram, ferry and air
+      - The entrances of rail, metro and Underground stations, though not all of them
 
   - id: openstreetmap
     name: OpenStreetMap

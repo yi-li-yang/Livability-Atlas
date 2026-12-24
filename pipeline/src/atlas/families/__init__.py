@@ -52,8 +52,9 @@ from atlas.spatial.grid import bounds_bng, cell_centres_bng, cells_at_bng, lonla
 @dataclass
 class Context:
     """What a family may read: the region, its cells (in the order of the columns it returns), the
-    data folder, the postcodes of Code-Point Open, the walking network, and the travel estimate's
-    stations, cell-station links and station matrix (None for a region with no default places)."""
+    data folder, the postcodes of Code-Point Open, the walking network, the travel estimate's
+    stations, cell-station links and station matrix (None for a region with no default places), and
+    the ways into each station."""
 
     region_id: str
     region: Region
@@ -62,6 +63,7 @@ class Context:
     postcodes: pd.DataFrame
     network: walking.Network
     travel: Travel | None = None
+    ways: pd.DataFrame | None = None  # the ways into each station (`indicators.stations.ways_in`)
 
     @property
     def resolution(self) -> int:

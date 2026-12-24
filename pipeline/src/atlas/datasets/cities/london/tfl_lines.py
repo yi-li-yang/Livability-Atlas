@@ -43,10 +43,10 @@ def _day_lines(path: str) -> list[str]:
 
 
 def fetch(data_dir: Path) -> Path:
-    """Fetches the stop points of every line to `data/raw/tfl/line-stops-v2.parquet` once, and
+    """Fetches the stop points of every line to `data/raw/tfl/line-stops-v3.parquet` once, and
     returns it. Each line's answer is kept in `data/raw/tfl/stops/`, so a stopped fetch carries
     on, and a new table is made from the answers already kept."""
-    target = data_dir / "raw" / "tfl" / "line-stops-v2.parquet"
+    target = data_dir / "raw" / "tfl" / "line-stops-v3.parquet"
     if target.exists():
         return target
     kept = target.parent / "stops"  # each line's answer, so a stopped fetch carries on
@@ -67,6 +67,7 @@ def fetch(data_dir: Path) -> Path:
                         "Latitude": point["lat"],
                         "Longitude": point["lon"],
                         "zone": _zone(point),
+                        "hub": point.get("hubNaptanCode") or "",
                     }
                 )
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -78,5 +79,6 @@ def fetch(data_dir: Path) -> Path:
 
 def read_stops(path: Path) -> pd.DataFrame:
     """A row for each line at each stop: `kind` (`rail` or `bus`), `line`, `stop`, `Latitude`,
-    `Longitude` and the fare `zone` TfL gives the stop (empty for most)."""
+    `Longitude`, the fare `zone` TfL gives the stop (empty for most) and its `hub`, the interchange
+    it is part of (`HUBBDS` for the Tube and the Elizabeth line at Bond Street, or empty)."""
     return pd.read_parquet(path)

@@ -187,9 +187,15 @@ def synthetic_streets(tmp_path: Path) -> Path:
 
 
 def synthetic_stations(tmp_path: Path) -> Path:
-    """One station entrance, at the west end of AREA."""
+    """An entrance 200 m or so west of the one station of the lines, in the east of AREA, and a
+    station at the west end where no line stops."""
     path = tmp_path / "naptan.csv"
-    rows = ["StopType,Status,Longitude,Latitude", "RLY,active,-0.1510,51.5120"]
+    entrance, closed = TO_BNG.transform(-0.1315, 51.5120), TO_BNG.transform(-0.1510, 51.5120)
+    rows = [
+        "ATCOCode,StopType,Status,Easting,Northing",
+        f"4900DOOR1,RSE,active,{entrance[0]:.0f},{entrance[1]:.0f}",
+        f"9100CLOSED,RLY,active,{closed[0]:.0f},{closed[1]:.0f}",
+    ]
     path.write_text("\n".join(rows) + "\n", encoding="utf-8")
     return path
 
@@ -242,6 +248,7 @@ def synthetic_line_stops() -> pd.DataFrame:
             "Latitude": 51.5120,
             "Longitude": -0.1285,
             "zone": ["3", "3", "", "", ""],
+            "hub": "",
         }
     )
 
@@ -554,6 +561,9 @@ def use_synthetic_data(monkeypatch, tmp_path):
     streets, stations = synthetic_streets(tmp_path), synthetic_stations(tmp_path)
     monkeypatch.setattr(build_module.openstreetmap, "fetch", lambda data_dir, region: streets)
     monkeypatch.setattr(build_module.naptan, "fetch", lambda data_dir: stations)
+    monkeypatch.setattr(build_module.tfl_stationdata, "fetch", lambda data_dir: (tmp_path / "g",))
+    no_doors = pd.DataFrame({"station": [], "Latitude": [], "Longitude": []})
+    monkeypatch.setattr(build_module.tfl_stationdata, "read_doors", lambda gtfs: no_doors)
     schools = synthetic_schools(tmp_path)
     monkeypatch.setattr(build_module.gias, "fetch", lambda data_dir: schools)
     tiles = {
@@ -829,8 +839,9 @@ def test_the_bundle_holds_the_walk_to_the_nearest_station(monkeypatch, tmp_path)
     minutes = table["station_proximity"]
     lng = pd.Series([h3.cell_to_latlng(c)[1] for c in table["cell"]], index=table.index)
     assert minutes.notna().all()
-    # The station is at the west end: the walk gets longer eastwards, up to about 20 minutes.
-    assert minutes[lng < -0.145].median() < minutes[lng > -0.130].median()
+    # Lines stop in the east only: the walk gets longer westwards, up to about 20 minutes, and the
+    # station at the west end, where no line stops, does not count.
+    assert minutes[lng > -0.130].median() < minutes[lng < -0.145].median()
     assert 10 < minutes.max() < 40
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
     assert "station-proximity" in {i["id"] for i in manifest["indicators"]}

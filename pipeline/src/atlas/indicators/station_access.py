@@ -44,6 +44,16 @@ def _xy(table: pd.DataFrame) -> np.ndarray:
     return np.column_stack([table["Easting"].to_numpy(), table["Northing"].to_numpy()])
 
 
+def _doors(stations: pd.DataFrame, ways: pd.DataFrame | None) -> tuple[np.ndarray, np.ndarray]:
+    """The place of each way into the `stations`, and the position of its station among them:
+    `ways` (`stations.ways_in`), or each station's own point where there are none."""
+    if ways is None:
+        return _xy(stations), np.arange(len(stations))
+    position = {stop: i for i, stop in enumerate(stations["stop"])}
+    station_of = np.array([position.get(stop, -1) for stop in ways["stop"]], dtype=int)
+    return _xy(ways)[station_of >= 0], station_of[station_of >= 0]
+
+
 def bus_to_station(
     stops: pd.DataFrame,
     rides: Iterable[Ride],
@@ -51,12 +61,13 @@ def bus_to_station(
     stations: pd.DataFrame,
     *,
     reach: float = REACH,
+    ways: pd.DataFrame | None = None,
 ) -> np.ndarray:
     """The minutes from each stop of `stops` to each station of `stations` (both with `stop`,
     `Easting` and `Northing`), by at least one bus and then on foot, as stations by stops in their
     order, with infinity beyond `reach` or where no bus leads there. A ride may pass through a stop
     that `stops` lacks (one with no position): it is a node of the graph, with no walk to a
-    station."""
+    station. With `ways` (`stations.ways_in`), the walk is to the nearest way into the station."""
     index = {stop: i for i, stop in enumerate(stops["stop"])}
     rides = list(rides)
     for ride in rides:
@@ -88,24 +99,26 @@ def bus_to_station(
         edge(node(ride.start, ride.line, False), node(ride.end, ride.line, True), ride.minutes)
 
     first_station = 2 * count + len(line_nodes)
-    station_xy, stop_xy = _xy(stations), _xy(stops)
-    if len(stop_xy) and len(station_xy):
+    door_xy, station_of = _doors(stations, ways)
+    stop_xy = _xy(stops)
+    if len(stop_xy) and len(door_xy):
         metres_limit = TO_STATION * WALK_METRES_A_MINUTE / STREET_FACTOR
-        near = KDTree(station_xy).query_ball_point(stop_xy, metres_limit)
+        near = KDTree(door_xy).query_ball_point(stop_xy, metres_limit)
         for s, found in enumerate(near):
             for q in sorted(found):
-                metres = float(np.hypot(*(station_xy[q] - stop_xy[s])))
-                edge(count + s, first_station + q, metres * STREET_FACTOR / WALK_METRES_A_MINUTE)
+                metres = float(np.hypot(*(door_xy[q] - stop_xy[s])))
+                station = first_station + int(station_of[q])
+                edge(count + s, station, metres * STREET_FACTOR / WALK_METRES_A_MINUTE)
 
-    size = first_station + len(station_xy)
+    size = first_station + len(stations)
     rows = [a for a, _ in edges]
     cols = [b for _, b in edges]
     # A cost of 0 would read as "no edge" in a sparse graph, so it is kept just above 0.
     costs = [max(c, 1e-9) for c in edges.values()]
     back = coo_matrix((costs, (cols, rows)), shape=(size, size)).tocsr()
-    out = np.full((len(station_xy), len(stop_xy)), np.inf, dtype=np.float32)
-    for start in range(0, len(station_xy), _CHUNK):
-        chunk = range(first_station + start, first_station + min(start + _CHUNK, len(station_xy)))
+    out = np.full((len(stations), len(stop_xy)), np.inf, dtype=np.float32)
+    for start in range(0, len(stations), _CHUNK):
+        chunk = range(first_station + start, first_station + min(start + _CHUNK, len(stations)))
         found = dijkstra(back, directed=True, indices=list(chunk), limit=reach)
         out[start : start + len(chunk)] = found[:, : len(stop_xy)]
     return out
@@ -118,19 +131,22 @@ def cell_access(
     *,
     walk: float = REACH,
     buses: tuple[pd.DataFrame, np.ndarray] | None = None,
+    ways: pd.DataFrame | None = None,
 ) -> Access:
     """For each cell, the stations within `walk` minutes of its centre and the minutes to each:
     the street walk, or with `buses` (the stops, and `bus_to_station`'s minutes from them), the
-    quicker of the walk and a walk to a stop within `STOP_WALK` plus the stop's minutes."""
+    quicker of the walk and a walk to a stop within `STOP_WALK` plus the stop's minutes. With `ways`
+    (`stations.ways_in`), the walk is to the nearest way into the station."""
     centres = cell_centres_bng(cells)
-    walks = network.times_within(_xy(stations), centres, walk)
+    door_xy, station_of = _doors(stations, ways)
+    walks = network.times_within(door_xy, centres, walk)
     stop_walks = (
         network.times_within(_xy(buses[0]), centres, STOP_WALK) if buses is not None else None
     )
     access: Access = []
     for c, (found, minutes) in enumerate(walks):
         best = np.full(len(stations), np.inf)
-        best[found] = minutes
+        np.minimum.at(best, station_of[found], minutes)
         if buses is not None and stop_walks is not None:
             stops, to_walk = stop_walks[c]
             if len(stops):
