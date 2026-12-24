@@ -43,15 +43,15 @@ What would change a choice of home most, first things first. Status: `building`,
 | 3 | `feat/local-rent` | [#176](https://github.com/yi-li-yang/Livability-Atlas/pull/176) |
 | 2 | `fix/station-entrances` | [#177](https://github.com/yi-li-yang/Livability-Atlas/pull/177) |
 | 4 | `feat/park-size` | [#178](https://github.com/yi-li-yang/Livability-Atlas/pull/178) |
-| 1 | `feat/planned-sites` | [#179](https://github.com/yi-li-yang/Livability-Atlas/pull/179). The faults of its independent check are fixed; a second, narrow check of the fixes is running. The list of sites stays out of a public build until its licence is settled |
+| 1 | `feat/planned-sites` | [#179](https://github.com/yi-li-yang/Livability-Atlas/pull/179). Two independent checks; the faults of both are fixed, and the last six fixes were not checked again. The list of sites stays out of a public build until its licence is settled |
 
 All were checked by an agent that took no part. The last fixes of #173, #174, #175, #176 and #177 were not checked again by one; the joint build and its tests cover them in part.
 
-**The joint branch** `build/joint-2026-12` (local, in `.claude/worktrees/joint`) holds all of them. The numbers below are from before piece 1 went in; the last full build started on 2026-12-24 at 07:16 (log: `data/build-joint2-dec.log`). Merging found one real clash: the parks and the hard limits both changed how an old link's limits are read. Fixed there. Its full build `89e6f748de47` passed: 100 checks, 2 warnings, 0 failed, and every known fact but the two on air quality, which a public build leaves out. 128 end-to-end tests pass, and the map, a filtered map, an opened cell and a phone's view look right.
+**The joint branch** `build/joint-2026-12` (local, in `.claude/worktrees/joint`) holds all of them. The numbers below are from before piece 1 went in; the last full build started on 2026-12-24 at about 07:55 (log: `data/build-joint3-dec.log`). Merging found one real clash: the parks and the hard limits both changed how an old link's limits are read. Fixed there. Its full build `89e6f748de47` passed: 100 checks, 2 warnings, 0 failed, and every known fact but the two on air quality, which a public build leaves out. 128 end-to-end tests pass, and the map, a filtered map, an opened cell and a phone's view look right.
 
 What the joint build does to the start's score, against `main` (`0d8d411123a7`): 636 of the top 1,000 cells stay. The Barbican goes from rank 152 to 8,184, Chiswick from 118 to 850, Peckham from 8,550 to 2,929. Green space falls from 41% of the score's variance to 25%, and **groceries rises from 33% to 41%**, which is the evidence that piece 7 waited for. "Everything, equally" hardly moves (955 of 1,000 stay).
 
-Next: read the second check of piece 1 and the last full build, look at the map, open the joint pull request, then the evidence for 7 and 8 and one page with only the owner's decisions.
+Next: read the last full build, look at the map, open the joint pull request, then the evidence for 7 and 8 and one page with only the owner's decisions.
 
 For the owner:
 
