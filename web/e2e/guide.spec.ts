@@ -42,16 +42,19 @@ test.describe("on a desktop", () => {
     await expect(button(page, "Next")).toBeVisible();
     await expect(button(page, "Back")).toHaveCount(0);
     await expect(guide(page)).toBeFocused();
-    const outline = await page.getByTestId("guide-outline").boundingBox();
-    const legend = await page
-      .getByRole("region", { name: "Legend" })
-      .boundingBox();
-    if (!outline || !legend) throw new Error("no outline or no legend");
-    expect(outline.x).toBeLessThanOrEqual(legend.x);
-    expect(outline.y).toBeLessThanOrEqual(legend.y);
-    expect(outline.x + outline.width).toBeGreaterThanOrEqual(
-      legend.x + legend.width,
-    );
+    // The legend grows as the data comes in, and the outline follows it a frame later.
+    await expect(async () => {
+      const outline = await page.getByTestId("guide-outline").boundingBox();
+      const legend = await page
+        .getByRole("region", { name: "Legend" })
+        .boundingBox();
+      if (!outline || !legend) throw new Error("no outline or no legend");
+      expect(outline.x).toBeLessThanOrEqual(legend.x);
+      expect(outline.y).toBeLessThanOrEqual(legend.y);
+      expect(outline.x + outline.width).toBeGreaterThanOrEqual(
+        legend.x + legend.width,
+      );
+    }).toPass({ timeout: 10_000 });
   });
 
   test("Skip hides the guide, and a reload does not bring it back", async ({
