@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 import h3
 import numpy as np
 import shapely
+from pyproj import Transformer
 from shapely.geometry import shape
 
 from atlas.fetch import download
@@ -21,6 +22,7 @@ CODE_FIELD = "LAD25CD"
 NAME_FIELD = "LAD25NM"
 # The start of the ONS codes of a region's districts: London's boroughs are E09.
 CODE_PREFIXES = {"london": "E09"}
+TO_BNG = Transformer.from_crs("EPSG:4326", "EPSG:27700", always_xy=True)
 
 
 def url(region_id: str) -> str:
@@ -60,3 +62,21 @@ def borough_of(path: Path, cells: list[str]) -> dict[str, str | None]:
         for index in np.flatnonzero(inside):
             owner[index] = feature["properties"][CODE_FIELD]
     return dict(zip(cells, owner, strict=True))
+
+
+def _to_bng(lng_lat: np.ndarray) -> np.ndarray:
+    return np.column_stack(TO_BNG.transform(lng_lat[:, 0], lng_lat[:, 1]))
+
+
+def near(path: Path, cells: list[str], codes: set[str], metres: float) -> list[bool]:
+    """Whether any land of the districts `codes` lies within so many metres of each cell's centre,
+    in a straight line."""
+    collection = json.loads(path.read_text(encoding="utf-8"))
+    land = [
+        shapely.transform(shape(f["geometry"]), _to_bng)
+        for f in collection["features"]
+        if f["properties"][CODE_FIELD] in codes
+    ]
+    centres = np.array([h3.cell_to_latlng(cell) for cell in cells])
+    x, y = TO_BNG.transform(centres[:, 1], centres[:, 0])
+    return (shapely.distance(shapely.points(x, y), shapely.union_all(land)) <= metres).tolist()

@@ -68,13 +68,17 @@ def columns(ctx: Context) -> dict[str, Sequence[Any]]:
         RADIUS,
     )
     boundaries = ons_local_authorities.fetch(ctx.data_dir, ctx.region_id)
-    names = ons_local_authorities.names(boundaries)
-    owner = ons_local_authorities.borough_of(boundaries, ctx.cells)
-    # Where the records are old, a total would look like a fact: 0 there may be a new estate.
+    behind = {c for c, name in ons_local_authorities.names(boundaries).items() if name in old}
+    # A total that reaches into old records would look like a fact: 0 there may be a new estate, and
+    # a larger number may leave one out. So the cell has none, on either side of the boundary.
+    unknown = (
+        ons_local_authorities.near(boundaries, ctx.cells, behind, RADIUS)
+        if behind
+        else [False] * len(ctx.cells)
+    )
     return {
         "planned-homes": [
-            None if names.get(owner[cell] or "") in old else float(round(v))
-            for cell, v in zip(ctx.cells, near, strict=True)
+            None if gap else float(round(v)) for gap, v in zip(unknown, near, strict=True)
         ]
     }
 

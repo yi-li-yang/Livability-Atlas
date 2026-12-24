@@ -49,7 +49,11 @@ def use(monkeypatch, tmp_path, found, old=None) -> Context:
     monkeypatch.setattr(planning_schemes, "old_records", lambda schemes, today: old or {})
     monkeypatch.setattr(ons_local_authorities, "fetch", lambda *a: tmp_path)
     monkeypatch.setattr(ons_local_authorities, "names", lambda p: {"E1": "Hammersmith and Fulham"})
-    monkeypatch.setattr(ons_local_authorities, "borough_of", lambda p, cells: {CELL: "E1"})
+    monkeypatch.setattr(
+        ons_local_authorities,
+        "near",
+        lambda p, cells, codes, metres: [codes == {"E1"} and metres == 500] * len(cells),
+    )
 
     def fake(schemes, certificates, today):
         assert certificates[["x", "y", "homes"]].to_numpy().tolist() == [[X, Y, 4]]
