@@ -35,6 +35,31 @@ export function formatValue(
 }
 
 /**
+ * What a measured indicator says of a place. An estimate is "about" its value, to the nearest 5 in
+ * its third figure ("about £1,550 a month"), or to the nearest year: that is 5% of the value at
+ * most, and the finer figures would claim more than an estimate knows. Zero stays "0", since it
+ * means none. A number that is not a measured value, such as a hard limit or the end of a scoring
+ * curve, is exact and uses `formatValue`.
+ */
+export function formatMeasured(
+  value: number | bigint | string | null | undefined,
+  { unit, evidence_type }: Pick<ManifestIndicator, "unit" | "evidence_type">,
+): string {
+  const number = Number(value);
+  if (
+    evidence_type !== "estimate" ||
+    typeof value === "string" ||
+    !number ||
+    !Number.isFinite(number) // a travel time that is out of reach has no size to round
+  )
+    return formatValue(value, unit);
+  const step = unit.startsWith("year")
+    ? 1
+    : 5 * 10 ** (Math.floor(Math.log10(Math.abs(number))) - 2);
+  return `about ${formatValue(Math.round(number / step) * step, unit)}`;
+}
+
+/**
  * How a measured indicator's value becomes a score from 0 to 1, in words. Where the user has
  * turned the direction round (`flipped`), it says the user's way. `region` names the region whose
  * own values set the ends of a region ramp (D25).

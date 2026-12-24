@@ -64,6 +64,7 @@ class TestReadSales:
             "PETTIFOR COURT, 101",
         )
         assert sale["street"] == "BROAD STREET"
+        assert {"locality", "town"} <= set(sale.index)
 
     def test_the_years_are_fetched_once_each(self, tmp_path, monkeypatch):
         asked = []
@@ -74,7 +75,8 @@ class TestReadSales:
 
 
 def sales_frame(rows):
-    return pd.DataFrame(rows, columns=["postcode", "saon", "paon", "street", "price"])
+    table = pd.DataFrame(rows, columns=["postcode", "saon", "paon", "street", "price"])
+    return table.assign(locality="", town="LONDON")
 
 
 def certificates_frame(rows):
@@ -113,6 +115,19 @@ class TestMatch:
         sales = sales_frame([("W1F 9AA", "FLAT 3", "12", "BROAD STREET", 1)])
         certificates = certificates_frame([("W1F 9AA", "Flat 4, 12 Broad Street", 40.0)])
         assert np.isnan(prices.floor_areas(sales, certificates)[0])
+
+    def test_a_certificate_may_name_the_locality_or_the_town(self):
+        # Outside inner London many certificates end in the village or the town.
+        sales = sales_frame([("CR0 0AA", "", str(n), "FIELDWAY", 1) for n in (1, 2, 3)])
+        sales = sales.assign(locality="NEW ADDINGTON", town="CROYDON")
+        certificates = certificates_frame(
+            [
+                ("CR0 0AA", "1 Fieldway", 70.0),
+                ("CR0 0AA", "2 Fieldway, New Addington", 80.0),
+                ("CR0 0AA", "3 Fieldway, Croydon", 90.0),
+            ]
+        )
+        assert prices.floor_areas(sales, certificates).tolist() == [70.0, 80.0, 90.0]
 
     def test_when_a_home_has_several_certificates_the_median_area_is_used(self):
         sales = sales_frame([("W1F 9AA", "", "12", "BROAD STREET", 1)])

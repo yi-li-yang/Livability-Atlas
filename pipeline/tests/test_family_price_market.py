@@ -97,6 +97,8 @@ def sales(n: int, price: float) -> pd.DataFrame:
             "saon": [""] * n,
             "paon": [str(i + 1) for i in range(n)],
             "street": ["LEADENHALL STREET"] * n,
+            "locality": [""] * n,
+            "town": ["LONDON"] * n,
             "date": [ENDING] * n,
             "type": ["F"] * n,
         }

@@ -61,6 +61,19 @@ test("the form shows what the region's values are, and will not add a limit with
   await expect(page.getByRole("button", { name: "Add limit" })).toBeEnabled();
 });
 
+test("the form says that the values of an estimate are about right", async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.getByRole("button", { name: "Add a hard limit" }).click();
+  await page
+    .getByLabel("Measure")
+    .selectOption({ label: "Travel time to places" });
+  await expect(section(page)).toContainText(
+    /Across the region: about .* to about .*, middle about /,
+  );
+});
+
 test("a limit on categories lists the values in the data", async ({ page }) => {
   await openApp(page);
   await page.getByRole("button", { name: "Add a hard limit" }).click();

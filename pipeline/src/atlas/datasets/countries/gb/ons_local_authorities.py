@@ -41,6 +41,14 @@ def fetch(data_dir: Path, region_id: str) -> Path:
     return path
 
 
+def codes(path: Path) -> dict[str, str]:
+    """The ONS code of each district, by its name."""
+    collection = json.loads(path.read_text(encoding="utf-8"))
+    return {
+        f["properties"][NAME_FIELD]: f["properties"][CODE_FIELD] for f in collection["features"]
+    }
+
+
 def borough_of(path: Path, cells: list[str]) -> dict[str, str | None]:
     """The ONS code of the district that holds each cell's centre, or None for a cell in none."""
     collection = json.loads(path.read_text(encoding="utf-8"))

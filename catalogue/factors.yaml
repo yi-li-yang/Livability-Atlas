@@ -59,21 +59,22 @@ factors:
           is matched to its certificate by its postcode and the words of its
           address, whatever their order or abbreviation, using every
           certificate since 2008 (a home with several has the median of their
-          areas). In London 84% of sales find a certificate (73% of detached
-          homes, 83% of flats, 85% of semi-detached and 90% of terraced). The
-          others, and floor areas under 10 or over 500 m², are left out. A sale
-          sits in the cell of its postcode's centre (Code-Point Open). Spike S3
+          areas). Some certificates end in the locality or the town and most do
+          not, so a sale is looked up without them, then with each. In London
+          91% of sales find a certificate (96% of detached homes, 85% of flats,
+          98% of semi-detached and 96% of terraced). The others, and floor
+          areas under 10 or over 500 m², are left out. A sale sits in the cell of its postcode's centre (Code-Point Open). Spike S3
           found that pooling the sales of a cell and its neighbours within two
           steps gives 20 or more sales in 99% of London's homes cells, against
           the 37 that a median within 15% needs for a price, and fewer for a
           price per square metre, which separates flats from houses. A cell
-          with fewer than 20 sales around it has no value (16% of London's:
+          with fewer than 20 sales around it has no value (14% of London's:
           parks, and the edge). The addresses serve only for the match, and
           the build keeps a hash of each, not the address.
         datasets: [hm-land-registry-price-paid, epc-domestic, os-code-point-open]
       - id: renting-cost
         name: Renting cost
-        description: The average monthly private rent in the borough.
+        description: An estimate of the average monthly private rent around here. For the typical rent of a whole postcode district, it is about 4% out on average.
         default_weight: 3
         starts_counted: true
         scales: [within-city]
@@ -82,19 +83,42 @@ factors:
         preference_type: fixed
         curve: {shape: region-ramp, better: lower, log: true}
         curve_reason: *cost-curve-reason
-        evidence_type: direct
+        evidence_type: estimate
         comparable_across_regions: false
         method: >-
-          The ONS's average monthly private rent for the local authority, for all
-          homes, so every hex cell in a borough shares one value. The ONS also
-          breaks rents down by number of bedrooms, which can follow the user's
-          home size later. It publishes London rents by postcode district too,
-          but warns that its sample is purposive and should not be compared
-          between areas, so they stay out of the score. Spike S3 found that a
-          model of rent from sale prices predicts a district's rent to within
-          7% of the ONS's figure, against 8% for its borough's average, so
-          it adds too little to be worth a per-cell value.
-        datasets: [ons-private-rents, ons-london-rents-by-district]
+          The ONS's average monthly private rent for the borough, for all homes,
+          moved within the borough by two things. First, the price per square
+          metre around the hex cell (as in buying cost): homes 10% dearer to buy
+          than the borough's middle count as 5% dearer to rent (the price ratio
+          to the power 0.55). Second, the rents of the postcode district, which
+          the ONS gives as medians for one, two and three bedrooms over a year:
+          how far they are from what the borough and the prices say, counted in
+          full where there are many rents and less where there are few (n rents
+          count n / (n + 50)). Then every hex cell of the borough is scaled by
+          one number, so that the average over its privately rented homes
+          (energy certificates) is still the ONS's figure. A hex cell with no
+          price takes that of the nearest cells with one, up to 10 steps (about
+          3 km) away, and one with no homes takes the nearest cells' rent.
+          It is a formula and an estimate, not a measured rent. Spike S3 tested
+          it: with the year before's district rents, the formula is about 4% off
+          a district's median rent on average, against 6.5% for the borough's,
+          and about 5% off with no district rents. The two constants are those
+          that the other boroughs choose when each borough in turn is left out.
+          The rent can step where one borough ends and the next begins, because
+          each keeps its own average. Rents of districts on the two sides show
+          most of that step (86% of it within 3 km). Blending the averages
+          near a border predicted rents a little less well, so the step stays.
+          Nothing open can check it below the district. The ONS says that its
+          district rents come from a purposive sample, should not be compared
+          between areas, and are not comparable with its official rent
+          statistics, which set the level here. So no district's rent in pounds
+          is used: only its ratio to the same sample's rents for its borough.
+          The one exception is the City of London, for which the ONS gives no
+          average: its level is its ratio to the other boroughs in the same
+          sample. That use holds because the sample's boroughs stand in almost
+          the same order as in the official figures for the same size of home (a
+          correlation of 0.98 to 0.99).
+        datasets: [ons-private-rents, ons-london-rents-by-district, hm-land-registry-price-paid, epc-domestic, os-code-point-open]
       - id: council-tax
         name: Council tax
         description: The Band D council tax of the borough.

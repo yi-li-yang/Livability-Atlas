@@ -53,3 +53,22 @@ def mean_over_disk(values: pd.Series, cells: list[str], steps: int) -> pd.Series
         if len(found):
             out[i] = float(found.mean())
     return pd.Series(out, index=cells)
+
+
+def nearest(values: pd.Series, cells: list[str], steps: int) -> pd.Series:
+    """`values` (indexed by cell) with its gaps filled: a cell without a value takes the mean of
+    the nearest ring of cells that has any, up to `steps` away. Further than that it stays a gap."""
+    known = {str(cell): float(value) for cell, value in values.dropna().items()}
+    out = np.full(len(cells), np.nan)
+    if not known:
+        return pd.Series(out, index=cells)
+    for i, cell in enumerate(cells):
+        if cell in known:
+            out[i] = known[cell]
+            continue
+        for step in range(1, steps + 1):
+            near = [known[c] for c in h3.grid_ring(cell, step) if c in known]
+            if near:
+                out[i] = float(np.mean(near))
+                break
+    return pd.Series(out, index=cells)

@@ -2,7 +2,7 @@
 
 London so far has the service level (PTAL), the crime rates of Safety, the flood shares of
 Natural hazards, the walks to a station, a school, a GP practice, the air quality, the
-noise, the rent and council tax of the borough, the broadband and 5G, and the amenities: the walks
+noise, the rent, the council tax of the borough, the broadband and 5G, and the amenities: the walks
 to a supermarket, a pharmacy, a gym and a library, and the grocery shops, cafés, restaurants,
 cuisines and food hygiene near each cell. Each indicator that arrives later adds its columns here,
 through the factor recipe.
@@ -21,6 +21,7 @@ from atlas.catalogue.load import Catalogue, load_catalogue
 from atlas.catalogue.models import Region
 from atlas.datasets.cities.london import (
     laei,
+    ons_london_rents,
     ptal,
     tfl_buses,
     tfl_journeys,
@@ -69,6 +70,7 @@ from atlas.indicators import (
     housing,
     noise,
     prices,
+    rents,
     station_access,
     station_matrix,
     supermarkets,
@@ -96,6 +98,7 @@ BUILT_FROM = {
     "no2": ("laei",),
     "pm25": ("laei",),
     "buying-cost": ("hm-land-registry-price-paid", "epc-domestic"),
+    "renting-cost": ("hm-land-registry-price-paid", "epc-domestic"),
 }
 
 
@@ -212,8 +215,9 @@ def build_region(
     ctx.travel = travel
     ctx.ways = ways
     columns.update(_noise_columns(cells, region.grid.resolution, data_dir, postcodes))
-    columns.update(_housing_columns(region_id, cells, data_dir))
+    columns.update(_council_tax_columns(region_id, cells, data_dir))
     columns.update(_price_columns(region_id, cells, data_dir, region.grid.resolution, postcodes))
+    columns.update(_rent_columns(ctx, columns["buying-cost"]))
     columns.update(_connectivity_columns(region_id, cells, data_dir))
     columns.update(_community_columns(cells, data_dir))
     columns.update(_ae_columns(region_id, cells, data_dir, postcodes))
@@ -297,20 +301,46 @@ def _flood_columns(cells: list[str], resolution: int, data_dir: Path) -> dict[st
     return columns
 
 
-def _housing_columns(region_id: str, cells: list[str], data_dir: Path) -> dict[str, Sequence[Any]]:
-    """Housing and cost, measured for a whole borough: the ONS's average monthly private rent and
-    the council tax of a Band D home (with the Mayor's precept), which every cell takes from the
-    borough that holds its centre."""
+def _council_tax_columns(
+    region_id: str, cells: list[str], data_dir: Path
+) -> dict[str, Sequence[Any]]:
+    """The council tax of a Band D home (with the Mayor's precept), which every cell takes from
+    the borough that holds its centre."""
     boundaries = ons_local_authorities.fetch(data_dir, region_id)
     owner = ons_local_authorities.borough_of(boundaries, cells)
-    rents = ons_rents.read_rents(ons_rents.fetch(data_dir))
     tax = mhclg_council_tax.read_band_d(mhclg_council_tax.fetch(data_dir))
-    return {
-        indicator: [
-            None if pd.isna(v) else float(v) for v in housing.by_borough(values, owner, cells)
-        ]
-        for indicator, values in (("renting-cost", rents), ("council-tax", tax))
-    }
+    return {"council-tax": _floats(housing.by_borough(tax, owner, cells))}
+
+
+def _rent_columns(
+    ctx: families.Context, buying_cost: Sequence[float | None]
+) -> dict[str, Sequence[Any]]:
+    """Renting cost: the ONS's average monthly private rent for the borough, moved within it by
+    the price per square metre of each cell and by the rents of its postcode district
+    (`atlas.indicators.rents`)."""
+    boundaries = ons_local_authorities.fetch(ctx.data_dir, ctx.region_id)
+    codes = ons_local_authorities.codes(boundaries)
+    boroughs, districts = ons_london_rents.read_rents(ons_london_rents.fetch(ctx.data_dir))
+    boroughs = boroughs.assign(area=[codes[name] for name in boroughs["area"]])
+    everywhere = ons_rents.read_rents(ons_rents.fetch(ctx.data_dir))
+    averages = {code: everywhere[code] for code in codes.values() if code in everywhere}
+    homes = pd.DataFrame(
+        {
+            "cell": ctx.homes["cell"],
+            "district": ctx.homes["postcode"].str[:-3],  # a postcode ends in three characters
+            "private": ctx.homes["tenure"] == "private",
+        }
+    )
+    estimate = rents.local_rents(
+        rents.complete_averages(averages, boroughs),
+        boroughs,
+        districts,
+        homes,
+        pd.Series(buying_cost, index=ctx.cells, dtype=float),
+        ons_local_authorities.borough_of(boundaries, ctx.cells),
+        ctx.cells,
+    )
+    return {"renting-cost": _floats(estimate)}
 
 
 def _travel(

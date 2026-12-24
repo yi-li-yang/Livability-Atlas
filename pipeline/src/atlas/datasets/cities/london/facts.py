@@ -52,6 +52,12 @@ PLACES = {
     "Richmond": (51.4613, -0.3037),
     "Stratford": (51.5416, -0.0034),
     "Barking Riverside": (51.5192, 0.1163),
+    "Chiswick": (51.4930, -0.2600),
+    "Hounslow West": (51.4730, -0.3860),
+    "Nine Elms": (51.4820, -0.1330),
+    "Tooting": (51.4300, -0.1670),
+    "Mitcham": (51.4030, -0.1660),
+    "Barbican": (51.5202, -0.0950),
 }
 
 FACTS = Facts()
@@ -602,24 +608,37 @@ def food(cells: Cells) -> str:
 # --- Housing and cost ---
 
 
-@FACTS.add("Rent and council tax follow the borough", needs=("renting_cost", "council_tax"))
-def borough_costs(cells: Cells) -> str:
+@FACTS.add("Council tax follows the borough, and Westminster's is low", needs=("council_tax",))
+def council_tax(cells: Cells) -> str:
     everywhere(cells, "council_tax")
-    reach = covered(cells, "renting_cost")
-    expect(reach > 0.99, f"{share(reach)} of cells have a rent")  # the City has no ONS rent
-    rent = {p: cells.at(p, "renting_cost") for p in ("Soho", "Wimbledon village")}
     tax = {p: cells.at(p, "council_tax") for p in ("Soho", "Wimbledon village")}
-    expect(
-        rent["Soho"] > rent["Wimbledon village"] + 500, f"rents {rent}"
-    )  # Westminster is dearest
-    expect(tax["Soho"] < 1200 < tax["Wimbledon village"], f"council tax {tax}")  # and taxes least
-    expect(distinct(cells, "renting_cost") <= 33, "rent has more than one value for a borough")
+    expect(tax["Soho"] < 1200 < tax["Wimbledon village"], f"council tax {tax}")
     expect(
         distinct(cells, "council_tax") <= 33, "council tax has more than one value for a borough"
     )
-    return (
-        f"rent £{rent['Soho']:,.0f} in Soho, £{rent['Wimbledon village']:,.0f} in Wimbledon village"
-    )
+    return f"£{tax['Soho']:,.0f} in Soho, £{tax['Wimbledon village']:,.0f} in Wimbledon village"
+
+
+@FACTS.add(
+    "Rent differs inside a borough: Chiswick is dearer than Hounslow West, Nine Elms than Tooting "
+    "and Wimbledon than Mitcham, and the Barbican is among the dearest places",
+    needs=("renting_cost", "homes"),
+)
+def rents(cells: Cells) -> str:
+    # The ONS's median two-bed rents in the districts, in the year to March 2026: W4 against TW4,
+    # SW8 against SW17, SW19 against CR4.
+    column = "renting_cost"
+    homes = cells.home_counts() > 0
+    expect(bool(cells.valued(column)[homes].all()), "some cells with homes have no rent")
+    pairs = (("Chiswick", "Hounslow West"), ("Nine Elms", "Tooting"))
+    for dear, cheap in (*pairs, ("Wimbledon village", "Mitcham")):
+        a, b = cells.at(dear, column), cells.at(cheap, column)
+        expect(a > 1.15 * b, f"{dear} £{a:,.0f}, {cheap} £{b:,.0f}")
+    barbican = cells.at("Barbican", column)  # the City has no average of the ONS's own
+    top = float(np.percentile(present(cells, column), 90))
+    expect(barbican > top, f"the Barbican is £{barbican:,.0f}, and a tenth pay £{top:,.0f}")
+    expect(1500 < median(cells, column) < 2300, f"the median is £{median(cells, column):,.0f}")
+    return ", ".join(f"{p} £{cells.at(p, column):,.0f}" for pair in pairs for p in pair)
 
 
 @FACTS.add(
@@ -1293,13 +1312,6 @@ RELATIONS = [
         1,
         0.3,
         "the air model (LAEI) and the noise maps (Defra) both follow road traffic",
-    ),
-    Relation(
-        "buying_cost",
-        "renting_cost",
-        1,
-        0.4,
-        "places that are dear to buy in are dear to rent in (Land Registry and EPC, against ONS)",
     ),
     Relation(
         "travel_time_to_places",

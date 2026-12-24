@@ -264,6 +264,8 @@ def synthetic_sales() -> tuple[pd.DataFrame, pd.DataFrame]:
             "paon": houses,
             "saon": [""] * 30,
             "street": ["EAST ROAD"] * 30,
+            "locality": [""] * 30,
+            "town": ["LONDON"] * 30,
         }
     )
     certificates = pd.DataFrame(
@@ -523,6 +525,17 @@ def synthetic_ages() -> pd.DataFrame:
     return table
 
 
+def synthetic_district_rents() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The rents by borough and by postcode district: W1's are what Westminster's are."""
+    columns = ["area", "bedrooms", "count", "median"]
+    boroughs = [
+        ("Camden", "One Bedroom", 500.0, 1900.0),
+        ("Westminster", "One Bedroom", 500.0, 2500.0),
+    ]
+    districts = [("W1", "One Bedroom", 200.0, 2500.0)]
+    return pd.DataFrame(boroughs, columns=columns), pd.DataFrame(districts, columns=columns)
+
+
 def use_synthetic_data(monkeypatch, tmp_path):
     # London's facts are about London, which this synthetic data is not: the QA report has none.
     monkeypatch.setattr("atlas.qa.report.regional_of", lambda region: Regional({}, [], []))
@@ -567,6 +580,10 @@ def use_synthetic_data(monkeypatch, tmp_path):
         build_module.ons_rents,
         "read_rents",
         lambda path: {"E09000007": 2900.0, "E09000033": 3100.0},
+    )
+    monkeypatch.setattr(build_module.ons_london_rents, "fetch", lambda data_dir: tmp_path / "local")
+    monkeypatch.setattr(
+        build_module.ons_london_rents, "read_rents", lambda path: synthetic_district_rents()
     )
     monkeypatch.setattr(build_module.mhclg_council_tax, "fetch", lambda data_dir: tmp_path / "tax")
     monkeypatch.setattr(
@@ -622,7 +639,9 @@ def use_synthetic_data(monkeypatch, tmp_path):
         build_module.epc, "certificates", lambda data_dir, region, codes: certificates
     )
     # 12 homes with a certificate, all at the one postcode, W1 1AA, in the east of AREA.
-    stock = pd.DataFrame({"postcode": ["W11AA"] * 12, "efficiency": [70.0] * 12})
+    stock = pd.DataFrame(
+        {"postcode": ["W11AA"] * 12, "efficiency": [70.0] * 12, "tenure": ["private"] * 12}
+    )
     monkeypatch.setattr(build_module.epc, "stock", lambda data_dir, region, codes: stock)
     monkeypatch.setattr(build_module.tfl_lines, "fetch", lambda data_dir: tmp_path / "lines")
     monkeypatch.setattr(
@@ -949,8 +968,8 @@ def test_a_commercial_build_leaves_out_the_indicators_whose_dataset_has_no_comme
     bundle = build_region("london", data_dir=tmp_path / "data", commercial=True)
     table = pq.read_table(bundle / "cells.parquet")
     assert "no2" not in table.column_names and "pm25" not in table.column_names
-    assert (
-        "buying_cost" not in table.column_names
+    assert not {"buying_cost", "renting_cost"} & set(
+        table.column_names
     )  # the addresses' licence is not for commercial use
     assert "gp_walk" in table.column_names  # the cleared ones stay
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
@@ -1042,14 +1061,16 @@ def test_the_bundle_holds_the_counts_cuisines_and_hygiene_near_each_cell(monkeyp
     assert {"cafes", "restaurant-choice", "cuisine-variety", "food-hygiene"} <= ids
 
 
-def test_the_bundle_gives_each_cell_the_rent_and_council_tax_of_its_borough(monkeypatch, tmp_path):
+def test_the_bundle_gives_every_cell_a_rent_and_the_boroughs_council_tax(monkeypatch, tmp_path):
     use_synthetic_data(monkeypatch, tmp_path)
     bundle = build_region("london", data_dir=tmp_path / "data")
     table = pq.read_table(bundle / "cells.parquet").to_pandas()
     lng = pd.Series([h3.cell_to_latlng(c)[1] for c in table["cell"]], index=table.index)
-    assert table["renting_cost"].notna().all() and table["council_tax"].notna().all()
-    assert set(table[lng < -0.14]["renting_cost"]) == {2900.0}  # Camden
-    assert set(table[lng > -0.135]["renting_cost"]) == {3100.0}  # Westminster
+    # All the homes are in one cell of Westminster, so that cell has the borough's average rent,
+    # and the cells without homes take a rent from near them.
+    assert table[table["homes"] > 0]["renting_cost"].to_list() == pytest.approx([3100.0])
+    assert table["renting_cost"].notna().all()
+    assert table["council_tax"].notna().all()
     assert set(table[lng < -0.14]["council_tax"]) == {2207.55}
     assert set(table[lng > -0.135]["council_tax"]) == {1056.0}
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
