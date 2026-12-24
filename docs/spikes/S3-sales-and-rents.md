@@ -105,16 +105,18 @@ So the district's own rents do most of the work between districts, and prices ad
 **The two constants.** Each borough in turn is left out, the other boroughs choose the constant with the lowest error, and the borough left out is predicted with it.
 
 - *The slope on prices* is chosen with no district rents in the formula, because that is where it matters: with them in, any slope from 0.3 to 0.7 gives nearly the same error (4.0%). 27 of the 33 choices are 0.55 and six are 0.50, and the error held out is 5.5%, 5.2% and 5.0%. The year before gives 0.50 and 0.55 too. So the slope is **0.55**. A district with few rents needs no other rule: its own rents count for little, and the price is left.
-- *The weight for few rents* comes out at **50** in 29 of the 33 choices and 25 in the others. The error held out is 4.2%, 3.7% and 4.4%, so choosing the constants on the same data hides next to nothing.
+- *The weight for few rents* is chosen at the slope that the same other boroughs chose. It comes out at **50** in 30 of the 33 choices and 25 in the others. The error held out is 4.2%, 3.7% and 4.4%, so choosing the constants on the same data hides next to nothing.
 
 An independent check, with its own nested tuning, found 4.1%, 3.7% and 4.4%.
 
 **Gaps in the prices.** Two causes, found when New Addington had one rent for every hex cell:
 
-- Almost no sale there had matched an energy certificate. Outside inner London many certificates end in the locality ("New Addington") or the town, and the sale was looked up without either. Looking it up with each as well takes London's match from 84% to 91% of sales, and that sector's from 1% to 95%. It also gives those places a buying cost.
+- Almost no sale there had matched an energy certificate. Outside inner London many certificates end in the locality ("New Addington") or the town, and the sale was looked up without either. Looking it up with each as well takes the match from 88% to 91% of London's sales over the last two years (from 84% to 91% over all the sales the build reads, which reach past London), and that sector's from 1% to 95%. It also gives those places a buying cost.
 - 181 hex cells with 10 or more homes (6,085 homes) still have fewer than 20 sales near them. They take the mean price of the nearest ring of cells with one. Tested by hiding the prices of 2,500 cells and of all that is nearer than a given distance, the error is 1.5% from the ring beside, 4% at three steps, 6% at five and 9% at ten, where the borough's middle errs by 10% at any distance. So the reach is 10 steps, about 3 km. At the distances of the real gaps, the error is about 3%.
 
 A wider run, which the notebook does not repeat, set the methods against the ONS's price index and so has slightly different errors. There, a slope fitted inside each borough (the first look's method) erred by 7.4%, 6.6% and 6.7%, no better than the borough's average (6.6%, 6.7%, 6.9%). A random forest on six traits (5.3%, 4.7%, 5.8%) did not clearly beat a straight line on the same six (4.8%, 4.8%, 5.3%). Kriging the rents fell behind the borough's average when a whole borough was held out (8.1%, 8.2%, 7.4%). The same run put the 95% interval of the built formula's gain, over boroughs, at 1.4 to 3.5 points, 1.6 to 3.7 and 1.1 to 2.9.
+
+**Steps at borough borders.** The borough's average sets the level, so the rent can step at a border. Most of the step is in the ONS's district rents too, and a level blended over distance predicted rents slightly less well, so the step stays. The figures are in the [spec](../specs/2026-12-23-local-rent.md#steps-that-stay-at-borough-borders).
 
 **Below the district** no open rent exists to test against. The nearest test is to split pairs of districts under 2 km apart, knowing only their common level: the slope of rent on price is 0.75 to 0.85 there, and prices cut the error of the split by about a third for one and two bedrooms, and by a sixth for three. So the price moves rents inside a district too, and perhaps by more than the 0.55 that is built: a place much dearer or cheaper than its district may be drawn too far towards the middle.
 

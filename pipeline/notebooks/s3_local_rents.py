@@ -204,33 +204,35 @@ def main(bundle: Path) -> None:
         table = pd.concat(off, keys=ons_london_rents.SIZES, names=["size"]).dropna()
         return table.assign(borough=borough_of.reindex(table.index.get_level_values(1)).to_numpy())
 
-    def choose(name: str, tried: dict[float, pd.DataFrame]) -> None:
-        picks, kept = [], []
-        # The mean over the other boroughs is the total less the borough's own part.
-        total = {v: table["miss"].sum() for v, table in tried.items()}
-        for one in sorted(set(borough_of)):
-            own = {v: table.loc[table["borough"] == one] for v, table in tried.items()}
-            others = {v: total[v] - own[v]["miss"].sum() for v in tried}
-            best = min(tried, key=others.__getitem__)
-            picks.append(best)
-            kept.append(own[best])
+    def choose(name: str, tried: dict[str, dict[float, pd.DataFrame]]) -> dict[str, float]:
+        """For each borough, the value with the least error over the others. `tried` holds, for
+        each borough, the misses of every value; the error printed is of the boroughs left out."""
+        picks, kept = {}, []
+        for one, values in tried.items():
+            others = {v: t.loc[t["borough"] != one, "miss"].mean() for v, t in values.items()}
+            picks[one] = min(others, key=others.__getitem__)
+            best = values[picks[one]]
+            kept.append(best.loc[best["borough"] == one])
         held_out = pd.concat(kept)["miss"].groupby(level="size").mean()
-        print(
-            f"  {name}: {pd.Series(picks).value_counts().to_dict()}; {held_out.round(3).to_dict()}"
-        )
+        counts = pd.Series(picks).value_counts().to_dict()
+        print(f"  {name}: {counts}; {held_out.round(3).to_dict()}")
+        return picks
 
     print("\nThe constants that the other boroughs choose, with how often, and the error held out")
     built = rents.PRICE_SLOPE, rents.PRIOR_RENTS
     slopes = {}
     for rents.PRICE_SLOPE in (0.3, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.8):
         slopes[rents.PRICE_SLOPE] = misses(formula(2025, with_districts=False))
-    rents.PRICE_SLOPE = built[0]
-    choose("the slope, no district rents", slopes)
-    priors = {}
-    for rents.PRIOR_RENTS in (0, 10, 25, 50, 100, 200):
-        priors[rents.PRIOR_RENTS] = misses(formula(2025, with_districts=True))
-    rents.PRIOR_RENTS = built[1]
-    choose("the rents that count for half", priors)
+    names = sorted(set(borough_of))
+    chosen = choose("the slope, no district rents", dict.fromkeys(names, slopes))
+    # A borough's weight for few rents is chosen at the slope that the others chose for it.
+    priors: dict[float, dict[float, pd.DataFrame]] = {}
+    for rents.PRICE_SLOPE in sorted(set(chosen.values())):
+        priors[rents.PRICE_SLOPE] = {}
+        for rents.PRIOR_RENTS in (0, 10, 25, 50, 100, 200):
+            priors[rents.PRICE_SLOPE][rents.PRIOR_RENTS] = misses(formula(2025, True))
+    rents.PRICE_SLOPE, rents.PRIOR_RENTS = built
+    choose("the rents that count for half", {one: priors[chosen[one]] for one in names})
 
     print("\nWhat prices leave unexplained, from one size of home to another")
     without = formula(2026, with_districts=False)

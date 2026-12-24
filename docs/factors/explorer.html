@@ -328,9 +328,9 @@ factors:
           certificate since 2008 (a home with several has the median of their
           areas). Some certificates end in the locality or the town and most do
           not, so a sale is looked up without them, then with each. In London
-          91% of sales find a certificate (95% of detached homes, 86% of flats,
-          97% of semi-detached and 96% of terraced). The others, and floor areas under 10 or over 500 m², are left out. A sale
-          sits in the cell of its postcode's centre (Code-Point Open). Spike S3
+          91% of sales find a certificate (96% of detached homes, 85% of flats,
+          98% of semi-detached and 96% of terraced). The others, and floor
+          areas under 10 or over 500 m², are left out. A sale sits in the cell of its postcode's centre (Code-Point Open). Spike S3
           found that pooling the sales of a cell and its neighbours within two
           steps gives 20 or more sales in 99% of London's homes cells, against
           the 37 that a median within 15% needs for a price, and fewer for a
@@ -371,6 +371,10 @@ factors:
           a district's median rent on average, against 6.5% for the borough's,
           and about 5% off with no district rents. The two constants are those
           that the other boroughs choose when each borough in turn is left out.
+          The rent can step where one borough ends and the next begins, because
+          each keeps its own average. Rents of districts on the two sides show
+          most of that step (86% of it within 3 km). Blending the averages
+          near a border predicted rents a little less well, so the step stays.
           Nothing open can check it below the district. The ONS says that its
           district rents come from a purposive sample, should not be compared
           between areas, and are not comparable with its official rent
