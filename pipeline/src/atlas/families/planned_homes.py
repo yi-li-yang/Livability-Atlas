@@ -16,7 +16,8 @@ import pandas as pd
 from pyproj import Transformer
 
 from atlas.datasets.cities.london import planning_schemes
-from atlas.datasets.countries.gb import epc
+from atlas.datasets.cities.london.planning_schemes import Scheme
+from atlas.datasets.countries.gb import epc, ons_local_authorities
 from atlas.families import Context, Family
 from atlas.indicators import planned_sites, regeneration
 from atlas.indicators.planned_sites import Site
@@ -28,8 +29,8 @@ ALSO_FROM = ("epc-domestic", "os-code-point-open")
 TO_WGS84 = Transformer.from_crs("EPSG:27700", "EPSG:4326", always_xy=True)
 
 
-def _sites(ctx: Context) -> tuple[list[Site], date]:
-    """The region's sites, and the day the planning records were taken."""
+def _sites(ctx: Context) -> tuple[list[Site], date, dict[str, date]]:
+    """The region's sites, the day the planning records were taken, and `_old_records`."""
     schemes, today = planning_schemes.read_schemes(
         planning_schemes.fetch(ctx.data_dir), ctx.postcodes
     )
@@ -38,23 +39,48 @@ def _sites(ctx: Context) -> tuple[list[Site], date]:
     homes = epc.new_dwellings(ctx.data_dir, ctx.region_id, set(inside.index))
     where = inside.reindex(pd.Index(homes["postcode"]))
     homes = homes.assign(x=where["Easting"].to_numpy(), y=where["Northing"].to_numpy())
-    return planned_sites.sites(schemes, homes, today), today
+    return planned_sites.sites(schemes, homes, today), today, _old_records(ctx, schemes, today)
+
+
+def _old_records(ctx: Context, schemes: Sequence[Scheme], today: date) -> dict[str, date]:
+    """The local authorities, as the ONS names them, whose planning records are out of date. The
+    Datahub shortens a name ("Richmond") and writes "&" for "and". A development corporation has
+    no area of its own here, so it is left out."""
+    old = planning_schemes.old_records(schemes, today)
+    names = ons_local_authorities.names(
+        ons_local_authorities.fetch(ctx.data_dir, ctx.region_id)
+    ).values()
+    return {
+        name: when
+        for borough, when in old.items()
+        for name in names
+        if name.startswith(borough.replace("&", "and"))
+    }
 
 
 def columns(ctx: Context) -> dict[str, Sequence[Any]]:
-    found, _ = _sites(ctx)
-    coming = [s for s in found if s.stage != "waiting" and s.left > 0]
+    found, _, old = _sites(ctx)
+    coming = [s for s in found if s.stage in ("building", "permission") and s.counted > 0]
     near = regeneration.sum_within(
         np.array([(s.x, s.y) for s in coming], dtype=float).reshape(-1, 2),
-        np.array([s.left for s in coming], dtype=float),
+        np.array([s.counted for s in coming], dtype=float),
         ctx.cells,
         RADIUS,
     )
-    return {"planned-homes": [float(v) for v in near]}
+    boundaries = ons_local_authorities.fetch(ctx.data_dir, ctx.region_id)
+    names = ons_local_authorities.names(boundaries)
+    owner = ons_local_authorities.borough_of(boundaries, ctx.cells)
+    # Where the records are old, a total would look like a fact: 0 there may be a new estate.
+    return {
+        "planned-homes": [
+            None if names.get(owner[cell] or "") in old else float(round(v))
+            for cell, v in zip(ctx.cells, near, strict=True)
+        ]
+    }
 
 
 def planned(ctx: Context) -> PlannedSites:
-    found, today = _sites(ctx)
+    found, today, old = _sites(ctx)
     lng, lat = TO_WGS84.transform([s.x for s in found], [s.y for s in found])
     return PlannedSites(
         sites=[
@@ -65,8 +91,11 @@ def planned(ctx: Context) -> PlannedSites:
                 stage=s.stage,
                 lat=round(float(a), 6),
                 lng=round(float(b), 6),
-                homes=s.homes,
-                left=s.left,
+                homes=None if s.unrecorded else s.homes,
+                left=None if s.unrecorded else s.left,
+                rooms=s.rooms,
+                rooms_left=s.rooms_left,
+                counted=s.counted,
                 floorspace=round(s.floorspace) or None,
                 storeys=s.storeys,
                 since=f"{s.since:%Y-%m}" if s.since else None,
@@ -77,6 +106,7 @@ def planned(ctx: Context) -> PlannedSites:
         also_from=ALSO_FROM,
         radius=RADIUS,
         as_of=today.isoformat(),
+        old_records={name: f"{when:%Y-%m}" for name, when in old.items()},
     )
 
 

@@ -115,13 +115,17 @@ def main() -> None:
 
 
 def _planned() -> PlannedSites:
-    """Six invented sites around Soho: one of each stage, one without homes, and enough of them
-    near the middle that a hex cell's reasons cut the list short."""
+    """Eight invented sites around Soho: one of each stage, one without homes, one with rooms, one
+    whose homes nobody counted, and enough of them near the middle that a hex cell's reasons cut the
+    list short. The records of one invented council are old, the City of London's."""
 
     def site(n: int, name: str, stage: str, lat: float, lng: float, **what) -> PlannedSite:
         fields = {
             "homes": 0,
             "left": what.get("homes", 0),
+            "rooms": 0,
+            "rooms_left": what.get("rooms", 0),
+            "counted": float(what.get("left", what.get("homes", 0)) or 0),
             "floorspace": None,
             "storeys": None,
             "since": "2024-06",
@@ -138,11 +142,23 @@ def _planned() -> PlannedSites:
             site(4, "Example Offices", "permission", 51.5120, -0.1337, floorspace=12500.0),
             site(5, "Example Arcade", "waiting", 51.5136, -0.1385, homes=18, storeys=5),
             site(6, "Example Dock", "building", 51.5250, -0.1337, homes=2400, left=2400),
+            site(
+                7,
+                "Example Hall",
+                "permission",
+                51.5165,
+                -0.1337,
+                homes=20,
+                rooms=250,
+                counted=120.0,
+            ),
+            site(8, "Example Works", "lapsed", 51.5136, -0.1375, homes=None, since="2026-09"),
         ],
         dataset="gla-planning-schemes",
         also_from=(),
         radius=500.0,
         as_of="2026-12-23",
+        old_records={"City of London": "2025-07"},
     )
 
 

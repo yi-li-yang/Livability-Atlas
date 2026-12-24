@@ -9,8 +9,8 @@ part of the hash.
 import hashlib
 import io
 import json
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -73,8 +73,11 @@ class PlannedSite:
     stage: str
     lat: float
     lng: float
-    homes: int
-    left: int
+    homes: int | None
+    left: int | None
+    rooms: int
+    rooms_left: int
+    counted: float
     floorspace: float | None
     storeys: int | None
     since: str | None
@@ -90,6 +93,7 @@ class PlannedSites:
     also_from: Sequence[str]
     radius: float
     as_of: str
+    old_records: Mapping[str, str] = field(default_factory=dict)  # local authority to "2025-07"
 
 
 def _planned_sites_file(planned: PlannedSites) -> bytes:
@@ -102,6 +106,9 @@ def _planned_sites_file(planned: PlannedSites) -> bytes:
         "lng": pa.float64(),
         "homes": pa.int32(),
         "left": pa.int32(),
+        "rooms": pa.int32(),
+        "rooms_left": pa.int32(),
+        "counted": pa.float64(),
         "floorspace": pa.float64(),
         "storeys": pa.int32(),
         "since": pa.string(),
@@ -416,6 +423,7 @@ def _manifest(
             dataset=planned.dataset,
             radius=planned.radius,
             as_of=planned.as_of,
+            old_records=dict(planned.old_records),
         )
         if planned is not None
         else None,

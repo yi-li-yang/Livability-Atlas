@@ -59,7 +59,7 @@ import {
 } from "./features/places/places";
 import { minutesToPlaces, withPlaces } from "./features/places/withPlaces";
 import { PlannedNearby } from "./features/planned/PlannedNearby";
-import { loadSites, type PlannedSite } from "./features/planned/sites";
+import { drawn, loadSites, type PlannedSite } from "./features/planned/sites";
 import { PresetPicker } from "./features/presets/PresetPicker";
 import {
   fromPreset,
@@ -248,6 +248,7 @@ export function App() {
   // The sites where something is going to be built, where the bundle holds them: null until they
   // have loaded, and where it does not. The reasons always list them; the map draws them on request.
   const [sites, setSites] = useState<readonly PlannedSite[] | null>(null);
+  const sitesDrawn = useMemo(() => drawn(sites ?? NO_SITES), [sites]);
   const [showSites, setShowSites] = useState(false);
   const [focus, setFocus] = useState<{
     lng: number;
@@ -622,12 +623,16 @@ export function App() {
   let plannedNearby = null;
   if (sites && plannedFile && chosenCell) {
     const [lat, lng] = cellToLatLng(chosenCell);
+    const council =
+      selected === null ? undefined : neighbourhoodAt(bundle, selected)?.area;
+    const until = council && plannedFile.old_records?.[council];
     plannedNearby = (
       <PlannedNearby
         sites={sites}
         point={{ lat, lng }}
         radius={plannedFile.radius}
         asOf={plannedFile.as_of}
+        old={until ? { council, until } : undefined}
       />
     );
   }
@@ -841,7 +846,7 @@ export function App() {
           onHover={phone ? () => {} : setHover}
           places={places}
           marks={marks}
-          sites={showSites && sites ? sites : NO_SITES}
+          sites={showSites ? sitesDrawn : NO_SITES}
           onSelect={(index) => {
             if (picking !== null && index !== null && bundle) {
               const [lat, lng] = cellToLatLng(bundle.cells[index]);

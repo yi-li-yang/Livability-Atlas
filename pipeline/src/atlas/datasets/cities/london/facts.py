@@ -1113,11 +1113,13 @@ def school_inspections(cells: Cells) -> str:
 
 @FACTS.add(
     "Thousands of homes are still to be built at Greenwich Peninsula and Convoys Wharf, and none "
-    "in Richmond Park",
+    "in Richmond Park. A cell has no value only where its council's records are old",
     needs=("planned_homes",),
 )
 def planned_homes(cells: Cells) -> str:
-    everywhere(cells, "planned_homes")
+    # No total where a council's records are old: Bromley, a tenth of London, in December 2026.
+    reach = covered(cells, "planned_homes")
+    expect(reach > 0.75, f"only {share(reach)} of cells have a value")
     peninsula = cells.at("Greenwich Peninsula", "planned_homes")
     wharf = cells.at("Convoys Wharf", "planned_homes")
     park = cells.at("Richmond Park", "planned_homes")
@@ -1129,7 +1131,8 @@ def planned_homes(cells: Cells) -> str:
     # Few homes have a large site near: more would mean that outlines and their parts are summed.
     expect(middle < 300, f"the middle hex cell has {number(middle)}")
     return (
-        f"Greenwich Peninsula {number(peninsula)}, Convoys Wharf {number(wharf)}, "
+        f"{share(reach)} of cells, Greenwich Peninsula {number(peninsula)}, "
+        f"Convoys Wharf {number(wharf)}, "
         f"Richmond Park {number(park)}, the middle hex cell {number(middle)}"
     )
 

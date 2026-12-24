@@ -152,7 +152,7 @@ When you add a term, put it in the part where it is used. A contributor term tha
 | SPDX licence id | The standard short name of a licence, from the SPDX licence list. A licence the list lacks takes an id that starts `LicenseRef-` | `OGL-UK-3.0` for the Open Government Licence v3.0 |
 | Data pipeline | The Python program that downloads datasets and computes measured indicators for every hex cell | `atlas build london` |
 | Scheme | One planning application of 10 or more homes, or 1,000 m² or more of floorspace, as the Planning London Datahub records it | An outline permission; the details of one of its plots |
-| Site (planned) | The schemes about the same land joined into one, with the homes of its largest live permission and the homes still to be built (`indicators/planned_sites.py`) | An outline, six plots and two variations are one site |
+| Site (planned) | The schemes about the same land joined into one, with the homes and rooms of its largest live permission and those still to be built (`indicators/planned_sites.py`) | An outline, six plots and two variations are one site |
 | Data bundle | The files the data pipeline publishes for one region. The web app reads only these | `data/published/london/…` |
 | Manifest | The index file of a data bundle: factor tree, scoring curves, datasets, dates | `manifest.json` |
 | Station travel-time matrix | Public-transport times between every pair of stations in a region, including average waits and changes | `station-matrix.parquet` |

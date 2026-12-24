@@ -1,10 +1,13 @@
 import { parquetReadObjects } from "hyparquet";
 import type { Bundle, Fetcher } from "../../data/bundle";
 
-/** How far a site has come: being built, with permission and not started, or asked for. */
-export type Stage = "building" | "permission" | "waiting";
+/**
+ * How far a site has come: being built, with permission and not started, asked for, or with a
+ * permission that ran out in the last year.
+ */
+export type Stage = "building" | "permission" | "waiting" | "lapsed";
 
-/** The stages in the order the legend lists them, and what the app calls each. */
+/** The stages that the map draws, in the order the legend lists them, and the app's name of each. */
 export const STAGES: readonly { id: Stage; name: string }[] = [
   { id: "building", name: "Being built" },
   { id: "permission", name: "Has permission" },
@@ -19,8 +22,12 @@ export interface PlannedSite {
   stage: Stage;
   lat: number;
   lng: number;
-  homes: number;
-  left: number;
+  /** Null where the site has homes and the records do not say how many. */
+  homes: number | null;
+  left: number | null;
+  rooms: number;
+  rooms_left: number;
+  counted: number;
   floorspace: number | null;
   storeys: number | null;
   since: string | null;
@@ -47,13 +54,20 @@ export async function loadSites(
     stage: row.stage as Stage,
     lat: Number(row.lat),
     lng: Number(row.lng),
-    homes: Number(row.homes),
-    left: Number(row.left),
+    homes: number(row.homes),
+    left: number(row.left),
+    rooms: Number(row.rooms),
+    rooms_left: Number(row.rooms_left),
+    counted: Number(row.counted),
     floorspace: number(row.floorspace),
     storeys: number(row.storeys),
     since: row.since === null ? null : String(row.since),
   }));
 }
+
+/** The sites the map draws: a permission that ran out is only told of in a hex cell's reasons. */
+export const drawn = (sites: readonly PlannedSite[]): readonly PlannedSite[] =>
+  sites.filter((site) => site.stage !== "lapsed");
 
 const METRES_A_DEGREE = 111_320;
 
@@ -84,22 +98,44 @@ export function sitesNear(
 
 const wholeNumber = new Intl.NumberFormat("en-GB");
 
+const counted = (n: number, one: string, many: string): string =>
+  `${wholeNumber.format(n)} ${n === 1 ? one : many}`;
+
+/** The homes and the rooms of a site, as "243 homes and 1,374 student or shared-living rooms". */
+function placesToLive(site: PlannedSite): string {
+  const { homes, left, rooms, rooms_left } = site;
+  if (homes === null || left === null) return "number of homes not recorded";
+  const some = left + rooms_left < homes + rooms;
+  const of = (remain: number) =>
+    some ? `${wholeNumber.format(remain)} of ` : "";
+  const parts: string[] = [];
+  if (homes) parts.push(of(left) + counted(homes, "home", "homes"));
+  if (rooms)
+    parts.push(
+      of(rooms_left) +
+        counted(
+          rooms,
+          "student or shared-living room",
+          "student or shared-living rooms",
+        ),
+    );
+  if (!parts.length) return "no homes";
+  const what = parts.join(" and ");
+  switch (site.stage) {
+    case "waiting":
+      return `${what} asked for`;
+    case "lapsed":
+      return `${what} allowed`;
+    default:
+      return some ? `${what} still to be built` : `${what} to be built`;
+  }
+}
+
 /** What a site will hold, as "340 of 900 homes still to be built, up to 12 storeys". */
 export function whatIsComing(site: PlannedSite): string {
-  const homes = wholeNumber.format(site.homes);
-  const few =
-    site.homes === 0
-      ? "no homes"
-      : `${homes} ${site.homes === 1 ? "home" : "homes"}`;
-  const parts = [
-    site.floorspace
-      ? `${wholeNumber.format(site.floorspace)} m² of floorspace, ${few}`
-      : site.stage === "waiting"
-        ? `${homes} homes asked for`
-        : site.left < site.homes
-          ? `${wholeNumber.format(site.left)} of ${homes} homes still to be built`
-          : `${homes} homes to be built`,
-  ];
+  const parts = [placesToLive(site)];
+  if (site.floorspace)
+    parts.unshift(`${wholeNumber.format(site.floorspace)} m² of floorspace`);
   if (site.storeys)
     parts.push(
       site.storeys === 1 ? "1 storey" : `up to ${site.storeys} storeys`,
@@ -112,12 +148,19 @@ const MONTHS =
     " ",
   );
 
+/** A month such as 2024-06 as "June 2024", or nothing where there is none. */
+export function monthText(month: string | null): string {
+  const [year, number] = (month ?? "").split("-");
+  return year && number ? `${MONTHS[Number(number) - 1]} ${year}` : "";
+}
+
 /** "Being built, permission in June 2024": the stage, and since when. */
 export function stageText(site: PlannedSite): string {
+  const when = monthText(site.since);
+  if (site.stage === "lapsed")
+    return `Permission ran out in ${when}, and no start is on record`;
   const name = STAGES.find((s) => s.id === site.stage)?.name ?? "";
-  const [year, month] = (site.since ?? "").split("-");
-  if (!year || !month) return name;
-  const when = `${MONTHS[Number(month) - 1]} ${year}`;
+  if (!when) return name;
   return site.stage === "building"
     ? `${name}, permission in ${when}`
     : `${name} since ${when}`;
@@ -131,8 +174,8 @@ export function dayText(day: string): string {
 
 /**
  * The radius a site is drawn with, in metres on the ground: its area follows its homes still to be
- * built, so that twice the homes look twice as much. The map keeps it between a dot and a disc.
+ * built, with several rooms to a home, so that twice the homes look twice as much. The map keeps it between a dot and a disc.
  */
 export function siteRadius(site: PlannedSite): number {
-  return 12 * Math.sqrt(Math.max(site.left, 10));
+  return 12 * Math.sqrt(Math.max(site.counted, 10));
 }

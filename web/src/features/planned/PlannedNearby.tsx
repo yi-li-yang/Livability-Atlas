@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   dayText,
+  monthText,
   type PlannedSite,
   sitesNear,
   stageText,
@@ -16,6 +17,7 @@ export function PlannedNearby({
   point,
   radius,
   asOf,
+  old,
 }: {
   sites: readonly PlannedSite[];
   /** The hex cell's centre. */
@@ -24,6 +26,8 @@ export function PlannedNearby({
   radius: number;
   /** The day the planning records were taken, as 2026-12-23. */
   asOf: string;
+  /** Where the hex cell's council has old records: its name, and the month they end (2025-07). */
+  old?: { council: string; until: string };
 }) {
   const [all, setAll] = useState(false);
   const near = sitesNear(sites, point, radius);
@@ -31,6 +35,12 @@ export function PlannedNearby({
   return (
     <section aria-label="What is going to be built" className="mt-4">
       <h3 className="group-label">What is going to be built</h3>
+      {old && (
+        <p className="mt-1 text-xs font-medium">
+          {old.council}'s records of larger sites end in {monthText(old.until)}.
+          Newer sites are missing here, so homes to come are not counted.
+        </p>
+      )}
       {near.length === 0 ? (
         <p className="mt-1 text-xs">
           No larger site within {radius} m is on record.
@@ -69,9 +79,9 @@ export function PlannedNearby({
       )}
       <p className="mt-2 text-xs text-muted">
         Sites of 10 or more homes or 1,000 m², within {radius} m, from the
-        councils' planning records of {dayText(asOf)}. Some councils count
-        student and shared-living rooms as homes. Permission does not mean that
-        it will be built, and some councils report late.
+        councils' planning records of {dayText(asOf)}. Permission does not mean
+        that it will be built, building may have paused, and some councils
+        report late.
       </p>
     </section>
   );

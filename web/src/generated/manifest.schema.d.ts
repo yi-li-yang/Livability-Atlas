@@ -247,4 +247,8 @@ export interface ManifestPlannedSites {
   dataset: Dataset;
   radius: Radius;
   as_of: AsOf;
+  old_records?: OldRecords;
+}
+export interface OldRecords {
+  [k: string]: string;
 }

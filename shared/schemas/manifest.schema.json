@@ -513,6 +513,14 @@
         "as_of": {
           "title": "As Of",
           "type": "string"
+        },
+        "old_records": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "title": "Old Records",
+          "type": "object"
         }
       },
       "required": [

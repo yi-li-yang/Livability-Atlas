@@ -773,6 +773,9 @@ def _planned(left=340):
                 lng=-0.1,
                 homes=900,
                 left=left,
+                rooms=0,
+                rooms_left=0,
+                counted=float(left),
                 floorspace=None,
                 storeys=12,
                 since="2024-06",
@@ -782,6 +785,7 @@ def _planned(left=340):
         also_from=("epc-domestic",),
         radius=500.0,
         as_of="2026-12-23",
+        old_records={"Bromley": "2025-07"},
     )
 
 
@@ -804,6 +808,7 @@ def test_a_bundle_can_carry_the_planned_sites_that_the_manifest_names(catalogue,
         "dataset": "gla-planning-schemes",
         "radius": 500.0,
         "as_of": "2026-12-23",
+        "old_records": {"Bromley": "2025-07"},
     }
     assert {"gla-planning-schemes", "epc-domestic"} <= {d["id"] for d in manifest["datasets"]}
     (site,) = pq.read_table(bundle / "planned-sites.parquet").to_pylist()

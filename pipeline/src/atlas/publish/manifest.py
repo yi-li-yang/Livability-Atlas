@@ -152,15 +152,20 @@ class ManifestPlannedSites(_Model):
     map and the reasons. Present only where the build may hold it: its dataset has its own marking
     in the catalogue (`public`), since a list of single schemes is a larger step than a total."""
 
-    # `name`, `borough`, `ref` (the council's reference), `stage` ("building", "permission" or
-    # "waiting"), `lat`, `lng`, `homes` (permitted or asked for), `left` (still to be built),
-    # `floorspace` (square metres, where there are fewer than 10 homes), `storeys` and `since`
-    # ("2024-06", when it was permitted, or received if it is waiting); null where the records do
-    # not say.
+    # `name`, `borough`, `ref` (the council's reference), `stage` ("building", "permission",
+    # "waiting" or "lapsed"), `lat`, `lng`, `homes` (permitted or asked for), `left` (still to be
+    # built), `rooms` and `rooms_left` (the same for rooms for students or shared living), `counted`
+    # (what is left as homes, with several rooms to a home, as a cell's total counts it),
+    # `floorspace` (square metres, where there are fewer than 10 homes and rooms), `storeys` and
+    # `since` ("2024-06", when it was permitted, received if it is waiting, or ran out); null where
+    # the records do not say.
     file: str
     dataset: str  # the id of the dataset it is from, one of `datasets`
     radius: float  # metres in a straight line within which a site is near a cell
     as_of: str  # the day the records were taken, as they say it
+    # The local authorities whose records are out of date, each with the month they end ("2025-07").
+    # What was permitted there since is missing, so their cells have no total.
+    old_records: dict[str, str] = {}
 
 
 class ManifestHomes(_Model):

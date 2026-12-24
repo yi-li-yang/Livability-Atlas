@@ -1303,7 +1303,20 @@ def _with_a_planned_site(monkeypatch):
     from atlas.publish.bundle import PlannedSite, PlannedSites
 
     site = PlannedSite(
-        "Gas Works", "Camden", "24/1", "waiting", 51.5, -0.1, 90, 90, None, None, None
+        name="Gas Works",
+        borough="Camden",
+        ref="24/1",
+        stage="waiting",
+        lat=51.5,
+        lng=-0.1,
+        homes=90,
+        left=90,
+        rooms=0,
+        rooms_left=0,
+        counted=90.0,
+        floorspace=None,
+        storeys=None,
+        since=None,
     )
     family = Family(
         "sites",

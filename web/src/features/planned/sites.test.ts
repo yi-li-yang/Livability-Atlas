@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { loadBundle } from "../../data/bundle";
 import {
   dayText,
+  drawn,
   loadSites,
   type PlannedSite,
   siteRadius,
@@ -21,6 +22,9 @@ const site = (changes: Partial<PlannedSite> = {}): PlannedSite => ({
   lng: -0.1,
   homes: 900,
   left: 900,
+  rooms: 0,
+  rooms_left: 0,
+  counted: 900,
   floorspace: null,
   storeys: null,
   since: "2024-06",
@@ -41,7 +45,7 @@ describe("loadSites", () => {
   it("reads the sites of a bundle whose manifest names their file", async () => {
     const bundle = await loadBundle("/bundles", "london", fixtureFetch);
     const sites = await loadSites(bundle, fixtureFetch);
-    expect(sites).toHaveLength(6);
+    expect(sites).toHaveLength(8);
     expect(sites[0]).toEqual({
       name: "Example Yard",
       borough: "Example",
@@ -51,10 +55,21 @@ describe("loadSites", () => {
       lng: -0.1337,
       homes: 900,
       left: 340,
+      rooms: 0,
+      rooms_left: 0,
+      counted: 340,
       floorspace: null,
       storeys: 12,
       since: "2024-06",
     });
+  });
+
+  it("keeps apart a site without homes and one whose homes nobody counted", async () => {
+    const bundle = await loadBundle("/bundles", "london", fixtureFetch);
+    const sites = await loadSites(bundle, fixtureFetch);
+    const homes = (name: string) => sites.find((s) => s.name === name)?.homes;
+    expect(homes("Example Offices")).toBe(0);
+    expect(homes("Example Works")).toBeNull();
   });
 
   it("asks for nothing where the manifest names no file", async () => {
@@ -97,6 +112,35 @@ describe("whatIsComing", () => {
     );
   });
 
+  it("tells homes from the rooms of students and of shared living", () => {
+    const mixed = site({
+      homes: 243,
+      left: 243,
+      rooms: 1374,
+      rooms_left: 1374,
+    });
+    expect(whatIsComing(mixed)).toBe(
+      "243 homes and 1,374 student or shared-living rooms to be built",
+    );
+    expect(whatIsComing({ ...mixed, left: 100, rooms_left: 600 })).toBe(
+      "100 of 243 homes and 600 of 1,374 student or shared-living rooms still to be built",
+    );
+    expect(
+      whatIsComing(site({ homes: 0, left: 0, rooms: 90, rooms_left: 90 })),
+    ).toBe("90 student or shared-living rooms to be built");
+  });
+
+  it("does not say that a site has no homes where nobody counted them", () => {
+    const unknown = site({ homes: null, left: null, floorspace: 41000 });
+    expect(whatIsComing(unknown)).toBe(
+      "41,000 m² of floorspace, number of homes not recorded",
+    );
+  });
+
+  it("does not speak of building where the permission ran out", () => {
+    expect(whatIsComing(site({ stage: "lapsed" }))).toBe("900 homes allowed");
+  });
+
   it("gives the floorspace of a site without homes", () => {
     expect(
       whatIsComing(site({ homes: 0, left: 0, floorspace: 12500, storeys: 1 })),
@@ -116,6 +160,9 @@ describe("stageText", () => {
     expect(stageText(site({ stage: "waiting", since: null }))).toBe(
       "Waiting for a decision",
     );
+    expect(stageText(site({ stage: "lapsed", since: "2026-12" }))).toBe(
+      "Permission ran out in December 2026, and no start is on record",
+    );
   });
 });
 
@@ -123,9 +170,14 @@ it("writes the day of the records in words", () => {
   expect(dayText("2026-12-23")).toBe("23 December 2026");
 });
 
-it("draws a site with an area that follows its homes left", () => {
-  expect(siteRadius(site({ left: 400 }))).toBe(
-    2 * siteRadius(site({ left: 100 })),
+it("leaves a permission that ran out off the map", () => {
+  const sites = [site(), site({ stage: "lapsed" }), site({ stage: "waiting" })];
+  expect(drawn(sites).map((s) => s.stage)).toEqual(["permission", "waiting"]);
+});
+
+it("draws a site with an area that follows what is left to be built", () => {
+  expect(siteRadius(site({ counted: 400 }))).toBe(
+    2 * siteRadius(site({ counted: 100 })),
   );
-  expect(siteRadius(site({ left: 0 }))).toBeGreaterThan(0);
+  expect(siteRadius(site({ counted: 0 }))).toBeGreaterThan(0);
 });

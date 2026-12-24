@@ -2,6 +2,7 @@ from dataclasses import replace
 from datetime import date
 
 import pandas as pd
+from shapely.geometry import box
 
 from atlas.datasets.cities.london.planning_schemes import Scheme, reference_key
 from atlas.indicators.planned_sites import group, sites
@@ -66,6 +67,13 @@ class TestGroup:
     def test_a_street_in_common_is_no_name(self):
         one, two = scheme(name="12 High Road"), scheme("24/00002/FUL", x=530080.0, name="High Road")
         assert len(group([one, two])) == 2
+
+    def test_two_house_numbers_on_one_street_are_two_places(self):
+        one = scheme(name="99-113 Broadway, West Ealing")
+        next_door = scheme("24/00002/FUL", x=530050.0, name="114 Broadway, West Ealing")
+        part = scheme("24/00003/FUL", x=529950.0, name="105, 113 Broadway, West Ealing")
+        assert len(group([one, next_door])) == 2
+        assert len(group([one, part])) == 1
 
     def test_a_scheme_joins_the_permission_it_names_across_a_large_estate(self):
         plot = scheme("25/00009/REM", kind="detail", x=530600.0, names=named("24/00001/FUL"))
@@ -316,7 +324,7 @@ class TestStages:
 
     def test_a_permission_past_its_date_is_lapsed_unless_homes_stand_there(self):
         late = scheme(lapses=date(2026, 6, 1))
-        assert sites([late], NONE, TODAY) == []
+        assert only([late]).stage == "lapsed"
         assert only([late], certified((530010, 180000, "2026-05", 30))).stage == "building"
         # A borough that saw no start marks it lapsed itself.
         marked = scheme(state="lapsed", decided=date(2021, 1, 1), lapses=date(2024, 1, 1))
@@ -381,3 +389,109 @@ def test_the_order_of_the_records_does_not_matter():
     homes = certified(*[(530020.0 + 40 * i, 180000.0, "2026-05", 9) for i in range(6)])
     forward = sites(schemes, homes, TODAY)
     assert forward == sites(schemes[::-1], homes.iloc[::-1], TODAY)
+
+
+class TestLand:
+    """Two schemes that draw their land."""
+
+    def test_the_same_land_is_one_site_whatever_the_names_and_the_points(self):
+        # As 1-5 Lansdowne Road: 794 and 806 homes, drawn from points 124 m apart.
+        old = scheme(homes=794, outline=box(530000, 180000, 530100, 180100))
+        new = scheme(
+            "25/00001/FUL", x=530124.0, homes=806, outline=box(530000, 180000, 530100, 180110)
+        )
+        assert only([old, new]).homes == 806
+
+    def test_two_started_buildings_of_two_sizes_are_two(self):
+        land = box(530000, 180000, 530100, 180100)
+        one = scheme(state="started", homes=398, outline=land)
+        two = scheme("24/00002/FUL", x=530080.0, state="started", homes=177, outline=land)
+        assert len(sites([one, two], NONE, TODAY)) == 2
+
+    def test_plots_of_an_old_permission_that_share_no_land_are_sites_of_their_own(self):
+        def plot(n: int, homes: int, **where):
+            return scheme(
+                f"25/0000{n}/REM",
+                kind="detail",
+                homes=homes,
+                names=named("12/00336/OUT"),
+                **where,
+            )
+
+        one = plot(1, 666, outline=box(530000, 180000, 530100, 180100))
+        two = plot(2, 352, x=530300.0, outline=box(530300, 180000, 530400, 180100))
+        assert sorted(s.homes for s in sites([one, two], NONE, TODAY)) == [352, 666]
+
+    def test_a_finished_scheme_does_not_hide_one_on_other_land(self):
+        done = scheme(
+            state="completed",
+            completed=date(2026, 1, 1),
+            outline=box(530000, 180000, 530100, 180100),
+        )
+        beside = scheme(
+            "24/00002/FUL", x=530010.0, outline=box(530100, 180000, 530200, 180100), homes=90
+        )
+        assert only([done, beside]).homes == 90
+
+
+def test_an_estates_old_homes_do_not_fill_its_newest_permission():
+    # As Kidbrooke Village: most of the estate stands, and a phase was agreed last year.
+    estate = scheme("15/00001/OUT", state="started", homes=1000, decided=date(2015, 1, 1))
+    phase = scheme("25/00001/FUL", homes=300, decided=date(2025, 6, 1), names=named("15/00001/OUT"))
+    homes = certified((530000, 180000, "2021-05", 900), (530000, 180000, "2026-05", 20))
+    found = only([estate, phase], homes)
+    assert found.left == 280
+
+
+def test_homes_that_the_record_says_are_finished_are_taken_off():
+    assert only([scheme(state="started", finished=60)]).left == 40
+
+
+class TestRooms:
+    def test_rooms_are_apart_and_count_as_the_london_plan_counts_them(self):
+        found = only([scheme(homes=460, student_rooms=250, shared_rooms=180)])
+        assert (found.homes, found.left, found.rooms, found.rooms_left) == (30, 30, 430, 430)
+        assert found.counted == 30 + 250 / 2.5 + 180 / 1.8
+
+    def test_what_stands_is_taken_off_homes_and_rooms_alike(self):
+        found = only([scheme(homes=100, student_rooms=50, state="started", finished=40)])
+        assert (found.left, found.rooms_left, found.counted) == (30, 30, 42.0)
+
+
+def test_homes_without_a_number_are_not_none():
+    found = only([scheme(homes=0, floorspace=9000.0, unrecorded=True)])
+    assert found.homes == 0 and found.unrecorded
+    assert not only([scheme(homes=0, floorspace=9000.0)]).unrecorded
+    # A number on any record of the site is a number.
+    details = scheme("25/00001/REM", kind="detail", homes=40)
+    assert not only([scheme(homes=0, floorspace=9000.0, unrecorded=True), details]).unrecorded
+
+
+def test_a_permission_that_ran_out_in_the_last_year_is_not_dropped_in_silence():
+    late = scheme(lapses=date(2026, 12, 11), homes=1677)
+    found = only([late])
+    assert (found.stage, found.homes, found.since) == ("lapsed", 1677, date(2026, 12, 11))
+    assert sites([replace(late, lapses=date(2025, 11, 1))], NONE, TODAY) == []
+    assert sites([replace(late, state="lapsed")], NONE, TODAY) == []  # its council says so
+    # What waits for a decision there now says more.
+    new = scheme("26/00009/FUL", state="waiting", decided=None, received=date(2026, 5, 1))
+    assert only([late, new]).stage == "waiting"
+
+
+def test_a_building_that_opened_unreported_gives_way_to_the_next_one_there():
+    college = scheme(
+        "17/06064/FUL", state="started", homes=0, floorspace=15880.0, decided=date(2018, 3, 26)
+    )
+    care = scheme("25/03651/FUL", homes=0, floorspace=13734.0, decided=date(2026, 6, 12))
+    found = only([college, care])
+    assert (found.ref, found.stage) == ("25/03651/FUL", "permission")
+    # An outline is as old, and lives while its plots are built.
+    outline = scheme("12/00001/OUT", state="started", homes=900, decided=date(2012, 1, 1))
+    plot = scheme(
+        "25/00001/REM",
+        kind="detail",
+        homes=150,
+        decided=date(2025, 1, 1),
+        names=named("12/00001/OUT"),
+    )
+    assert only([outline, plot]).ref == "12/00001/OUT"

@@ -2369,9 +2369,15 @@ factors:
           Datahub for 10 or more homes or 1,000 m² or more of new floorspace,
           decided since 2014 or received in the last three years. Schemes about
           the same land are joined into one site: one names the other's
-          reference, or they lie within 20 m, or within 100 m with the same name
-          or postcode and about as many homes. A site's homes are those of its
-          largest live permission, never the sum of an outline and its parts.
+          reference, or both draw mostly the same land, or they lie within 20 m,
+          or within 100 m with the same name or postcode and about as many homes.
+          A site's homes are those of its largest live permission, never the sum
+          of an outline and its parts. A kitchen or a lounge that the record
+          lists as a unit is no home. Rooms for students and in shared living
+          count as the London Plan counts them, 2.5 student rooms or 1.8 shared
+          rooms to a home: they are building work too, so leaving them out would
+          give 0 beside a tower of them. Where a record holds no number and its
+          description gives one, that one is taken.
           Energy certificates of new dwellings show which homes exist: each
           counts for the nearest site whose edge lies within 60 m, if it is
           newer than the permission, and is taken off. In 1,803 finished schemes
@@ -2380,13 +2386,14 @@ factors:
           completed, or with 80% of its homes certified, is finished and does
           not count; nor does a permission past its last date with no start and
           no certificates, or one older than 99 of 100 schemes of its size were
-          when they were finished. A scheme without a point takes its
-          postcode's, or that of its council's other schemes of the same name;
-          the few that have neither are left out. Rooms of shared living and
-          student blocks count where the council records them as homes. It is an
-          estimate: councils
-          record starts and completions late, permission is not a promise to
-          build, and a large estate is counted at one point.
+          when they were finished. A scheme without a point takes the middle of
+          the land it draws, its postcode's, or that of its council's other
+          schemes of the same name; the few that have none are left out. A hex
+          cell has no value where its council has recorded no larger application
+          in half a year, because a 0 there would look like a fact. It is an
+          estimate: councils record starts and completions late, a builder may
+          pause, permission is not a promise to build, and a large estate is
+          counted at one point.
         datasets: [gla-planning-london-datahub, epc-domestic, os-code-point-open]
       - {id: urban-growth, name: "Urban growth", default_weight: 3, scales: [across-cities]}
 

@@ -10,7 +10,7 @@ A person choosing a home sees a street as it is today. Whether 900 homes and fiv
 
 Source: the Planning London Datahub (PLD) of the Greater London Authority (GLA), through the guest search API that `planning_datahub.py` already uses.
 
-- **Reachable: yes.** 202,977 applications valid since 1 December 2024, from all 33 boroughs and both development corporations. On 23 December 2026, 25 boroughs had a decision from the last week or so. Behind: Bromley (nothing after October 2025), Wandsworth (September 2026), Tower Hamlets and Ealing (November 2026).
+- **Reachable: yes.** 202,977 applications valid since 1 December 2024, from all 33 boroughs and both development corporations. On 23 December 2026, 25 boroughs had a decision from the last week or so. Behind: Bromley (nothing after October 2025, and no larger application after July 2025), Wandsworth (September 2026), Tower Hamlets and Ealing (November 2026).
 - **Allowed: to query, yes; to republish scheme by scheme, not confirmed.** The API is documented for the public, but no page names a licence: data.gov.uk says "Not set". The London Datastore's terms let anyone use its data "for any purpose", but the Datahub is not on it. The live site already carries a total per hex cell from this dataset (`regeneration`), which the QA report warns about. A list of single schemes is a larger step, so it stays out of the public build (D07) until the GLA confirms or the owner decides.
 - **Accurate: not as recorded, yes once checked against a second source.** Taken as recorded, schemes of 10 or more homes with permission and no completion add up to 405,000 homes, which is far too many: outline permissions, their reserved matters and their variations each repeat the same homes, and finished schemes often keep the stage "Commenced". The energy performance certificates (EPCs) of new dwellings tell which homes exist: every new home needs one, and the register runs to October 2026. New-dwelling certificates since the decision, at the scheme's site, over the homes permitted:
 
@@ -36,7 +36,7 @@ So the two agree where they should, and the certificates catch what the boroughs
 
 **A scheme** is an application, other than a householder's, that proposes 10 or more homes or gains 1,000 m² or more of floorspace, and was decided since 2014 or is still waiting for a decision and valid within the last three years.
 
-**A site** is what stands after joining the schemes that are about the same land: one names the other's reference (in its superseding details or its description), or they lie so close that they are one place. Its homes are the largest live permission's, never the sum over an outline and its parts. Withdrawn, refused, superseded and lapsed schemes add nothing; a permission whose lapse date has passed with no start recorded and no certificates is lapsed.
+**A site** is what stands after joining the schemes that are about the same land: one names the other's reference (in its superseding details or its description), or they draw the same land, or they lie so close that they are one place. Its homes are the largest live permission's, never the sum over an outline and its parts. Withdrawn, refused, superseded and lapsed schemes add nothing; a permission whose lapse date has passed with no start recorded and no certificates is lapsed.
 
 **Homes left** are the site's homes less the new-dwelling certificates at the site since its first permission. Each certificate counts for one site, the nearest. A site recorded as completed, or with 80% or more of its homes certified, is finished and drops out.
 
@@ -90,14 +90,46 @@ The distance at which two schemes are one place, the site radius, the credible r
 | Westferry Printworks (1,358) | [Approved in August 2024](https://www.theconstructionindex.co.uk/news/view/tower-hamlets-approves-desmonds-westferry-printworks); no start reported | Has permission |
 | New Bermondsey, Surrey Canal Road (3,500) | [Backed in January 2022](https://studioegretwest.com/news/new-bermondsey-receives-unanimous-planning-support-from-lewisham-council); no start reported | Has permission |
 | Liverpool Street Station | [Backed by the City in February 2026](https://www.networkrailmediacentre.co.uk/news/planning-approval-for-network-rails-transformation-of-britains-busiest-station); permission not confirmed as issued | Waiting for a decision |
-| Beckton Riverside, phase 1 | [Backed in September 2026](https://data.london.gov.uk/download/ep94g/lnc/Beckton%20Riverside%20Phase%201%20Stage%203%20Report.pdf), subject to a legal agreement; 2,977 homes | Waiting for a decision, but **5,776 homes**: the council's record is about double |
+| Beckton Riverside, phase 1 | [Backed in September 2026](https://data.london.gov.uk/download/ep94g/lnc/Beckton%20Riverside%20Phase%201%20Stage%203%20Report.pdf), subject to a legal agreement; 2,977 homes | Waiting for a decision, 2,888 homes (5,776 before communal spaces were left out) |
 
-All eight are at the right place and stage; one has the wrong number of homes. Known misses: the Stag Brewery in Mortlake (its application is older than three years), High Road West in Tottenham and the London Museum at West Smithfield (recorded as lapsed). "Being built" cannot tell that a builder has paused.
+All eight are at the right place and stage. "Being built" cannot tell that a builder has paused, and the app says so.
 
-**What is public.** On the full local build of 24 December 2026, the release step refused to publish the bundle ("holds ... gla-planning-schemes ..., which may not be published"). With the same catalogue, a public build makes no file of sites. It keeps `planned-homes`, one total for each hex cell. Where one site alone is near, that total is its homes left; no name, reference or place comes with it.
+## What an independent check changed
 
-**London's total.** 251,000 homes are left on sites being built (171,700) or with permission (79,300), and 50,700 more are asked for. The GLA's [Annual Monitoring Report 21](https://data.london.gov.uk/download/2rjko/9kv/AMR%2021%20January%202026.pdf) (paragraph 1.1.5) counts 347,111 homes with permission and not completed at the end of March 2024, about 220,000 of them started. Ours is 28% lower. The reasons are known but were not measured apart: schemes under 10 homes are not here; homes with a certificate are taken off at once, theirs when a council reports them; old permissions with no sign of life are dropped; an outline and its parts count once; and ours is almost three years later. About 5,500 homes are on schemes with no place, and are left out.
+A second reader rebuilt the sites and found repeatable errors on 24 December 2026. Each was confirmed on the records before it was fixed at its cause.
 
-**Random sites read against the raw records.** One reader read three samples of 30, each drawn after the faults of the one before were fixed: 29, 29 and 30 were right on join and stage. In the last, one site had the wrong number of homes (2 Trafalgar Way: an older permission for 395 homes is recorded as started beside the later one for 80 that took its place). The spec asks for two people; a second reader has not done it. This checks against the record, not against the street.
+| Found | Cause | Now |
+| --- | --- | --- |
+| 67 live schemes, 8,447 homes, had no place | The land that a record draws was never asked for | The middle of that land is the place. Nine are left (1,870 homes), with neither land nor a usable postcode |
+| Beckton had twice its homes | A "Communal Space" is recorded as a unit, on 657 records and 18,271 times | It never counts, unless it is the only type |
+| Estates cut or lost | Forms of reference of Havering, Waltham Forest, Brent, Ealing and others were not read; details and variations typed as a permission; an estate's old certificates filled its newest phase; plots of an old outline were merged | Each is read; a new permission that stands by itself keeps its own homes; plots that share no land are sites of their own |
+| "No homes" where homes are planned | The record holds no number, or says 1 for a whole estate | The description's number where it gives one, which agrees within 5% on 91 of 100 records that hold both; else "number of homes not recorded" |
+| One place counted twice | Points of one site 124 m apart | Schemes whose drawn land is mostly the same are one site. Middlesex Business Centre and Quayside Quarter share no land and are two |
+| Neighbours on a high street joined, which hid 25 sites, 55 Bishopsgate among them | A street's name was taken for a site's | Two names with different house numbers are two places |
+| Buildings that opened years ago "being built", such as the Royal College of Art in Battersea | A newer permission beside them kept them alive | A permission that is too old gives way to a newer one that stands by itself |
+| Private houses in the list, against the non-goal above | A large house gains over 1,000 m² | One or two homes and no other use are left out |
 
-**The homes a description states** agree with the recorded number at 709 of 867 sites that state one. Most of the others state one part only, or the council counts shared-living and student rooms as homes. A few records hold exactly twice the homes, as Beckton does. They are not corrected.
+**What each type of unit counts as.** A home has its own front door: houses, flats, studios and live-work units. Student accommodation and cluster flats are student rooms; co-living units and houses in multiple occupation are shared rooms. A unit without a type is a home, unless the description speaks of rooms and not of untyped homes.
+
+**Rooms in the total.** They count at the [London Plan](https://www.london.gov.uk/programmes-strategies/planning/london-plan/london-plan-2021/chapter-4-housing)'s ratios (paragraph 4.1.9): 2.5 student rooms or 1.8 shared rooms to a home. The factor stands for building work and for people to come. Without rooms, a cell beside a student tower would say 0; with each as a home, it would say too much. The list shows homes and rooms apart.
+
+**Old records.** A council with no larger application received or decided in the 183 days before the records were taken is out of date. Its cells have no value, not 0, and the app says there when the records end. On 24 December 2026 this was Bromley. The two development corporations are also behind, the London Legacy one since November 2024, when it gave its powers back; they have no area of their own in the bundle, so their land carries no notice.
+
+**A permission that ran out.** One that passed its last day within the last year, and that its council still records as approved, is listed in the reasons as "Permission ran out in December 2026, and no start is on record". The council may be late, or the owner may renew. It is not on the map and not in the total.
+
+**London's total.** 223,000 homes and 34,300 rooms are left on sites being built (158,800 homes) or with permission (64,200): 237,800 homes, counted as the London Plan does. A further 35,000 homes and 16,600 rooms are asked for. The GLA's [Annual Monitoring Report 21](https://data.london.gov.uk/download/2rjko/9kv/AMR%2021%20January%202026.pdf) (paragraph 1.1.5) counts 347,111 homes with permission and not completed at the end of March 2024, about 220,000 of them started. The sites here hold 301,400 homes and rooms in all, and certificates take off 45,000 that stand already, which a council may not have reported. A further 11,400 are on permissions past their last day, and 8,600 on ones too old to believe. What is left is not measured: schemes under 10 homes, which are not here; the ratio for rooms; and almost three years between the two dates.
+
+**Random sites read against the raw records.** Five samples of 30 or 40 led to fixes. The last 40, drawn after the last fix and not acted on, had two wrong in join or stage and four wrong in homes:
+
+- 19-23 Harper Road: a started hotel with 20 homes is shown, and not the later permission for student rooms that takes its place. The record of the later one does not count its rooms.
+- 64 Battersea Rise: "being built" may rest on a neighbour's certificates.
+- Hatton House: "number of homes not recorded" at a teaching building that replaces student rooms.
+- Resco House and 2B Rathmore Road: the record has 60 and 2 more homes than the latest description.
+
+82 Margaret Street, and others in earlier samples, show the floorspace of the whole building where only a part is new. One reader read them all, against the record and not the street.
+
+**Known schemes that are missing.** The Datahub holds no usable record of Edgware town centre (approved on 21 December 2026, with neither homes nor floorspace), Bishopsgate Goodsyard (only amendments and details), or Lewisham Shopping Centre, Kew Retail Park's homes and Thamesmead Waterfront (only opinions or other uses). The Stag Brewery's application is older than three years. High Road West, Alton Estate, Ruby Triangle and the Whitgift Centre are recorded as lapsed. About 340 larger applications of homes hold neither a number nor floorspace, many of them repeats; the fetch does not ask for them.
+
+**Known limits.** Aylesbury phase 2B (614 homes) lies inside the outline of 2015, and may be counted in both. Greenwich Peninsula's two outlines join into the larger, so its total is too low. A record that lists each home twice is corrected only from 50 homes. Where a finished neighbour has homes to spare, its certificates may show a lapsed permission as begun, as at Crown Honda in Colindale.
+
+**What is public.** On the full local build of 24 December 2026, the release step refused to publish the bundle ("holds ... gla-planning-schemes ..., which may not be published"). With the same catalogue, a public build makes no file of sites. It keeps `planned-homes`, one total for each hex cell. Where one site alone is near, that total is its homes left; no name, reference or place comes with it. The manifest's list of old records is part of the file of sites, so it is not public either.

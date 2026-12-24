@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { clearOfPanel } from "./clip";
 
-// The fixture bundle holds six invented sites around Soho (make_fixture.py), five of them within
+// The fixture bundle holds eight invented sites around Soho (make_fixture.py), seven of them within
 // 500 m of this hex cell.
 const SOHO = "89195da4987ffff";
 
@@ -25,7 +25,7 @@ test("the switch draws what is going to be built, with a key of the stages", asy
   const before = await page.screenshot({ clip });
 
   await box.check();
-  await expect(map).toHaveAttribute("data-sites", "6");
+  await expect(map).toHaveAttribute("data-sites", "7"); // not the one that ran out
   const key = page.getByRole("list", { name: "What the marks mean" });
   await expect(key.getByRole("listitem")).toHaveText([
     "Being built",
@@ -71,10 +71,26 @@ test("the reasons list the sites near a hex cell, nearest first, whether or not 
   await expect(near).toContainText("Example planning reference EX/01/TEST");
   await expect(near).toContainText("23 December 2026");
 
-  await near.getByRole("button", { name: "Show all 5 sites" }).click();
-  await expect(items).toHaveCount(5);
+  await near.getByRole("button", { name: "Show all 7 sites" }).click();
+  await expect(items).toHaveCount(7);
   await expect(near).toContainText("45 homes asked for");
+  await expect(near).toContainText(
+    "20 homes and 250 student or shared-living rooms to be built",
+  );
+  await expect(near).toContainText("number of homes not recorded");
+  await expect(near).toContainText("Permission ran out in September 2026");
+  await expect(near).not.toContainText("records of larger sites end"); // Westminster's are new
   await expect(near).not.toContainText("Example Dock"); // 1.3 km away
+});
+
+test("the reasons say so where the council's records are old", async ({
+  page,
+}) => {
+  await open(page, "#cell=89194ad304bffff"); // in the City of London
+  const near = page.getByRole("region", { name: "What is going to be built" });
+  await expect(near).toContainText(
+    "City of London's records of larger sites end in July 2025.",
+  );
 });
 
 test("a bundle without the sites shows neither the switch nor the list", async ({
