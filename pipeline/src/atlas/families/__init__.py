@@ -211,6 +211,10 @@ class Family:
     listing: Callable[[Context], Listing] | None = None
     listing_from: tuple[str, ...] = ()
 
+    def __post_init__(self) -> None:
+        if self.listing is not None and not self.listing_from:
+            raise ValueError(f"family {self.name} has a listing but no `listing_from`")
+
 
 def discover(package: str = "atlas.families") -> list[Family]:
     """The `FAMILY` of every module of `package`, in the order of the modules' names."""
@@ -259,14 +263,22 @@ def run(
 
 def listings(found: Sequence[Family], ctx: Context, allowed: set[str]) -> list[Listing]:
     """The region's listings, from the families that make one, if all of the datasets that a listing
-    is from are among the `allowed` ones."""
-    return [
-        family.listing(ctx)
-        for family in found
-        if family.listing is not None
-        and (family.regions is None or ctx.region_id in family.regions)
-        and set(family.listing_from) <= allowed
-    ]
+    is from are among the `allowed` ones. A listing that credits a dataset which its family does not
+    name is an error, since nothing has checked that the build may hold it."""
+    kept: list[Listing] = []
+    for family in found:
+        here = family.regions is None or ctx.region_id in family.regions
+        if family.listing is None or not here or not set(family.listing_from) <= allowed:
+            continue
+        listing = family.listing(ctx)
+        unnamed = sorted(set(listing.datasets) - set(family.listing_from))
+        if unnamed:
+            raise ValueError(
+                f"the listing of family {family.name} is from {', '.join(unnamed)}, which its "
+                "`listing_from` does not name"
+            )
+        kept.append(listing)
+    return kept
 
 
 def built_from(found: Sequence[Family]) -> dict[str, tuple[str, ...]]:
