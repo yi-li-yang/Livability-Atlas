@@ -403,6 +403,16 @@ def _live(members: Sequence[Scheme]) -> list[Scheme]:
     return live
 
 
+def _is_part(plot: Scheme, whole: Scheme) -> bool:
+    """Whether a plot's homes are among those of the permission that says most of its site. A
+    permission that stands by itself has the plots agreed after it or that name it. The others are
+    of an older permission, and stand beside its homes: Springfield Hospital's finished phases do
+    not fill the 449 homes agreed there in 2024."""
+    if whole.kind != "permission" or reference_key(whole.ref) in plot.names:
+        return True
+    return plot.decided is not None and (whole.decided is None or plot.decided >= whole.decided)
+
+
 def _candidates(members: list[Scheme]) -> list[_Candidate]:
     """What the schemes of one land come to: the site that is still to be built, if any, and apart
     from it the permissions that are finished, so that their homes' certificates stay theirs."""
@@ -423,13 +433,17 @@ def _candidates(members: list[Scheme]) -> list[_Candidate]:
         and s.decided is not None
         and any(p.decided is not None and p.decided >= s.decided for p in plots)
     ]
+    main = _main([*live, *outlines])
+    beside = [p for p in plots if not _is_part(p, main) and _apart(p, main)]
+    if beside:  # another permission's plots, on land of their own
+        rest = [s for s in members if s not in beside]
+        return [*_candidates(rest), *_candidates(beside)]
     whole = max((s.homes for s in [*live, *outlines] if s.kind != "detail"), default=0)
-    finished = [s for s in done if s.kind == "detail"]
+    finished = [s for s in done if s.kind == "detail" and _is_part(s, main)]
     if not plots and _plots(finished) > whole:
         finished = []  # the plots of another permission, which is not here
     apart = [s for s in done if s not in outlines and s not in finished]
     here = [s for s in members if s not in apart]
-    main = _main([*live, *outlines])
     if main.kind == "permission" and main not in outlines:
         first = main.decided  # what was built here before is another building
     else:
@@ -448,7 +462,10 @@ def _candidates(members: list[Scheme]) -> list[_Candidate]:
         live=live,
         outlines=outlines,
         homes=_total([*live, *outlines, *finished]),
-        finished=max(main.finished, _plots(finished) + sum(p.finished for p in _distinct(plots))),
+        finished=max(
+            main.finished,
+            _plots(finished) + sum(p.finished for p in _distinct(plots) if _is_part(p, main)),
+        ),
         first=first,
         main=main,
     )

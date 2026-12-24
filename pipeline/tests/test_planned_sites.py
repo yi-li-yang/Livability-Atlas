@@ -443,6 +443,44 @@ def test_an_estates_old_homes_do_not_fill_its_newest_permission():
     assert found.left == 280
 
 
+def test_an_older_permissions_finished_plots_do_not_fill_a_new_one():
+    # As Springfield Hospital: 505 homes of its older phases stand, and 449 more were agreed.
+    land = box(530000, 180000, 530200, 180200)
+    old = named("14/00001/OUT")
+    new = scheme(
+        "24/00001/FUL", state="started", homes=449, decided=date(2024, 11, 19), names=old, area=4
+    )
+    phase = scheme(
+        "20/00002/REM",
+        kind="detail",
+        state="completed",
+        homes=505,
+        finished=505,
+        decided=date(2020, 10, 23),
+        completed=date(2024, 3, 31),
+        names=old,
+        area=4,
+    )
+    assert only([replace(new, outline=land), replace(phase, outline=land)]).left == 449
+    # A plot agreed after it, or one that names it, is a part of it.
+    later = replace(phase, homes=300, finished=300, decided=date(2025, 1, 1))
+    assert only([new, later]).left == 149
+    by_name = replace(phase, homes=300, finished=300, names=named("24/00001/FUL"))
+    assert only([new, by_name]).left == 149
+    # One still being built on land of its own is a site of its own.
+    beside = replace(
+        phase,
+        state="started",
+        homes=253,
+        finished=119,
+        completed=None,
+        x=530300.0,
+        outline=box(530300, 180000, 530400, 180100),
+    )
+    found = sites([replace(new, outline=land), beside], NONE, TODAY)
+    assert sorted((s.homes, s.left) for s in found) == [(253, 134), (449, 449)]
+
+
 def test_homes_that_the_record_says_are_finished_are_taken_off():
     assert only([scheme(state="started", finished=60)]).left == 40
 
