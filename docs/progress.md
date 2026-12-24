@@ -47,7 +47,7 @@ What would change a choice of home most, first things first. Status: `building`,
 
 All were checked by an agent that took no part. The last fixes of #173, #174, #175, #176 and #177 were not checked again by one; the joint build and its tests cover them in part.
 
-**The joint branch** `build/joint-2026-12` holds all of them, and is one pull request for the owner. Merging found one real clash: the parks and the hard limits both changed how an old link's limits are read. Fixed there. Its last full build, `c9f93fc7afd9`, passed: 102 checks, 1 warning (the planning records have no stated licence), 0 failed, and every known fact but the two on air quality, which a public build leaves out. Looking at the map then found two small faults, fixed there too: the page had a scroll bar of its own, and hex cells without data had no key in the legend.
+**The joint branch** `build/joint-2026-12` holds all of them, and is one pull request for the owner: [#180](https://github.com/yi-li-yang/Livability-Atlas/pull/180). Merging found one real clash: the parks and the hard limits both changed how an old link's limits are read. Fixed there. Its last full build, `c9f93fc7afd9`, passed: 102 checks, 1 warning (the planning records have no stated licence), 0 failed, and every known fact but the two on air quality, which a public build leaves out. Looking at the map then found two small faults, fixed there too: the page had a scroll bar of its own, and hex cells without data had no key in the legend.
 
 What it does to the start's score, against `main` (`0d8d411123a7`): 636 of the top 1,000 cells stay. The Barbican goes from rank 152 to 8,184, Chiswick from 118 to 850, Peckham from 8,550 to 2,929. In "Everything, equally" 909 of 1,000 stay.
 
