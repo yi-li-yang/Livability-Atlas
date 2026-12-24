@@ -201,7 +201,7 @@ export function pruneProfile(
   const limits = set
     .map((limit) => {
       const moved = MOVED[limit.indicator];
-      return indicators.has(limit.indicator) ||
+      return canLimit(limit) ||
         moved === undefined ||
         set.some((other) => other.indicator === moved)
         ? limit

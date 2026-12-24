@@ -234,7 +234,11 @@ describe("limits", () => {
       limits: [{ indicator: "walk-to-green-space", max: 10 }],
     };
     const known = new Set(["walk-to-green-space", "nearest-green-space"]);
-    const pruned = pruneProfile(old, known, new Set(["nearest-green-space"]));
+    const pruned = pruneProfile(
+      old,
+      known,
+      (l) => l.indicator === "nearest-green-space",
+    );
     expect(pruned.weights).toEqual({ "walk-to-green-space": 5 });
     expect(pruned.limits).toEqual([
       { indicator: "nearest-green-space", max: 10 },
@@ -254,7 +258,8 @@ describe("limits", () => {
     };
     const known = new Set(["walk-to-green-space", "nearest-green-space"]);
     expect(
-      pruneProfile(both, known, new Set(["nearest-green-space"])).limits,
+      pruneProfile(both, known, (l) => l.indicator === "nearest-green-space")
+        .limits,
     ).toEqual([{ indicator: "nearest-green-space", max: 7 }]);
   });
 
