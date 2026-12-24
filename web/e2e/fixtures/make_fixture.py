@@ -5,9 +5,9 @@ five crime rates, the options of the two choice indicators, the neighbourhoods, 
 cell (so the parks around Soho have few or none), and the travel
 files cut to these cells (their stations, the matrix between those, and the postcodes around)
 come from a real
-London bundle, so run `just data london` first. The other two indicators are FABRICATED, only so
+London bundle, so run `just data london` first. The other four indicators are FABRICATED, only so
 that the tests have several factors to weigh, and so are the planned sites, whose real list may not
-be published: see README.md beside this file. From the repo root:
+be published, and the schools: see README.md beside this file. From the repo root:
 
     uv run --project pipeline python web/e2e/fixtures/make_fixture.py
 """
@@ -26,11 +26,10 @@ from atlas.publish.bundle import (
     Choice,
     Homes,
     Neighbourhoods,
-    PlannedSite,
-    PlannedSites,
     Travel,
     write_bundle,
 )
+from atlas.publish.listings import PlannedSite, PlannedSites, School, Schools
 
 OUT = REPO_ROOT / "web" / "e2e" / "fixtures" / "bundles"
 SOHO = h3.latlng_to_cell(51.5136, -0.1337, 9)
@@ -112,6 +111,8 @@ def main() -> None:
         "gp-walk": [
             None if c in around_soho else 5 + (i * 5) % 9 for i, c in enumerate(cells)
         ],
+        "primary-schools": [float(WALKS[0])] * len(cells),
+        "primary-school-results": [float(60 + (i * 3) % 20) for i in range(len(cells))],
     }
     travel = _travel(published / version, manifest, table["cell"], cells)
     shutil.rmtree(OUT, ignore_errors=True)
@@ -124,10 +125,50 @@ def main() -> None:
         neighbourhoods=neighbourhoods,
         homes=homes,
         travel=travel,
-        planned=_planned(),
+        listings=[_planned(), _schools(len(cells))],
         out_dir=OUT,
     )
     print(f"{len(cells)} cells in {bundle}")
+
+
+# The minutes on foot to each of the invented schools, the same from every cell.
+WALKS = (4, 7, 9, 12, 15)
+
+
+def _schools(cell_count: int) -> Schools:
+    """Five invented primary schools: one with three years of results, one whose pupils leave before
+    the tests, one with a single year, one too new to have any, and one more, so that the reasons
+    cut the list short."""
+
+    def school(n: int, name: str, **what) -> School:
+        fields = {
+            "low_age": 3,
+            "high_age": 11,
+            "sex": None,
+            "faith": None,
+            "selective": False,
+            "result": None,
+            "first_year": None,
+            "last_year": None,
+            "latest": None,
+            "since": None,
+        }
+        return School(urn=n, phase="primary", name=name, **{**fields, **what})
+
+    three_years = {"first_year": "2023/24", "last_year": "2025/26"}
+    one_year = {"first_year": "2025/26", "last_year": "2025/26"}
+    return Schools(
+        schools=[
+            school(1, "Example Primary School", result=71.4, latest=78.0, **three_years),
+            school(2, "Example Infant School", high_age=7),
+            school(3, "Example Church School", faith="Church of England", result=64.0, **one_year),
+            school(4, "Example New School", since="2024-09"),
+            school(5, "Example Park School", result=55.0, latest=50.0, **three_years),
+        ],
+        nearest=[(c, s, float(m)) for c in range(cell_count) for s, m in enumerate(WALKS)],
+        factors={"primary": "primary-education"},
+        datasets=("dfe-gias", "dfe-ks2-performance"),
+    )
 
 
 def _planned() -> PlannedSites:

@@ -1,19 +1,8 @@
 import { cellToLatLng, latLngToCell } from "h3-js";
-import { parquetReadObjects } from "hyparquet";
 import type { Bundle, Fetcher } from "../data/bundle";
+import { loadRows, runsByCell } from "../data/rows";
 import type { PostcodeTable } from "../features/places/places";
 import type { Point, TravelData } from "./estimate";
-
-async function rows(
-  fetcher: Fetcher,
-  url: string,
-): Promise<Record<string, unknown>[]> {
-  const reply = await fetcher(url);
-  if (!reply.ok) throw new Error(`Could not load ${url} (${reply.status})`);
-  return (await parquetReadObjects({
-    file: await reply.arrayBuffer(),
-  })) as Record<string, unknown>[];
-}
 
 const num = (value: unknown): number => Number(value);
 
@@ -36,24 +25,19 @@ export function cellFinder(
  */
 export async function loadTravel(
   bundle: Bundle,
-  fetcher: Fetcher = (url) => fetch(url),
+  fetcher?: Fetcher,
 ): Promise<TravelData | null> {
   const travel = bundle.manifest.travel;
   if (!travel || !bundle.folder) return null;
   const [stations, links, matrix] = await Promise.all([
-    rows(fetcher, `${bundle.folder}/${travel.stations}`),
-    rows(fetcher, `${bundle.folder}/${travel.cell_stations}`),
-    rows(fetcher, `${bundle.folder}/${travel.matrix}`),
+    loadRows(bundle, travel.stations, fetcher),
+    loadRows(bundle, travel.cell_stations, fetcher),
+    loadRows(bundle, travel.matrix, fetcher),
   ]);
-  // The links are sorted by cell, so each cell's run starts where the previous one ends.
-  const cellStart = new Int32Array(bundle.cells.length + 1);
-  for (const link of links) cellStart[num(link.cell) + 1] += 1;
-  for (let i = 0; i < bundle.cells.length; i++)
-    cellStart[i + 1] += cellStart[i];
   return {
     stations: stations.map((s) => ({ lat: num(s.lat), lng: num(s.lng) })),
     matrix: Uint16Array.from(matrix, (row) => num(row.minutes)),
-    cellStart,
+    cellStart: runsByCell(links, bundle.cells.length),
     cellStation: Int32Array.from(links, (link) => num(link.station)),
     cellMinutes: Float64Array.from(links, (link) => num(link.minutes)),
     centres: bundle.cells.map((cell) => {
@@ -76,11 +60,11 @@ export async function loadTravel(
  */
 export async function loadPostcodes(
   bundle: Bundle,
-  fetcher: Fetcher = (url) => fetch(url),
+  fetcher?: Fetcher,
 ): Promise<PostcodeTable | null> {
   const file = bundle.manifest.travel?.postcodes;
   if (!file || !bundle.folder) return null;
-  const table = await rows(fetcher, `${bundle.folder}/${file}`);
+  const table = await loadRows(bundle, file, fetcher);
   return {
     postcodes: table.map((row) => String(row.postcode)),
     lat: Float64Array.from(table, (row) => num(row.lat)),
