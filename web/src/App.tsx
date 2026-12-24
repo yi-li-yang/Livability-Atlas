@@ -59,7 +59,12 @@ import {
 } from "./features/places/places";
 import { minutesToPlaces, withPlaces } from "./features/places/withPlaces";
 import { PlannedNearby } from "./features/planned/PlannedNearby";
-import { drawn, loadSites, type PlannedSite } from "./features/planned/sites";
+import {
+  drawn,
+  loadSites,
+  oldRecordsNear,
+  type PlannedSite,
+} from "./features/planned/sites";
 import { PresetPicker } from "./features/presets/PresetPicker";
 import {
   fromPreset,
@@ -621,18 +626,15 @@ export function App() {
   const plannedFile = bundle?.manifest.planned_sites;
   const chosenCell = selected === null ? undefined : bundle?.cells[selected];
   let plannedNearby = null;
-  if (sites && plannedFile && chosenCell) {
+  if (sites && plannedFile && chosenCell && selected !== null) {
     const [lat, lng] = cellToLatLng(chosenCell);
-    const council =
-      selected === null ? undefined : neighbourhoodAt(bundle, selected)?.area;
-    const until = council && plannedFile.old_records?.[council];
     plannedNearby = (
       <PlannedNearby
         sites={sites}
         point={{ lat, lng }}
         radius={plannedFile.radius}
         asOf={plannedFile.as_of}
-        old={until ? { council, until } : undefined}
+        old={oldRecordsNear(bundle, selected)}
       />
     );
   }

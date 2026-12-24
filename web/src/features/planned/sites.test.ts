@@ -1,11 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { gridDisk, gridRing } from "h3-js";
 import { describe, expect, it } from "vitest";
-import { loadBundle } from "../../data/bundle";
+import { type Bundle, loadBundle } from "../../data/bundle";
 import {
   dayText,
   drawn,
   loadSites,
+  oldRecordsNear,
   type PlannedSite,
   siteRadius,
   sitesNear,
@@ -95,6 +97,39 @@ describe("sitesNear", () => {
     const near = sitesNear(sites, { lat: 51.5, lng: -0.1 }, 500);
     expect(near.map((n) => n.site.name)).toEqual(["first", "second"]);
     expect(near.map((n) => Math.round(n.metres))).toEqual([208, 334]);
+  });
+});
+
+describe("oldRecordsNear", () => {
+  const middle = "89195da4987ffff";
+  const cells = gridDisk(middle, 3);
+  const at = (ring: number) => cells.indexOf(gridRing(middle, ring)[0]);
+  // Only the middle cell is in the council whose records are old.
+  const bundle = (total?: number | null) =>
+    ({
+      cells,
+      columns:
+        total === undefined ? {} : { planned_homes: cells.map(() => total) },
+      neighbourhoodOf: cells.map((cell) => (cell === middle ? 0 : 1)),
+      manifest: {
+        neighbourhoods: [
+          { name: "Biggin Hill", area: "Bromley" },
+          { name: "New Addington", area: "Croydon" },
+        ],
+        planned_sites: { old_records: { Bromley: "2025-07" } },
+      },
+    }) as unknown as Bundle;
+  const bromley = { council: "Bromley", until: "2025-07" };
+
+  it("names the council for its own hex cells and those that its land is near", () => {
+    expect(oldRecordsNear(bundle(null), at(0))).toEqual(bromley);
+    expect(oldRecordsNear(bundle(null), at(2))).toEqual(bromley);
+    expect(oldRecordsNear(bundle(), at(2))).toEqual(bromley);
+  });
+
+  it("says nothing further away, or where the hex cell has a total", () => {
+    expect(oldRecordsNear(bundle(null), at(3))).toBeUndefined();
+    expect(oldRecordsNear(bundle(0), at(2))).toBeUndefined();
   });
 });
 
