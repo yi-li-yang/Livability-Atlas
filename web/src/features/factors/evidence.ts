@@ -46,7 +46,12 @@ export function formatMeasured(
   { unit, evidence_type }: Pick<ManifestIndicator, "unit" | "evidence_type">,
 ): string {
   const number = Number(value);
-  if (evidence_type !== "estimate" || typeof value === "string" || !number)
+  if (
+    evidence_type !== "estimate" ||
+    typeof value === "string" ||
+    !number ||
+    !Number.isFinite(number) // a travel time that is out of reach has no size to round
+  )
     return formatValue(value, unit);
   const step = unit.startsWith("year")
     ? 1

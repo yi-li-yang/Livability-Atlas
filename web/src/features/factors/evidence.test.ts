@@ -71,6 +71,10 @@ describe("formatMeasured", () => {
   it("leaves none, and a place without a value, as they are", () => {
     expect(formatMeasured(0, estimate("% of the area"))).toBe("0% of the area");
     expect(formatMeasured(null, estimate("minutes"))).toBe("No data here");
+    // Not "about NaN": the hard limits read an unreachable place as an infinite time.
+    expect(formatMeasured(Infinity, estimate("minutes"))).not.toMatch(
+      /about|NaN/,
+    );
   });
 
   it.each(["direct", "indirect", "perception", "ranking"] as const)(
