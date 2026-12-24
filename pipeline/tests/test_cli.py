@@ -40,4 +40,5 @@ def test_travel_date_gives_a_wednesday_at_least_a_week_ahead():
     assert result.exit_code == 0
     day = datetime.strptime(result.output.strip(), "%Y%m%d").date()
     assert day.weekday() == 2
-    assert 7 <= (day - date.today()).days < 14
+    # A week or two more over the holidays: it skips Christmas Eve to New Year's Day.
+    assert 7 <= (day - date.today()).days < 28
