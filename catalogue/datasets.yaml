@@ -273,6 +273,29 @@ datasets:
     tells:
       - The outline of land where a law older than the Countryside and Rights of Way Act 2000 lets the public walk, such as Epping Forest and Hayes Common
 
+  - id: woods-for-all
+    name: Woods for All
+    publisher: Forestry Commission
+    url: https://www.arcgis.com/home/item.html?id=cdcfc9ba854141ecbfaa6c51d91e7051
+    tier: country
+    area: England
+    resolution: one outline for each part of a wood
+    date: "2025-10"
+    licence: OGL-UK-3.0
+    licence_checked: 2026-12-24
+    commercial_use: true
+    licence_note: >-
+      The dataset's record names the Open Government Licence and says that there
+      are no public access constraints. The Commission built it from other
+      bodies' records, among them the Woodland Trust and the National Trust, and
+      publishes the result under this licence.
+    attribution: >-
+      Contains, or is based on, information supplied by the Forestry Commission.
+      © Crown copyright and database right 2025 Ordnance Survey AC0000814847.
+    tells:
+      - Which woods, or parts of woods, the public may walk in, by right or because the owner allows it
+      - It is not checked on the ground, and the Commission says that it leaves out many woods that are open
+
   - id: os-code-point-open
     name: OS Code-Point Open
     publisher: Ordnance Survey

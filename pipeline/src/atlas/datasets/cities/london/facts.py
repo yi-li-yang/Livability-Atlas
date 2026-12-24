@@ -26,6 +26,8 @@ PLACES = {
     "Wimbledon village": (51.4214, -0.2056),
     "Bank": (51.5133, -0.0890),
     "City Road": (51.5290, -0.0930),
+    "Monken Hadley Common": (51.6615, -0.1790),  # a wood open to all
+    "Ruxley Gravel Pits": (51.4115, 0.1165),  # a reserve that is not open to the public
     "Hackney Marshes": (51.5530, -0.0290),  # the Lea valley floodplain
     "Crystal Palace hill": (51.4190, -0.0750),
     "Chingford": (51.6330, -0.0100),
@@ -453,19 +455,23 @@ def homes(cells: Cells) -> str:
 
 
 @FACTS.add(
-    "Hyde Park and Epping Forest are large parks on the doorstep, the City has no park near, and a "
-    "large park is never nearer than any green space",
+    "Hyde Park, Epping Forest and Monken Hadley Common are large parks on the doorstep, the City "
+    "has no park near, a closed reserve is no park, and a large park is never nearer than any "
+    "green space",
     needs=("nearest_green_space", "large_park_walk"),
 )
 def parks(cells: Cells) -> str:
-    # The first build on four sources (2026-12-23): Bank 29 minutes from any green space of 2 ha,
+    # The first walks on five sources (2026-12-24): Bank 29 minutes from any green space of 2 ha,
     # City Road 11 and 39, Chingford 4 and 4, medians 6 and 12. OS Open Greenspace alone leaves
     # out Epping Forest, which put parts of Chingford 17 minutes from a green space.
     near, large = "nearest_green_space", "large_park_walk"
     everywhere(cells, near, large)
-    for place in ("Hyde Park", "Chingford", "Hampstead Heath", "Richmond Park"):
+    parks = ("Hyde Park", "Chingford", "Hampstead Heath", "Richmond Park", "Monken Hadley Common")
+    for place in parks:
         walk = cells.at(place, large)
         expect(walk < 8, f"{place} is {walk:.1f} minutes from a large park")
+    closed = cells.at("Ruxley Gravel Pits", large)  # 14 minutes, and 3 if the reserve counted
+    expect(closed > 8, f"Ruxley Gravel Pits is {closed:.1f} minutes from a large park")
     city = cells.at("Bank", near)
     expect(city > 12, f"the City is {city:.1f} minutes from a green space")  # only small gardens
     road = cells.at("City Road", near), cells.at("City Road", large)

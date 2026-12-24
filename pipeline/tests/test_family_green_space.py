@@ -9,7 +9,12 @@ import pytest
 from shapely.geometry import Point, box
 
 from atlas.catalogue.load import load_catalogue
-from atlas.datasets.countries.gb import natural_england, os_open_greenspace, planning_data
+from atlas.datasets.countries.gb import (
+    forestry_commission,
+    natural_england,
+    os_open_greenspace,
+    planning_data,
+)
 from atlas.datasets.world import openstreetmap
 from atlas.families import Context, discover
 from atlas.families import green_space as family
@@ -30,31 +35,53 @@ def hectares(grounds: green_space.Grounds) -> list[float]:
     return sorted(round(float(h), 1) for h in np.unique(grounds.hectares))
 
 
+def road(*points: tuple[float, float]) -> Network:
+    return Network.from_ways([[(i, x, y) for i, (x, y) in enumerate(points)]])
+
+
+NOWHERE = road((-9000, -9000), (-9000, -9100))
+
+
 class TestGrounds:
+    side = (12 * HECTARE) ** 0.5
+
+    def halves(self, gap: float) -> list:
+        """Two 12 ha halves of a common, side by side."""
+        return [square(0, 0, 12), square(self.side + gap, 0, 12)]
+
     def test_the_same_park_in_two_sources_counts_once(self):
         park = square(0, 0, 9)
-        assert hectares(green_space.grounds([park, park], [])) == [9.0]
+        assert hectares(green_space.grounds([park, park], [], NOWHERE)) == [9.0]
 
-    def test_pieces_with_a_road_between_them_are_one_ground(self):
-        # Two 12 ha halves of a common, 18 m apart.
-        side = (12 * HECTARE) ** 0.5
-        halves = [square(0, 0, 12), square(side + 18, 0, 12)]
-        found = green_space.grounds(halves, [])
+    def test_pieces_with_a_street_between_them_are_one_ground(self):
+        between = road((self.side + 9, -50), (self.side + 9, 100), (self.side + 9, 400))
+        found = green_space.grounds(self.halves(18), [], between)
         assert len(found.pieces) == 2
         assert hectares(found) == [24.0]  # the road is not counted as green
 
+    def test_a_path_from_one_to_the_other_makes_them_one_ground(self):
+        path = road((self.side - 30, 100), (self.side + 40, 100))
+        assert hectares(green_space.grounds(self.halves(18), [], path)) == [24.0]
+
+    def test_pieces_with_a_railway_between_them_are_two_grounds(self):
+        # Each has a path, but the way round to the other is far longer than a minute.
+        s = self.side
+        round_it = road((s - 30, 100), (s - 30, -300), (s + 50, -300), (s + 50, 100))
+        assert hectares(green_space.grounds(self.halves(18), [], round_it)) == [12.0]
+        assert hectares(green_space.grounds(self.halves(18), [], NOWHERE)) == [12.0]
+
     def test_pieces_further_apart_are_two_grounds(self):
-        side = (12 * HECTARE) ** 0.5
-        found = green_space.grounds([square(0, 0, 12), square(side + 60, 0, 12)], [])
+        path = road((self.side - 5, 100), (self.side + 65, 100))
+        found = green_space.grounds(self.halves(60), [], path)
         assert hectares(found) == [12.0] and len(found.pieces) == 2
 
     def test_a_closed_part_is_taken_out(self):
         # A 5 ha golf course at the far end of a 21 ha park.
         park, golf = box(0, 0, 300, 700), box(0, 0, 300, 500 / 3)
-        assert hectares(green_space.grounds([park], [golf])) == [16.0]
+        assert hectares(green_space.grounds([park], [golf], NOWHERE)) == [16.0]
 
     def test_no_green_space_gives_no_ground(self):
-        assert len(green_space.grounds([], []).pieces) == 0
+        assert len(green_space.grounds([], [], NOWHERE).pieces) == 0
 
 
 SOHO = h3.latlng_to_cell(51.5136, -0.1337, 9)
@@ -73,7 +100,7 @@ class TestMinutes:
     def test_the_walk_ends_where_the_path_enters_the_ground(self):
         park = box(X + 300, Y - 100, X + 700, Y + 100)  # 8 ha
         walks = green_space.minutes(
-            street(), green_space.grounds([park], []), NO_GATES, [SOHO], at_least=2
+            street(), green_space.grounds([park], [], street()), NO_GATES, [SOHO], at_least=2
         )
         # The first node inside is at 320 m, not the boundary's nearest point.
         assert walks.tolist()[0] == pytest.approx(320 / SPEED, abs=0.01)
@@ -82,7 +109,11 @@ class TestMinutes:
         beside = box(X + 300, Y - 2, X + 700, Y + 300)  # its edge lies on the street
         inside = box(X + 1000, Y - 100, X + 1400, Y + 100)
         walks = green_space.minutes(
-            street(), green_space.grounds([beside, inside], []), NO_GATES, [SOHO], at_least=2
+            street(),
+            green_space.grounds([beside, inside], [], street()),
+            NO_GATES,
+            [SOHO],
+            at_least=2,
         )
         assert walks.tolist()[0] == pytest.approx(1040 / SPEED, abs=0.01)
 
@@ -90,21 +121,21 @@ class TestMinutes:
         beside = box(X + 300, Y + 8, X + 700, Y + 300)
         gates = np.array([[X + 480, Y + 10], [X, Y]])  # the second leads into no green space
         walks = green_space.minutes(
-            street(), green_space.grounds([beside], []), gates, [SOHO], at_least=2
+            street(), green_space.grounds([beside], [], street()), gates, [SOHO], at_least=2
         )
         assert walks.tolist()[0] == pytest.approx(490 / SPEED, abs=0.01)
 
     def test_a_ground_too_small_does_not_count(self):
         small = box(X + 100, Y - 100, X + 300, Y + 100)  # 4 ha
         large = box(X + 800, Y - 300, X + 1300, Y + 300)  # 30 ha
-        grounds = green_space.grounds([small, large], [])
+        grounds = green_space.grounds([small, large], [], street())
         near = green_space.minutes(street(), grounds, NO_GATES, [SOHO], at_least=2)
         far = green_space.minutes(street(), grounds, NO_GATES, [SOHO], at_least=20)
         assert near.tolist()[0] == pytest.approx(160 / SPEED, abs=0.01)
         assert far.tolist()[0] == pytest.approx(880 / SPEED, abs=0.01)
 
     def test_no_ground_of_the_size_gives_no_value(self):
-        grounds = green_space.grounds([box(X + 100, Y - 100, X + 300, Y + 100)], [])
+        grounds = green_space.grounds([box(X + 100, Y - 100, X + 300, Y + 100)], [], street())
         walks = green_space.minutes(street(), grounds, NO_GATES, [SOHO], at_least=20)
         assert np.isnan(walks.tolist()[0])
 
@@ -145,6 +176,9 @@ class TestTheFamily:
         monkeypatch.setattr(natural_england, "read_areas", lambda path: self.commons)
         monkeypatch.setattr(planning_data, "fetch", lambda data_dir, dataset: Path(dataset))
         monkeypatch.setattr(planning_data, "read_areas", lambda path, box: self.reserves)
+        monkeypatch.setattr(forestry_commission, "fetch", lambda data_dir, bounds: Path("fc"))
+        monkeypatch.setattr(forestry_commission, "read_woods", lambda path: np.array(self.woods))
+        self.woods = []
         self.sites = self.table([], function=[], name=[])
         self.osm = self.table([], kind=[], name=[], closed=[])
         self.commons, self.reserves = self.table([]), self.table([]).to_crs("EPSG:4326")
@@ -173,13 +207,15 @@ class TestTheFamily:
         near, far = self.walks(ctx)
         assert near == pytest.approx(2.0, abs=0.01) and far == pytest.approx(15.0, abs=0.01)
 
-    @pytest.mark.parametrize("source", ["osm", "commons", "reserves"])
+    @pytest.mark.parametrize("source", ["osm", "commons", "reserves", "woods"])
     def test_every_source_counts(self, ctx, source):
         shapes = [self.at(150, 25)]
         if source == "osm":
             self.osm = self.table(shapes, kind=["park"], name=["Olympic Park"], closed=[False])
         elif source == "commons":
             self.commons = self.table(shapes)
+        elif source == "woods":
+            self.woods = shapes
         else:
             self.reserves = self.table(shapes).to_crs("EPSG:4326")
         near, far = self.walks(ctx)
@@ -189,6 +225,14 @@ class TestTheFamily:
         kew = self.at(150, 25)
         self.sites = self.table([kew], function=["Public Park Or Garden"], name=["Kew"])
         self.osm = self.table([kew.buffer(1)], kind=["garden"], name=["Kew"], closed=[True])
+        assert self.walks(ctx) == (None, None)
+
+    def test_a_reserve_on_the_list_of_closed_grounds_does_not_count(self, ctx):
+        reserve = self.at(150, 27)
+        self.osm = self.table(
+            [reserve], kind=["nature_reserve"], name=["Ruxley Gravel Pits"], closed=[False]
+        )
+        self.woods = [reserve]
         assert self.walks(ctx) == (None, None)
 
     def test_a_golf_course_and_a_club_s_field_do_not_count(self, ctx):
@@ -311,6 +355,31 @@ def test_natural_england_s_commons_are_kept_in_their_own_folder(tmp_path, monkey
     natural_england.fetch(tmp_path, (0, 0, 1, 1))
     assert "CRoW_Act_2000_Section_15_Land" in asked["service"]
     assert asked["folder"] == "natural-england"
+
+
+def test_only_the_woods_open_to_the_public_are_asked_for(tmp_path, monkeypatch):
+    asked = {}
+
+    def fake(data_dir, name, service, field, bounds, **more):
+        asked.update(more, service=service)
+        return data_dir / "x"
+
+    monkeypatch.setattr(forestry_commission, "fetch_features", fake)
+    forestry_commission.fetch(tmp_path, (0, 0, 1, 1))
+    assert "Woods_For_All" in asked["service"] and asked["where"] == "access='public access'"
+    assert asked["folder"] == "forestry-commission"
+
+
+def test_a_strip_along_a_right_of_way_is_a_wood_only_inside_an_open_wood(tmp_path):
+    # An open wood that the dataset cuts in two along a path, and a private wood with a path.
+    parts = [box(0, 0, 190, 400), box(190, 0, 210, 400), box(210, 0, 400, 400)]
+    private = box(1000, 0, 1020, 900)
+    path = tmp_path / "woods.geojson"
+    gpd.GeoDataFrame(geometry=[*parts, private], crs="EPSG:27700").to_file(path, driver="GeoJSON")
+    woods = forestry_commission.read_woods(path)
+    assert len(woods) == 1
+    assert woods[0].area == pytest.approx(16 * HECTARE, rel=0.01)
+    assert not woods[0].intersects(private)
 
 
 def test_the_great_britain_file_is_downloaded_and_its_geopackage_unpacked(tmp_path, monkeypatch):

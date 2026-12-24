@@ -990,9 +990,8 @@ factors:
                   1 within 5 minutes: 400 m at 4.8 km/h. The London Plan 2021
                   (Table 8.1) asks for a local park of 2 ha within 400 m of
                   home, and Natural England's Accessible Greenspace Standard
-                  asks for 2 ha within 300 m in a straight line, which is about
-                  400 m along streets (spike S6: a walk is 1.33 times its
-                  straight line). 0 at 15 minutes: Natural England's standards
+                  asks for 2 ha within 300 m, a walk of 5 minutes at the slower
+                  pace of its user guide (2024). 0 at 15 minutes: Natural England's standards
                   put the focus on green space within a 15-minute walk, and the
                   People and Nature Survey finds that people who live further
                   than that have about 60% lower odds of visiting often.
@@ -1002,21 +1001,29 @@ factors:
                   The walking time along streets and paths, at 4.8 km/h, from the
                   hex cell's centre to the nearest place where a path enters the
                   green space, or to a gate that Ordnance Survey maps. No one
-                  source lists London's green spaces, so four are read together:
+                  source lists London's green spaces, so five are read together:
                   the public parks of OS Open Greenspace; the parks, nature
                   reserves, commons and village greens of OpenStreetMap; local
-                  nature reserves; and the commons with old rights of access,
-                  such as Epping Forest. A playing field or recreation ground
+                  nature reserves; the commons with old rights of access, such
+                  as Epping Forest; and the woods that the Forestry Commission
+                  records as open to the public. A wood that only a right of way
+                  crosses is not one of these. A playing field or recreation ground
                   counts where its name says that it is the public's, and not
                   where it names a club or a school, or has no name. Land that
                   OpenStreetMap marks as private or as charging a fee, such as
-                  Kew Gardens, and golf courses are taken out. Cemeteries,
-                  allotments and woods that are none of these are left out.
-                  Pieces that only a street parts (up to 20 m) are one green
-                  space, and its size is the land in all of them. Streets stop
+                  Kew Gardens, and golf courses are taken out, and so are three
+                  nature reserves that need a permit or a ticket though no map
+                  says so: Kempton, Ruxley Gravel Pits and the London Wetland
+                  Centre. Allotments are left out, and so are cemeteries, except
+                  one that is a local nature reserve, such as Nunhead. Two
+                  pieces up to 20 m apart are one green space where a walk of a
+                  minute along a street or path leads from one to the other,
+                  because a person crosses the street and walks on; a railway or
+                  a river with no bridge there keeps them apart. The size is the
+                  land in all the pieces. Streets stop
                   at London's border, so a park outside it is measured to its
                   mapped gates, the last part in a straight line.
-                datasets: &green-space-datasets [os-open-greenspace, openstreetmap, local-nature-reserves, crow-section-15-land]
+                datasets: &green-space-datasets [os-open-greenspace, openstreetmap, local-nature-reserves, crow-section-15-land, woods-for-all]
               - id: large-park-walk
                 name: Walk to a large park
                 description: Walking minutes to the nearest park, common or forest of at least 20 hectares, a little less than Clissold Park.
@@ -1024,15 +1031,16 @@ factors:
                 status: built
                 unit: minutes on foot
                 preference_type: fixed
-                curve: {shape: ramp, t0: 30, t1: 5}
+                curve: {shape: ramp, t0: 35, t1: 5}
                 curve_reason: >-
                   20 ha is the size of a district park in the London Plan 2021
                   (Table 8.1), wanted within 1.2 km of home, and of Natural
                   England's "wider neighbourhood" green space, wanted within
                   2 km. 1 within 5 minutes, as for any green space: what is
-                  close is used most. 0 at 30 minutes: 2 km at Natural
-                  England's 15 minutes a kilometre. The London Plan's 1.2 km,
-                  15 minutes, scores 0.6. People go further for a large park: in
+                  close is used most. 0 at 35 minutes: the time that the user
+                  guide of Natural England's standard (2024) gives for its 2 km,
+                  at 60 m a minute. The London Plan's 1.2 km, 15 minutes at the
+                  80 m a minute used here, scores 0.67. People go further for a large park: in
                   Perth, adults with a larger attractive park within 1.6 km were
                   more likely to walk 150 minutes a week, while a shorter
                   distance only went with walking at all (Sugiyama and others,

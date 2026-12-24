@@ -2,17 +2,24 @@
 `large-park-walk`).
 
 No one source lists London's green spaces. OS Open Greenspace leaves out Epping Forest, Walthamstow
-Wetlands, Highgate Wood and most of the Olympic Park, so the sources are read together, as Natural
+Wetlands, Highgate Wood and most of the Olympic Park, and no map of parks says which woods let the
+public in, so the sources are read together, as Natural
 England does for its own standard. See the indicators' methods in the catalogue.
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import Any
 
 import geopandas as gpd
 import numpy as np
 
-from atlas.datasets.countries.gb import natural_england, os_open_greenspace, planning_data
+from atlas.datasets.cities.london.closed_grounds import CLOSED_GROUNDS
+from atlas.datasets.countries.gb import (
+    forestry_commission,
+    natural_england,
+    os_open_greenspace,
+    planning_data,
+)
 from atlas.datasets.world import openstreetmap
 from atlas.families import Context, Family
 from atlas.indicators import green_space
@@ -32,7 +39,7 @@ def _named_public(table: gpd.GeoDataFrame) -> np.ndarray:
     return np.array([green_space.is_public_ground(n) for n in table["name"]], dtype=bool)
 
 
-def _one_of(table: gpd.GeoDataFrame, column: str, values: Sequence[str]) -> np.ndarray:
+def _one_of(table: gpd.GeoDataFrame, column: str, values: Collection[str]) -> np.ndarray:
     return np.array([v in values for v in table[column]], dtype=bool)
 
 
@@ -41,7 +48,7 @@ def _grounds(ctx: Context) -> green_space.Grounds:
     sites = os_open_greenspace.read_sites(os_open_greenspace.fetch(ctx.data_dir), bounds)
     parks = _one_of(sites, "function", [os_open_greenspace.PARK]) | _named_public(sites)
     areas = openstreetmap.read_green_areas(openstreetmap.fetch(ctx.data_dir, ctx.region_id))
-    closed = np.array(list(areas["closed"]), dtype=bool)
+    closed = np.array(list(areas["closed"]), dtype=bool) | _one_of(areas, "name", CLOSED_GROUNDS)
     of_kind = _one_of(areas, "kind", OPEN_KINDS)
     field = _one_of(areas, "kind", [SPORTS_KIND]) & _named_public(areas)
     commons = natural_england.read_areas(natural_england.fetch(ctx.data_dir, bounds))
@@ -49,14 +56,17 @@ def _grounds(ctx: Context) -> green_space.Grounds:
         planning_data.fetch(ctx.data_dir, "local-nature-reserve"),
         lonlat_box(ctx.cells, margin=0.05),
     ).to_crs("EPSG:27700")
+    woods = forestry_commission.read_woods(forestry_commission.fetch(ctx.data_dir, bounds))
     return green_space.grounds(
         [
             *np.asarray(sites.geometry)[parks],
             *np.asarray(areas.geometry)[(of_kind | field) & ~closed],
             *commons.geometry,
             *reserves.geometry,
+            *woods,
         ],
         list(np.asarray(areas.geometry)[closed]),
+        ctx.network,
     )
 
 

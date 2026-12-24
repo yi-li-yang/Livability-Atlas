@@ -87,3 +87,12 @@ def test_a_service_that_answers_with_an_error_is_named_and_leaves_no_file(tmp_pa
     with pytest.raises(ValueError, match="https://example/query.*Token Required"):
         arcgis.fetch_features(tmp_path, "msoa", "https://example/query", "CODE", BOUNDS)
     assert not list((tmp_path / "raw" / "census").glob("*"))
+
+
+def test_it_can_ask_for_some_of_the_areas_with_rounded_coordinates(tmp_path, monkeypatch):
+    asked = serve(monkeypatch, [{"features": []}, {"features": []}])
+    url = "https://example/query"
+    arcgis.fetch_features(tmp_path, "all", url, "CODE", BOUNDS)
+    arcgis.fetch_features(tmp_path, "open", url, "CODE", BOUNDS, where="access='open'", decimals=1)
+    assert asked[0]["where"] == "1=1" and "geometryPrecision" not in asked[0]
+    assert asked[1]["where"] == "access='open'" and asked[1]["geometryPrecision"] == 1
