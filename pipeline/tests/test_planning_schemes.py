@@ -3,17 +3,25 @@ from datetime import date
 
 import pandas as pd
 import pytest
+from shapely.geometry import box
 
 from atlas.datasets.cities.london import planning_schemes
 from atlas.datasets.cities.london.planning_schemes import (
+    condensed,
     day,
     hectares,
     kind_of,
+    listed_twice,
+    old_records,
+    outline_of,
+    parts_of,
     place_name,
     reference_key,
     references,
     scheme,
+    speaks_of_homes,
     state_of,
+    stated,
     storeys,
 )
 
@@ -21,9 +29,22 @@ TODAY = date(2026, 12, 23)
 PLACES = pd.DataFrame({"Easting": [531000], "Northing": [181000]}, index=pd.Index(["E11AA"]))
 
 
+def units(n: int, unit_type: str | None = "Flat, Apartment or Maisonette", **said) -> dict:
+    return {"change_type": "Gain", "unit_type": unit_type, "units": n, **said}
+
+
+def drawn(a: float, b: float, c: float, d: float) -> dict:
+    """A box as a record draws it."""
+    rings = [[list(p) for p in box(a, b, c, d).exterior.coords]]
+    return {"geometries": [{"type": "polygon", "coordinates": rings}]}
+
+
 def record(**changes) -> dict:
+    homes = changes.pop("homes", 40)
     details = {
-        "residential_details": {"total_no_proposed_residential_units": changes.pop("homes", 40)},
+        "residential_details": {
+            "residential_units": changes.pop("units", [units(homes)] if homes else [])
+        },
         "total_gia_gained": changes.pop("gained", None),
         "total_gia_lost": changes.pop("lost", None),
         "building_details": [{"no_storeys": n} for n in changes.pop("storeys", [])],
@@ -207,3 +228,163 @@ def test_the_day_of_the_records_is_read_from_them(tmp_path):
 def test_two_spellings_of_one_reference_have_one_key():
     assert reference_key("DC/13/83358") == reference_key("dc13/083358") == "DC.13.83358"
     assert reference_key("24/1/FUL") != reference_key("2/41/FUL")
+
+
+class TestPlace:
+    LAND = drawn(530000, 180000, 530100, 180050)
+
+    def test_a_scheme_without_a_point_lies_in_the_middle_of_the_land_it_draws(self):
+        found = read(centroid_easting=None, polygon=self.LAND, postcode="E1 1AA")
+        assert found is not None and (found.x, found.y) == (530050, 180025)
+        assert found.outline is not None and found.outline.area == 5000
+
+    def test_an_edge_that_is_not_the_sites_size_is_not_believed(self):
+        found = read(polygon=self.LAND, area=79)
+        assert found is not None and found.outline is None and found.area == 79
+
+    def test_what_draws_no_land_in_london_has_no_edge(self):
+        assert outline_of(None) is None
+        assert outline_of({"geometries": []}) is None
+        assert outline_of(drawn(0, 0, 100, 100)) is None
+
+
+class TestParts:
+    def test_a_kitchen_is_no_home(self):
+        # As Beckton Riverside is recorded: 2,888 flats, and a communal space beside each.
+        found = read(homes=0, units=[units(2888), units(2888, "Communal Space")])
+        assert found is not None and found.homes == 2888
+
+    def test_a_kitchen_alone_is_a_home_of_the_wrong_type(self):
+        assert parts_of([units(12, "Communal Space")], "12 flats") == {"home": 12}
+
+    def test_rooms_are_apart_from_homes(self):
+        found = read(
+            units=[
+                units(243),
+                units(1000, "Student Accommodation"),
+                units(300, "Cluster Flat"),
+                units(74, "Co Living Unit"),
+                units(9, change_type="Loss"),
+            ]
+        )
+        assert found is not None
+        assert (found.homes, found.student_rooms, found.shared_rooms) == (1617, 1300, 74)
+
+    def test_a_unit_without_a_type_is_what_the_description_says(self):
+        unknown = [units(50, "Other"), units(10, None)]
+        assert parts_of(unknown, "Outline for 60 homes") == {"home": 60}
+        assert parts_of(unknown, "Purpose-built student accommodation") == {"student": 60}
+        assert parts_of(unknown, "A co-living scheme") == {"shared": 60}
+        assert parts_of(unknown, "60 homes and some student accommodation") == {"home": 60}
+        both = [units(20), *unknown]
+        assert parts_of(both, "20 homes and student rooms") == {"home": 20, "student": 60}
+
+    def test_a_record_that_lists_each_home_twice_is_halved(self):
+        found = read(homes=248, description="Demolition and erection of 124 dwellings")
+        assert found is not None and found.homes == 124
+        assert not listed_twice(24, "Two blocks of 12 flats")
+        assert not listed_twice(248, "Phase 1 of 124 homes, of 248 dwellings in all")
+
+    def test_a_scheme_whose_every_home_is_finished_is_finished(self):
+        done = units(30, actual_completion_date="01/05/2025")
+        found = read(status="Commenced", units=[done, units(10)])
+        assert found is not None and (found.state, found.finished) == ("started", 30)
+        found = read(status="Commenced", units=[done])
+        assert found is not None and (found.state, found.completed) == (
+            "completed",
+            date(2025, 5, 1),
+        )
+
+    def test_equal_units_are_kept_once_with_their_number(self):
+        flat = {"change_type": "Gain", "unit_type": "House", "actual_completion_date": None}
+        kept = condensed(
+            {"application_details": {"residential_details": {"residential_units": [flat] * 3}}}
+        )
+        assert kept["application_details"]["residential_details"]["residential_units"] == [
+            {"change_type": "Gain", "unit_type": "House", "units": 3}
+        ]
+
+
+@pytest.mark.parametrize(
+    ("description", "speaks"),
+    [
+        ("Outline application for residential development and shops", True),
+        ("A building of purpose-built student accommodation", True),
+        ("Demolition of two dwellings and erection of a warehouse", False),
+        ("Erection of warehouses", False),
+        ("Demolition of existing flats and erection of new homes", True),
+    ],
+)
+def test_whether_a_scheme_speaks_of_new_homes(description, speaks):
+    assert speaks_of_homes(description) is speaks
+
+
+class TestHomesWithoutANumber:
+    ESTATE = "Demolition of offices and erection of a residential development with shops"
+
+    def test_the_number_that_the_description_gives_is_taken(self):
+        said = "Redevelopment to accommodate 15 storeys with 233 residential units and shops"
+        found = read(homes=0, gained=9000, description=said)
+        assert found is not None and (found.homes, found.unrecorded) == (233, False)
+        rooms = "Erection of a building of 650 purpose built student bed spaces and shops"
+        found = read(homes=0, gained=9000, description=rooms)
+        assert found is not None and (found.homes, found.student_rooms) == (650, 650)
+
+    def test_two_numbers_are_not_chosen_between(self):
+        assert stated("Phase 1 of 117 homes, in a masterplan of 850 homes") is None
+        assert stated("Demolition of 40 flats and erection of 90 homes") == {"home": 90}
+
+    def test_with_no_number_anywhere_it_is_not_recorded(self):
+        found = read(homes=0, gained=9000, description=self.ESTATE)
+        assert found is not None and found.homes == 0 and found.unrecorded
+        found = read(homes=0, gained=9000, description="Erection of a school")
+        assert found is not None and not found.unrecorded
+
+    def test_one_home_on_a_whole_estate_is_no_number(self):
+        found = read(homes=1, gained=185_000, description=self.ESTATE)
+        assert found is not None and found.homes == 0 and found.unrecorded
+
+    def test_the_details_of_a_permission_do_not_give_its_number(self):
+        said = "Approval of details of phase 2 of a development of 850 homes, with shops"
+        found = read(homes=0, gained=9000, description=said)
+        assert found is not None and found.homes == 0 and found.unrecorded
+
+
+def test_a_private_house_is_left_out_however_large():
+    said = "Demolition of the existing dwelling and erection of a dwelling with a basement"
+    assert read(homes=1, gained=1400, description=said) is None
+    assert read(homes=0, gained=1400, description=said) is None
+    flat = "Erection of a place of worship with one ancillary flat"
+    assert read(homes=1, gained=1400, description=flat) is not None
+
+
+@pytest.mark.parametrize(
+    ("text", "keys"),
+    [
+        ("following outline approval P0761.20", {"P.761.20"}),  # Havering
+        ("details of permission 202512", {"202512"}),  # Waltham Forest
+        ("at 12.50 m, or 1,000.25 m²", set()),
+    ],
+)
+def test_references_of_each_councils_own_form(text, keys):
+    assert references(text) == keys
+
+
+@pytest.mark.parametrize(
+    ("description", "kind"),
+    [
+        ("Approval of details of phase 2, 935 homes, under 17/01307/OUT", "detail"),
+        ("Submission of reserved matters for plot 4", "detail"),
+        ("Application to vary conditions 2 and 5 of 20/00001/FUL", "variation"),
+        ("Variation of the approved drawings", "variation"),
+        ("Erection of 40 homes. " + "x " * 90 + "variation of conditions", "permission"),
+    ],
+)
+def test_details_and_variations_that_are_typed_as_a_permission(description, kind):
+    assert kind_of("Full planning permission", description) == kind
+
+
+def test_a_borough_with_nothing_new_in_half_a_year_has_old_records():
+    new, old = read(valid_date="01/11/2026", decision_date=None), read(lpa_name="Bromley")
+    assert new is not None and old is not None
+    assert old_records([new, old], TODAY) == {"Bromley": date(2024, 2, 1)}
