@@ -443,6 +443,44 @@ def test_an_estates_old_homes_do_not_fill_its_newest_permission():
     assert found.left == 280
 
 
+def test_an_older_permissions_finished_plots_do_not_fill_a_new_one():
+    # As Springfield Hospital: 505 homes of its older phases stand, and 449 more were agreed.
+    land = box(530000, 180000, 530200, 180200)
+    old = named("14/00001/OUT")
+    new = scheme(
+        "24/00001/FUL", state="started", homes=449, decided=date(2024, 11, 19), names=old, area=4
+    )
+    phase = scheme(
+        "20/00002/REM",
+        kind="detail",
+        state="completed",
+        homes=505,
+        finished=505,
+        decided=date(2020, 10, 23),
+        completed=date(2024, 3, 31),
+        names=old,
+        area=4,
+    )
+    assert only([replace(new, outline=land), replace(phase, outline=land)]).left == 449
+    # A plot agreed after it, or one that names it, is a part of it.
+    later = replace(phase, homes=300, finished=300, decided=date(2025, 1, 1))
+    assert only([new, later]).left == 149
+    by_name = replace(phase, homes=300, finished=300, names=named("24/00001/FUL"))
+    assert only([new, by_name]).left == 149
+    # One still being built on land of its own is a site of its own.
+    beside = replace(
+        phase,
+        state="started",
+        homes=253,
+        finished=119,
+        completed=None,
+        x=530300.0,
+        outline=box(530300, 180000, 530400, 180100),
+    )
+    found = sites([replace(new, outline=land), beside], NONE, TODAY)
+    assert sorted((s.homes, s.left) for s in found) == [(253, 134), (449, 449)]
+
+
 def test_homes_that_the_record_says_are_finished_are_taken_off():
     assert only([scheme(state="started", finished=60)]).left == 40
 
@@ -476,6 +514,23 @@ def test_a_permission_that_ran_out_in_the_last_year_is_not_dropped_in_silence():
     # What waits for a decision there now says more.
     new = scheme("26/00009/FUL", state="waiting", decided=None, received=date(2026, 5, 1))
     assert only([late, new]).stage == "waiting"
+
+
+def test_a_newer_plan_for_land_with_permission_is_listed_as_waiting():
+    # As 5 St George's House: 532 homes are asked for where 120 have permission.
+    now = scheme(homes=120)
+    asked = scheme(
+        "26/01099/FUL", state="waiting", homes=532, decided=None, received=date(2026, 5, 1)
+    )
+    found = sites([now, asked], NONE, TODAY)
+    assert [(s.stage, s.homes) for s in found] == [("permission", 120), ("waiting", 532)]
+    # The same homes asked for again, an older plan, or the details of a permission say no more.
+    for other in (
+        replace(asked, homes=120),
+        replace(asked, received=date(2024, 1, 1)),
+        replace(asked, kind="detail"),
+    ):
+        assert only([now, other]).stage == "permission"
 
 
 def test_a_building_that_opened_unreported_gives_way_to_the_next_one_there():

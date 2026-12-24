@@ -403,6 +403,16 @@ def _live(members: Sequence[Scheme]) -> list[Scheme]:
     return live
 
 
+def _is_part(plot: Scheme, whole: Scheme) -> bool:
+    """Whether a plot's homes are among those of the permission that says most of its site. A
+    permission that stands by itself has the plots agreed after it or that name it. The others are
+    of an older permission, and stand beside its homes: Springfield Hospital's finished phases do
+    not fill the 449 homes agreed there in 2024."""
+    if whole.kind != "permission" or reference_key(whole.ref) in plot.names:
+        return True
+    return plot.decided is not None and (whole.decided is None or plot.decided >= whole.decided)
+
+
 def _candidates(members: list[Scheme]) -> list[_Candidate]:
     """What the schemes of one land come to: the site that is still to be built, if any, and apart
     from it the permissions that are finished, so that their homes' certificates stay theirs."""
@@ -423,13 +433,17 @@ def _candidates(members: list[Scheme]) -> list[_Candidate]:
         and s.decided is not None
         and any(p.decided is not None and p.decided >= s.decided for p in plots)
     ]
+    main = _main([*live, *outlines])
+    beside = [p for p in plots if not _is_part(p, main) and _apart(p, main)]
+    if beside:  # another permission's plots, on land of their own
+        rest = [s for s in members if s not in beside]
+        return [*_candidates(rest), *_candidates(beside)]
     whole = max((s.homes for s in [*live, *outlines] if s.kind != "detail"), default=0)
-    finished = [s for s in done if s.kind == "detail"]
+    finished = [s for s in done if s.kind == "detail" and _is_part(s, main)]
     if not plots and _plots(finished) > whole:
         finished = []  # the plots of another permission, which is not here
     apart = [s for s in done if s not in outlines and s not in finished]
     here = [s for s in members if s not in apart]
-    main = _main([*live, *outlines])
     if main.kind == "permission" and main not in outlines:
         first = main.decided  # what was built here before is another building
     else:
@@ -448,7 +462,10 @@ def _candidates(members: list[Scheme]) -> list[_Candidate]:
         live=live,
         outlines=outlines,
         homes=_total([*live, *outlines, *finished]),
-        finished=max(main.finished, _plots(finished) + sum(p.finished for p in _distinct(plots))),
+        finished=max(
+            main.finished,
+            _plots(finished) + sum(p.finished for p in _distinct(plots) if _is_part(p, main)),
+        ),
         first=first,
         main=main,
     )
@@ -609,6 +626,18 @@ def _waiting(members: Sequence[Scheme], today: date) -> Site | None:
     return _made(_main(open_), open_, "waiting", homes, homes)
 
 
+def _asked_since(site: Site, members: Sequence[Scheme], today: date) -> Site | None:
+    """The newer application of another size for land that has a permission already, as where 532
+    homes are asked for in place of 120. It is listed beside the permission, and waits."""
+    asked = _waiting([s for s in members if s.kind == "permission"], today)
+    if site.stage not in ("building", "permission") or asked is None:
+        return None
+    new, old = asked.homes + asked.rooms, site.homes + site.rooms
+    newer = asked.since is not None and site.since is not None and asked.since > site.since
+    same = min(new, old) >= SAME_PLOT * max(new, old)
+    return asked if newer and new >= MINIMUM_HOMES and not same else None
+
+
 def _lapsed(live: Sequence[Scheme], today: date) -> Site | None:
     """The permission that ran out in the last year, though its council still records it as
     approved: it may have been started and not reported, or be renewed."""
@@ -685,5 +714,11 @@ def sites(schemes: Sequence[Scheme], certificates: pd.DataFrame, today: date) ->
     joined = [placed for members in group(ordered) if (placed := _with_places(members))]
     candidates = [c for members in joined for c in _candidates(members)]
     certify(candidates, certificates)
-    found = [site for c in candidates if (site := _site(_up_to_date(c, today), today)) is not None]
-    return sorted(found, key=lambda s: s.id)
+    found: dict[str, Site] = {}
+    for c in candidates:
+        site = _site(_up_to_date(c, today), today)
+        if site is not None:
+            found[site.id] = site
+            if (asked := _asked_since(site, c.members, today)) is not None:
+                found.setdefault(asked.id, asked)
+    return [found[k] for k in sorted(found)]

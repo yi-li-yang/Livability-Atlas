@@ -26,7 +26,7 @@ export function PlannedNearby({
   radius: number;
   /** The day the planning records were taken, as 2026-12-23. */
   asOf: string;
-  /** Where the hex cell's council has old records: its name, and the month they end (2025-07). */
+  /** The council near with old records: its name, and the month they end (2025-07). */
   old?: { council: string; until: string };
 }) {
   const [all, setAll] = useState(false);
@@ -38,7 +38,7 @@ export function PlannedNearby({
       {old && (
         <p className="mt-1 text-xs font-medium">
           {old.council}'s records of larger sites end in {monthText(old.until)}.
-          Newer sites are missing here, so homes to come are not counted.
+          Newer sites there are missing here, so homes to come are not counted.
         </p>
       )}
       {near.length === 0 ? (
@@ -81,7 +81,8 @@ export function PlannedNearby({
         Sites of 10 or more homes or 1,000 m², within {radius} m, from the
         councils' planning records of {dayText(asOf)}. Permission does not mean
         that it will be built, building may have paused, and some councils
-        report late.
+        report late. A plan that waits for a decision may be for land that has
+        permission for another.
       </p>
     </section>
   );

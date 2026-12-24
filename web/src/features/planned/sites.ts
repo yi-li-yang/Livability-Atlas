@@ -1,5 +1,6 @@
+import { gridDisk } from "h3-js";
 import { parquetReadObjects } from "hyparquet";
-import type { Bundle, Fetcher } from "../../data/bundle";
+import { type Bundle, type Fetcher, neighbourhoodAt } from "../../data/bundle";
 
 /**
  * How far a site has come: being built, with permission and not started, asked for, or with a
@@ -68,6 +69,30 @@ export async function loadSites(
 /** The sites the map draws: a permission that ran out is only told of in a hex cell's reasons. */
 export const drawn = (sites: readonly PlannedSite[]): readonly PlannedSite[] =>
   sites.filter((site) => site.stage !== "lapsed");
+
+/**
+ * The council whose records of larger sites are old and that a hex cell's 500 m reach into, and the
+ * month those end: the cell's own, or else one within two hex cells (about 600 m).
+ */
+export function oldRecordsNear(
+  bundle: Bundle,
+  index: number,
+): { council: string; until: string } | undefined {
+  const old = bundle.manifest.planned_sites?.old_records ?? {};
+  if (!Object.keys(old).length) return undefined;
+  // The pipeline measures to the boundary, and leaves out the total of the cells that it reaches.
+  const total = bundle.columns.planned_homes?.[index];
+  if (total !== null && total !== undefined) return undefined;
+  const near = new Set(gridDisk(bundle.cells[index], 2));
+  const councils = [
+    neighbourhoodAt(bundle, index)?.area,
+    ...bundle.cells.map((cell, i) =>
+      near.has(cell) ? neighbourhoodAt(bundle, i)?.area : undefined,
+    ),
+  ];
+  const council = councils.find((name) => name && old[name]);
+  return council ? { council, until: old[council] } : undefined;
+}
 
 const METRES_A_DEGREE = 111_320;
 

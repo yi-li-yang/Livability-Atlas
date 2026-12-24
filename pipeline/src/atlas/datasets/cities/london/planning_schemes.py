@@ -182,7 +182,8 @@ _VARIES = re.compile(
     r"(conditions?|drawings|plans|permission)|deed of variation"
 )
 _DETAILS_OF = re.compile(
-    r"approval of (the )?details|(submission|approval) of (all |the )?(reserved matters|details)"
+    r"approval of (the )?details|(approve )?details of (the )?conditions?\b"
+    r"|(submission|approval) of (all |the )?(reserved matters|details)"
     r"|details (submitted|reserved|pursuant)|reserved matters (application|approval)"
 )
 
@@ -419,44 +420,52 @@ PARTS: dict[str, Part] = {
     "co living unit": "shared",
     "hmo": "shared",
 }
-# Of these types only the description can say what they are.
-UNTYPED = {"", "other"}
+# Of these only the description can say what they are: units of another type, and of no type.
+OTHER, UNTYPED = "other", ""
 _STUDENTS = re.compile(r"student|\bpbsa\b", re.I)
 _SHARED = re.compile(r"co-?\s?living|shared[- ]living|\bhmo\b|multiple occupation", re.I)
+# Serviced and short-stay flats are a hotel.
 _HOME_WORDS = (
-    r"\b(?:dwelling(?:house)?s?|(?<!serviced )(?:flat|apartment)s?(?![- ](?:roof|hotel))"
-    r"|maisonettes?|houses|homes|c3"
+    r"\b(?:dwelling(?:house)?s?"
+    r"|(?<!serviced )(?<!short[- ]stay )(?:flat|apartment)s?(?![- ](?:roof|hotel))"
+    r"|maisonettes?|(?<!public )houses|homes|c3"
     r"|residential (?:units?|accommodation|development|floorspace|uses|buildings|blocks))\b"
 )
 _HOMES = re.compile(_HOME_WORDS, re.I)
 # Homes that are there already: "demolition of two dwellings", "change of use from flats".
 _OLD_HOMES = re.compile(
-    r"\b(?:demoli\w*|existing|removal of|change of use (?:of|from)|conversion of|adjoining)\b"
+    r"\b(?:existing (?:\w+ ){1,4}\(comprising|demoli\w*|existing|retain\w*|removal of"
+    r"|change of use (?:of|from)|conversion of|adjoining)\b"
     r"(?:(?!\band\b|\bto\b|erect|construct|redevelop|provi|compris)[^.;]){0,60}?"
-    rf"{_HOME_WORDS}",
+    rf"{_HOME_WORDS}(?:\s*\((?:use )?class(?:es)? c\d[^)]*\))?",
     re.I,
 )
 
 
 def parts_of(units: Iterable[dict[str, Any]], description: str) -> Counter[Part]:
-    """How many homes, rooms and communal spaces a scheme adds."""
+    """How many homes, rooms and communal spaces a scheme adds. A unit without a type is a home,
+    unless the description speaks of rooms and of no home. One of another type than the homes beside
+    it is the room that the description speaks of."""
     found: Counter[Part] = Counter()
-    untyped = 0
+    unsaid: Counter[str] = Counter()
     for unit in units:
         if (unit.get("change_type") or "").strip().lower() != "gain":
             continue
         said = (unit.get("unit_type") or "").strip().lower()
-        if said in UNTYPED:
-            untyped += unit["units"]
+        if said in (OTHER, UNTYPED):
+            unsaid[said] += unit["units"]
         else:
             found[PARTS.get(said, "home")] += unit["units"]
-    if untyped:
-        # Homes, unless the description speaks of rooms and the homes it speaks of are typed.
-        rooms = found["home"] > 0 or not _HOMES.search(description)
-        students, shared = _STUDENTS.search(description), _SHARED.search(description)
-        found["student" if rooms and students else "shared" if rooms and shared else "home"] += (
-            untyped
-        )
+    room: Part = (
+        "student"
+        if _STUDENTS.search(description)
+        else "shared"
+        if _SHARED.search(description)
+        else "home"
+    )
+    only_rooms, typed = not _HOMES.search(description), found["home"] > 0
+    for said, n in unsaid.items():
+        found[room if only_rooms or (said == OTHER and typed) else "home"] += n
     if found.total() == found["communal"]:
         # Nobody builds a communal space alone, so here the type is wrong and not the number.
         found = Counter({"home": found["communal"]})
@@ -480,23 +489,51 @@ def listed_twice(homes: int, description: str) -> bool:
 
 _STATED = re.compile(
     r"(?<![\d.,/])(\d{1,2},\d{3}|\d{2,5})(?:\s*(?:no\.?|x))?\s+"
-    r"(?:\(?(?!commercial|industrial|retail|office|employment|light|sq|m2|storey|\d)[a-z0-9.,()/\-]+\)?\s+){0,4}?"
+    r"(?:(?!\(?(?:commercial|industrial|retail|office|employment|light|sq|m2|storey"
+    r"|serviced|short[- ]stay|hotel|public|street|road|lane|avenue|\d))"
+    r"\(?[a-z0-9.,()/\-]+\)?\s+){0,4}?"
     r"(?:homes|dwellings|dwellinghouses|residential units|flats|apartments|houses|bed ?spaces"
     r"|(?:student|co-living|hmo) (?:rooms|beds|units))\b",
     re.I,
 )
 
 
+def _numbers(description: str) -> dict[Part, set[int]]:
+    """Every number of new homes, and of rooms, that a description gives."""
+    found: dict[Part, set[int]] = {}
+    for m in _STATED.finditer(_OLD_HOMES.sub(" ", description)):
+        students = _STUDENTS.search(m[0]) or re.search(r"bed ?spaces", m[0], re.I)
+        part: Part = "student" if students else "shared" if _SHARED.search(m[0]) else "home"
+        found.setdefault(part, set()).add(int(m[1].replace(",", "")))
+    return found
+
+
 def stated(description: str) -> Counter[Part] | None:
-    """The new homes or rooms that a description counts, where it gives one number of them: 91 of
+    """The new homes and rooms that a description counts, where it gives one number of each: 91 of
     100 records that hold a number of their own hold that one, give or take 5%."""
-    found = {m[1]: m[0] for m in _STATED.finditer(_OLD_HOMES.sub(" ", description))}
-    if len(found) != 1:
+    found = _numbers(description)
+    if not found or any(len(numbers) > 1 for numbers in found.values()):
         return None
-    ((number, phrase),) = found.items()
-    students = _STUDENTS.search(phrase) or re.search(r"bed ?spaces", phrase, re.I)
-    part: Part = "student" if students else "shared" if _SHARED.search(phrase) else "home"
-    return Counter({part: int(number.replace(",", ""))})
+    return Counter({part: min(numbers) for part, numbers in found.items()})
+
+
+# Works to homes that stand: "replacement of windows to a block of 44 flats".
+_REPAIRS = re.compile(
+    r"^\W*(?:the )?(?:proposed )?(?:replace|install|refurbish|retrofit|fabric|remov|clean|repair)",
+    re.I,
+)
+
+
+def says_it_is_large(record: dict[str, Any]) -> bool:
+    """Whether a record's description alone tells of a larger scheme: a permission to build 10 or
+    more homes, whose record may hold neither their number nor any floorspace."""
+    text = record.get("description") or ""
+    return (
+        kind_of(record.get("application_type_full"), text) == "permission"
+        and not _REPAIRS.search(text)
+        and bool(_BUILDING.search(text) or re.search(r"change of use|conversion", text, re.I))
+        and any(max(numbers) >= MINIMUM_HOMES for numbers in _numbers(text).values())
+    )
 
 
 # Square metres: more than one new home gains. A record of a whole estate often says "1".
@@ -568,16 +605,19 @@ def scheme(record: dict[str, Any], places: pd.DataFrame, latest: date) -> Scheme
         parts = Counter({part: n // 2 for part, n in parts.items()})
         homes, finished = homes // 2, finished // 2
     space = _floorspace(details, text)
-    small = 1 <= homes <= 2 or (homes == 0 and space < ONE_HOME and speaks_of_homes(text))
-    if small and not _OTHER_USES.search(text) and not stated(text):
+    of_homes = speaks_of_homes(text) or _HOMES.search(text)
+    small = 1 <= homes <= 2 or (homes == 0 and space < ONE_HOME and of_homes)
+    if small and not _OTHER_USES.search(text) and not _numbers(text):
         return None  # a large private house, which is nobody else's business
     kind = kind_of(record.get("application_type_full"), text)
     unrecorded = speaks_of_homes(text) and (homes == 0 or (homes == 1 and space >= ONE_HOME))
     if unrecorded:
-        said = stated(text) if kind == "permission" else None
+        told = space >= MINIMUM_FLOORSPACE or says_it_is_large(record)
+        said = stated(text) if kind == "permission" and told else None
         parts = said or Counter()
         homes, finished, unrecorded = parts.total(), 0, said is None
-    if homes < MINIMUM_HOMES and space < MINIMUM_FLOORSPACE:
+    large = homes >= MINIMUM_HOMES or space >= MINIMUM_FLOORSPACE
+    if not large and not (unrecorded and says_it_is_large(record)):
         return None
     postcode = _postcode(record)
     land = outline_of(record.get("polygon"))
@@ -639,37 +679,60 @@ def scheme(record: dict[str, Any], places: pd.DataFrame, latest: date) -> Scheme
     )
 
 
-def _query() -> dict[str, Any]:
+def queries() -> list[dict[str, Any]]:
+    """What the Datahub is asked for: the applications whose record holds 10 homes or 1,000 m², and
+    the full and outline applications that hold neither and speak of homes. Of the second kind only
+    those that `says_it_is_large` are kept. Edgware's town centre, 3,365 homes, was one."""
+
     def since(field: str, first: date) -> dict[str, Any]:
         return {"range": {field: {"gte": f"{first:%d/%m/%Y}", "format": "dd/MM/yyyy"}}}
 
-    def either(options: list[dict[str, Any]]) -> dict[str, Any]:
-        return {"bool": {"should": options, "minimum_should_match": 1}}
+    def either(*options: dict[str, Any]) -> dict[str, Any]:
+        return {"bool": {"should": list(options), "minimum_should_match": 1}}
 
-    return {
-        "size": PAGE,
-        "_source": FIELDS,
-        "sort": ["_doc"],
-        "query": {
-            "bool": {
-                "filter": [
-                    either(
-                        [
-                            {"range": {HOMES: {"gte": MINIMUM_HOMES}}},
-                            *({"range": {f: {"gte": MINIMUM_FLOORSPACE}}} for f in FLOORSPACE),
-                        ]
-                    ),
-                    either(
-                        [
+    def ask(asked: list[dict[str, Any]], left_out: list[dict[str, Any]]) -> dict[str, Any]:
+        return {
+            "size": PAGE,
+            "_source": FIELDS,
+            "sort": ["_doc"],
+            "query": {
+                "bool": {
+                    "filter": [
+                        *asked,
+                        either(
                             since("decision_date", DECIDED_SINCE),
                             since("valid_date", RECEIVED_SINCE),
-                        ]
-                    ),
-                ],
-                "must_not": [{"term": {"application_type.raw": "Householder"}}],
-            }
-        },
-    }
+                        ),
+                    ],
+                    "must_not": [{"term": {"application_type.raw": "Householder"}}, *left_out],
+                }
+            },
+        }
+
+    space = [{"range": {f: {"gte": MINIMUM_FLOORSPACE}}} for f in FLOORSPACE]
+    # Half of the records do not say what type they are, but the end of their reference may.
+    asks_to_build = either(
+        *({"prefix": {"application_type_full.raw": w}} for w in ("Full planning", "Outline")),
+        *({"wildcard": {"lpa_app_no": w}} for w in ("*ful*", "*out*")),
+    )
+    of_homes = either(*({"match_phrase": {"description": w}} for w in HOME_PHRASES))
+    return [
+        ask([either({"range": {HOMES: {"gte": MINIMUM_HOMES}}}, *space)], []),
+        ask([asks_to_build, of_homes], [{"range": {HOMES: {"gte": 1}}}, *space]),
+    ]
+
+
+HOME_PHRASES = (
+    "homes",
+    "dwellings",
+    "dwellinghouses",
+    "residential units",
+    "flats",
+    "apartments",
+    "houses",
+    "student",
+    "co-living",
+)
 
 
 def condensed(record: dict[str, Any]) -> dict[str, Any]:
@@ -686,7 +749,7 @@ def condensed(record: dict[str, Any]) -> dict[str, Any]:
 
 
 def _records() -> Iterator[dict[str, Any]]:
-    """Every record of the query, page by page, with a pause between two pages."""
+    """Every record of the two queries, page by page, with a pause between two pages."""
 
     def ask(url: str, body: dict[str, Any], **params: str) -> dict[str, Any]:
         reply = requests.post(
@@ -695,17 +758,22 @@ def _records() -> Iterator[dict[str, Any]]:
         reply.raise_for_status()
         return reply.json()
 
-    page = ask(SEARCH, _query(), scroll="2m")
-    while page["hits"]["hits"]:
-        yield from (condensed(hit["_source"]) for hit in page["hits"]["hits"])
-        time.sleep(PAUSE)
-        page = ask(SCROLL, {"scroll": "2m", "scroll_id": page["_scroll_id"]})
+    def pages(query: dict[str, Any]) -> Iterator[dict[str, Any]]:
+        page = ask(SEARCH, query, scroll="2m")
+        while page["hits"]["hits"]:
+            yield from (hit["_source"] for hit in page["hits"]["hits"])
+            time.sleep(PAUSE)
+            page = ask(SCROLL, {"scroll": "2m", "scroll_id": page["_scroll_id"]})
+
+    by_number, by_words = queries()
+    yield from map(condensed, pages(by_number))
+    yield from (condensed(record) for record in pages(by_words) if says_it_is_large(record))
 
 
 def fetch(data_dir: Path) -> Path:
     """Fetches the records to `data/raw/gla-planning/` once, in the order of their ids, and returns
     the file (about 35 MB)."""
-    target = data_dir / "raw" / "gla-planning" / f"schemes-v2-{DECIDED_SINCE:%Y%m}.json"
+    target = data_dir / "raw" / "gla-planning" / f"schemes-v3-{DECIDED_SINCE:%Y%m}.json"
     if target.exists():
         return target
     records = sorted(_records(), key=lambda r: str(r.get("id")))

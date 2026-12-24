@@ -7,6 +7,7 @@ from shapely.geometry import box
 
 from atlas.datasets.cities.london import planning_schemes
 from atlas.datasets.cities.london.planning_schemes import (
+    HOMES,
     condensed,
     day,
     hectares,
@@ -16,6 +17,7 @@ from atlas.datasets.cities.london.planning_schemes import (
     outline_of,
     parts_of,
     place_name,
+    queries,
     reference_key,
     references,
     scheme,
@@ -277,7 +279,15 @@ class TestParts:
         assert parts_of(unknown, "A co-living scheme") == {"shared": 60}
         assert parts_of(unknown, "60 homes and some student accommodation") == {"home": 60}
         both = [units(20), *unknown]
-        assert parts_of(both, "20 homes and student rooms") == {"home": 20, "student": 60}
+        assert parts_of(both, "20 homes and student rooms") == {"home": 30, "student": 50}
+
+    def test_units_with_no_type_are_homes_where_rooms_are_one_use_of_many(self):
+        # As Canada Water: 3,343 units of no type, and student accommodation in a list of uses.
+        uses = "Redevelopment for retail, residential (C3), student accommodation and a cinema"
+        assert parts_of([units(435), units(3343, None)], uses) == {"home": 3778}
+        # As 261463FUL in Ealing: "Other" is a type, and here it is not that of the flats.
+        mixed = "Residential units (Use Class C3) and co-living accommodation"
+        assert parts_of([units(542), units(340, "Other")], mixed) == {"home": 542, "shared": 340}
 
     def test_a_record_that_lists_each_home_twice_is_halved(self):
         found = read(homes=248, description="Demolition and erection of 124 dwellings")
@@ -313,6 +323,9 @@ class TestParts:
         ("Demolition of two dwellings and erection of a warehouse", False),
         ("Erection of warehouses", False),
         ("Demolition of existing flats and erection of new homes", True),
+        ("Change of use of 27 flats (Class C3) to an apartment hotel (Class C1)", False),
+        ("A building of 25 short stay apartments (Use Class C1) and a restaurant", False),
+        ("Conversion of offices into 20 serviced apartments", False),
     ],
 )
 def test_whether_a_scheme_speaks_of_new_homes(description, speaks):
@@ -333,6 +346,43 @@ class TestHomesWithoutANumber:
     def test_two_numbers_are_not_chosen_between(self):
         assert stated("Phase 1 of 117 homes, in a masterplan of 850 homes") is None
         assert stated("Demolition of 40 flats and erection of 90 homes") == {"home": 90}
+
+    def test_homes_and_rooms_each_have_a_number(self):
+        said = "3,365 new homes (Use Class C3) and 463 student or co-living units"
+        assert stated(said) == {"home": 3365, "student": 463}
+        assert stated("25 short stay apartments (Use Class C1)") is None
+        for not_new in (
+            "30 serviced apartments",
+            "19no hotel apartments",
+            "Change of use of Arches 895 and 899 to Sui Generis (public houses, wine bars)",
+            "Redevelopment of 24 James Street for flats",
+            "A roof extension while retaining 12no residential units",
+            "Extensions to existing detached building (comprising 12 self-contained flats)",
+        ):
+            assert stated(not_new) is None, not_new
+
+    def test_a_record_with_nothing_but_a_description_is_read_from_it(self):
+        # As Edgware town centre, whose record holds no homes and no floorspace.
+        said = "OUTLINE APPLICATION for the redevelopment of the site: 3,365 new homes and 463 "
+        said += "student or co-living units"
+        found = read(homes=0, description=said)
+        assert found is not None and (found.homes, found.student_rooms) == (3828, 463)
+        # Two numbers of homes are none, but it is still a large site.
+        found = read(homes=0, description="Erection of 383 homes, and in outline up to 687 homes")
+        assert found is not None and found.homes == 0 and found.unrecorded
+        for works in (
+            "Replacement of windows to a block of 44 flats of three storeys",
+            "Approval of details of the redevelopment for 850 homes",
+            "Details of condition 7 pursuant to the re-development of the site for 54 apartments",
+            "Erection of a block with nine flats",
+            "Installation of a riser to a three storey block of 32 flats",
+        ):
+            assert read(homes=0, description=works) is None
+
+    def test_what_is_asked_of_the_datahub_holds_both_kinds_of_record(self):
+        by_number, by_words = queries()
+        assert HOMES in str(by_number) and "description" not in str(by_number["query"])
+        assert "outline" in str(by_words).lower() and "homes" in str(by_words)
 
     def test_with_no_number_anywhere_it_is_not_recorded(self):
         found = read(homes=0, gained=9000, description=self.ESTATE)
