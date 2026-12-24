@@ -1,6 +1,6 @@
 # Maintenance
 
-Livability Atlas is in maintenance mode (D27): no new features, factors or regions. GitHub Actions keep the London map running and its data current. This page says what runs, what each failure means, and what to do. People and agents both use it.
+New work on London started again on 2026-12-23 (D27), and the automation runs beside it. GitHub Actions keep the London map running and its data current. This page says what runs, what each failure means, and what to do. People and agents both use it.
 
 ## What runs, and when
 
@@ -79,7 +79,3 @@ The first run, on v49 (September 2026), found 86.3% and was right for 95.2%. It 
 ## NO₂ and PM2.5
 
 The LAEI and Defra's background maps are marked `public: false`, so the public build leaves out NO₂ and PM2.5 (D07). When the GLA Air Quality Team and Defra confirm an open licence, set `public: true` with the licence and its check date, run `just data london`, and let the next refresh publish it. A local build with them is `atlas build london --local-only`, which is never published.
-
-## Leaving maintenance mode
-
-Reverse D27 in `docs/decisions.md`, then move work from the backlog into "Next" in `docs/progress.md`. The task loop in `CLAUDE.md` applies again.

@@ -2,7 +2,15 @@
 
 ## Now
 
-- **Livability Atlas is in maintenance mode (D27).** It is a London map: "find the London area that fits your life". No new features, factors or regions are planned, except small changes that answer the feedback of people who use it, with the owner's go-ahead (2026-12-03: a first-visit guide, and Groceries by choice and a supermarket; 2026-12-15: four ideas from a comparison with the UK Liveability Index). [maintenance.md](maintenance.md) says what runs, what each failure means and what to do; the backlog keeps the ideas for a later change of mind.
+- **New work on London started again on 2026-12-23 (D27).** The question for each piece: would it change where a person chooses to live? An audit of the bundle by an agent that built none of it gave the ranked list under "Next". Each piece is its own pull request, checked by an agent that took no part, and the owner merges.
+- **What the audit found wrong** (bundle `01eb396a5f73`, 12,300 cells with homes):
+  - The default score is mostly "near any park, near any shop": the walk to a green space makes 43% of its variance, groceries 29%, the station 13%, rent 6%, and the five crimes together about 0%. Equal weights are not equal influence.
+  - Two hex cells in the City of London rank first and second because their rent is missing and a missing value is skipped.
+  - Rent is one value for a whole borough: Chiswick shows Hounslow's £1,962.
+  - The walk to a station ignores station entrances: near Barking Riverside station it says 36 minutes, where the travel estimate in the same bundle says 8.
+  - A green space of 2 ha counts as much as Richmond Park.
+  - "Everything, equally" is a map of how central a place is: jobs within reach explains 67% of its variance.
+- **Sound in the same audit:** a hex cell's centre stands well for its homes (a median 0.8 minutes apart); crime, collisions, sale prices and road noise vary inside boroughs; the essentials cover 99.7% of cells or more.
 - **Phase 1 is done** (2026-11-29). Its last criterion closed when NO₂ and PM2.5 left the public build, because the licences of the LAEI and Defra's background maps are unconfirmed (D07: `public: false`; `atlas build --local-only` keeps them on the owner's computer and is never published). The live site has the public bundle `01eb396a5f73` (QA: 87 checks, 2 warnings, 0 failed), published on 2026-11-29 with the owner's go-ahead.
 - **What runs by itself:** CI on every pull request, with a ruleset on `main` that requires it; the site after every merge and once a month; Dependabot once a quarter, merged when CI passes; the data refresh once a quarter (1 January, April, July and October), which publishes a bundle only if its QA report passes against the live one; and a monthly check that keeps the schedules on and that the site and every dataset's address answer. A failure e-mails the owner and keeps one open issue.
 - **The QA report stops a build that moved far from the previous one** (#144): the cells change, a measure loses 5 points or more of its cells with a value, or its median moves by 25% or more (against the spread, for values that cross zero). `--accept-changes` passes a move that is meant.
@@ -12,7 +20,34 @@
 
 ## Next
 
-Nothing is planned. What the owner may still do:
+What would change a choice of home most, first things first. Status: `building`, `next`, `owner` (needs a decision or an answer).
+
+| # | Piece | Status |
+| --- | --- | --- |
+| 1 | What is going to be built nearby: planning applications of every borough, one entry per site, checked against the energy certificates of new homes ([spec](specs/2026-12-23-planned-sites.md), in its own pull request) | building |
+| 2 | The walk to a station from its real entrances, and a check that the bundle's two views of stations agree | building |
+| 3 | Rent finer than the borough, as a labelled estimate if it beats the borough's average, and a value for the City | building |
+| 4 | Green space that tells a large park from a small field | building |
+| 5 | Schools a family can choose from: primary results (key stage 2) and the nearest schools by name | next |
+| 6 | The homes themselves: houses or flats, size, and what a typical one costs, from the energy certificates and sales already on disk | next |
+| 7 | The balance of the essentials: weigh by influence, so that safety moves the map. After 3 and 4, on the new bundle, since both change it. Changes D14 | owner, after the evidence |
+| 8 | Measures that say the same thing share their weight, so that "Everything, equally" is not a map of centrality | owner, after the evidence |
+
+**Where each piece stood when the session's quota ran out (2026-12-23, late evening).** The branches without a pull request exist only on the owner's Windows computer, in `.claude/worktrees/`.
+
+| Piece | Branch | State | To do |
+| --- | --- | --- | --- |
+| 5 | `feat/primary-results` | [#173](https://github.com/yi-li-yang/Livability-Atlas/pull/173), draft; checked independently, the five faults fixed, the fixes not checked again | the joint build |
+| 2 | `fix/station-entrances` | built, committed | its independent check was cut off: run it again. Doubt: walks up to 4.6 minutes too short at East Acton, since a station's own point counts beside its entrances |
+| 4 | `feat/park-size` | built, committed | an independent check. The ranking is sensitive to what "large" means (20 ha now) |
+| 3 | `feat/local-rent` | built; checked independently: error 6.5% to about 4%, with whole boroughs held out | 3 files not committed. Missing prices now fill from nearby cells; still to do: the exponent by nested tuning, the wording of the ONS caution, the error shown to the user |
+| 6 | `feat/home-types` | built, committed; the data checked independently | wait for the next row; say "typical price", never a budget |
+| new | `fix/unchecked-limits` | in progress, nothing committed (42 files) | a hard limit keeps a cell with no data, so "a house at most £600k" puts cells with no house price on top. They must not be ranked, and must be named "No data to check". The phone's short view does not say so yet |
+| 1 | `feat/planned-sites` | 8 commits, not finished; a full build was running | the builder never reported: read the branch against its spec, then an independent check |
+
+Then: one joint build of all branches, known facts, a look at the map, and each pull request marked ready. A build of `main` alone passed on this computer (`0d8d411123a7`), so the comparison has a base.
+
+For the owner:
 
 1. **Publish a bundle with the new Groceries and the known places:** on GitHub, Actions → Data refresh → Run workflow, with "accept_changes" ticked. Until then the site has the new app with the old bundle, so Groceries is still the walk to the nearest shop and "Places you may know" does not show (the old manifest has no `known_places`). Without it, the refresh of 1 January fails its change check, because `groceries` is gone and two measures are new.
 2. Add the site to Google Search Console, verify it with a meta tag, and submit `sitemap.xml` (the spec of #141 has the steps).
@@ -62,6 +97,11 @@ Status: `todo`, `in progress`, `PR open`, `merged`, `deferred`. **Order of work 
 | 5 | Across-cities scale: global-tier baseline, Governance and rights, country adapters | not planned (London only, D27) | |
 
 ## Log
+
+### 2026-12-23
+
+- **New work starts again** (D27). The audit above, and a trial of the Planning London Datahub: reachable, 33 boroughs, most of them current to the day before; no licence named, so a list of single schemes stays out of the public build until the GLA confirms or the owner decides. As recorded it is not accurate (outline permissions and their parts repeat the same homes, and about half of the schemes decided in 2014 to 2017 and still recorded as "Commenced" are in fact built), but the certificates of new dwellings, which run to October 2026, put that right.
+- **The address of the ONS's output area boundaries** in the catalogue follows its page on data.gov.uk, which moved. The monthly check reported it ([issue 171](https://github.com/yi-li-yang/Livability-Atlas/issues/171)); the build itself was not affected.
 
 ### 2026-12-15
 
