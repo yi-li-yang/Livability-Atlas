@@ -32,9 +32,10 @@ The price that a quarter of the homes sold under was weighed instead of the medi
 | Typical house | 101 m² | 79 m² |
 | Flat limit of £450,000 removes | 2,517 cells, where 30% sold for less | 956 cells, where 17% did |
 | House limit of £600,000 removes | 6,882 cells, where 15% sold for less | 4,819 cells, where 8% did |
-| Halves of 20 to 39 flat sales differ, 9 times in 10, by up to | 22% | 34% |
+| Halves of 20 to 39 flat sales differ, 9 times in 10, by up to | 23% | 33% |
+| Halves of 20 to 39 house sales differ, 9 times in 10, by up to | 32% | 32% |
 
-The two rank the cells almost alike (0.97 for flats, 0.98 for houses), with the lower one about 17% down for flats and 15% for houses. So the lower quarter tells no other story about where is dear: it moves the line, and pays for that with a smaller home that the name could not say plainly. The median keeps one meaning, and a buyer who would take a smaller home sets the limit about a fifth higher. What would reverse this is a price by number of bedrooms, which no open source has.
+The two rank the cells almost alike (0.97 for flats, 0.98 for houses), with the lower one about 17% down for flats and 15% for houses. So the lower quarter tells no other story about where is dear: it moves the line, and stands for a smaller home that the name could not say plainly. For flats it is also less certain where few are sold. For houses the two are equally certain, so there the reason is the plain meaning alone, and one measure for both kinds of home. The median keeps one meaning, and a buyer who would take a smaller home sets the limit about a fifth higher. What would reverse this is a price by number of bedrooms, which no open source has.
 
 A cell with too few sales has no price. A hard limit cannot check it, so it is not ranked ([spec](2026-12-23-unchecked-limits.md)).
 

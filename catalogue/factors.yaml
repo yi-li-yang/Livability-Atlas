@@ -47,8 +47,9 @@ factors:
           (D25): the dearest scores 0 and the cheapest 1. In between, the score
           follows the price on a log scale, so each step of the same percentage
           counts the same, in any currency. A rank would follow how many hex
-          cells share a price, not the amount. A user's budget belongs in a hard
-          limit, not in the curve.
+          cells share a price, not the amount. The highest price or cost of an area
+          that a user accepts is a hard limit, not part of the curve. It is not
+          a budget: homes in an area cost less and more than its figure.
         evidence_type: direct
         comparable_across_regions: false
         method: >-
