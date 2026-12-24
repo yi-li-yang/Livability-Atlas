@@ -25,6 +25,9 @@ PLACES = {
     "Soho": (51.5136, -0.1337),
     "Wimbledon village": (51.4214, -0.2056),
     "Bank": (51.5133, -0.0890),
+    "City Road": (51.5290, -0.0930),
+    "Monken Hadley Common": (51.6615, -0.1790),  # a wood open to all
+    "Ruxley Gravel Pits": (51.4115, 0.1165),  # a reserve that is not open to the public
     "Hackney Marshes": (51.5530, -0.0290),  # the Lea valley floodplain
     "Crystal Palace hill": (51.4190, -0.0750),
     "Chingford": (51.6330, -0.0100),
@@ -469,21 +472,36 @@ def homes(cells: Cells) -> str:
 
 
 @FACTS.add(
-    "The park is near in Hyde Park and far in the City",
-    needs=("walk_to_green_space",),
+    "Hyde Park, Epping Forest and Monken Hadley Common are large parks on the doorstep, the City "
+    "has no park near, a closed reserve is no park, and a large park is never nearer than any "
+    "green space",
+    needs=("nearest_green_space", "large_park_walk"),
 )
 def parks(cells: Cells) -> str:
-    column = "walk_to_green_space"
-    everywhere(cells, column)
-    park, city, middle = (
-        cells.at("Hyde Park", column),
-        cells.at("Bank", column),
-        median(cells, column),
+    # The first walks on five sources (2026-12-24): Bank 29 minutes from any green space of 2 ha,
+    # City Road 11 and 39, Chingford 4 and 4, medians 6 and 12. OS Open Greenspace alone leaves
+    # out Epping Forest, which put parts of Chingford 17 minutes from a green space.
+    near, large = "nearest_green_space", "large_park_walk"
+    everywhere(cells, near, large)
+    parks = ("Hyde Park", "Chingford", "Hampstead Heath", "Richmond Park", "Monken Hadley Common")
+    for place in parks:
+        walk = cells.at(place, large)
+        expect(walk < 8, f"{place} is {walk:.1f} minutes from a large park")
+    closed = cells.at("Ruxley Gravel Pits", large)  # 14 minutes, and 3 if the reserve counted
+    expect(closed > 8, f"Ruxley Gravel Pits is {closed:.1f} minutes from a large park")
+    city = cells.at("Bank", near)
+    expect(city > 12, f"the City is {city:.1f} minutes from a green space")  # only small gardens
+    road = cells.at("City Road", near), cells.at("City Road", large)
+    expect(road[0] < 15 and road[1] > 25, f"City Road: {road[0]:.1f} and {road[1]:.1f} minutes")
+    walks = cells.numbers(near), cells.numbers(large)
+    expect(bool(np.all(walks[0] <= walks[1] + 1e-6)), "a large park is nearer than any green space")
+    middle = median(cells, near), median(cells, large)
+    expect(3 < middle[0] < 10, f"the median walk to a green space is {middle[0]:.1f} minutes")
+    expect(8 < middle[1] < 18, f"the median walk to a large park is {middle[1]:.1f} minutes")
+    return (
+        f"the City {city:.1f} minutes from a green space; City Road {road[0]:.1f}, and "
+        f"{road[1]:.1f} from a large park; medians {middle[0]:.1f} and {middle[1]:.1f}"
     )
-    expect(park < 7, f"Hyde Park is {park:.1f} minutes from a park")
-    expect(city > 10, f"the City is {city:.1f} minutes from a park")  # only small gardens
-    expect(4 < middle < 15, f"the median walk is {middle:.1f} minutes")
-    return f"Hyde Park {park:.1f}, the City {city:.1f}, median {middle:.1f} minutes"
 
 
 @FACTS.add("The air is dirtier in the West End than in Richmond Park", needs=("no2", "pm25"))
@@ -1261,6 +1279,13 @@ RELATIONS = [
         1,
         0.5,
         "PTAL counts bus services as well as trains",
+    ),
+    Relation(
+        "large_park_walk",
+        "tree_canopy",
+        -1,
+        0.15,
+        "the nearer a large park, the more trees a satellite sees (against ESA WorldCover)",
     ),
     Relation(
         "no2",

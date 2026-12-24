@@ -1,7 +1,7 @@
 """Builds a region's data bundle from raw downloads.
 
 London so far has the service level (PTAL), the crime rates of Safety, the flood shares of
-Natural hazards, the walks to a station, a school, a GP practice and a park, the air quality, the
+Natural hazards, the walks to a station, a school, a GP practice, the air quality, the
 noise, the rent and council tax of the borough, the broadband and 5G, and the amenities: the walks
 to a supermarket, a pharmacy, a gym and a library, and the grocery shops, cafés, restaurants,
 cuisines and food hygiene near each cell. Each indicator that arrives later adds its columns here,
@@ -51,7 +51,6 @@ from atlas.datasets.countries.gb import (
     ons_msoa,
     ons_regions,
     ons_rents,
-    os_open_greenspace,
     output_areas,
     police_uk,
 )
@@ -63,7 +62,6 @@ from atlas.indicators import (
     connectivity,
     crime,
     education,
-    environment,
     faith,
     flood,
     health,
@@ -601,7 +599,7 @@ def _walking_columns(
     ways: pd.DataFrame,
 ) -> dict[str, Sequence[Any]]:
     """The indicators that are walks along streets (spike S6): minutes to the nearest station,
-    school, GP practice and way into a park; the patients per GP, the rail lines and the bus routes
+    school and GP practice; the patients per GP, the rail lines and the bus routes
     within a walk, and the fare zone of the nearest station. `stops` has the lines at each stop
     and `ways` the ways into each station (`stations.ways_in`)."""
     minutes = transport.station_minutes(network, ways, cells)
@@ -634,11 +632,4 @@ def _walking_columns(
         columns[indicator] = [int(n) for n in found]
     zones = transport.fare_zones(pd.DataFrame(stops[stops["kind"] == "rail"]), cells)
     columns["travel-cost"] = [None if pd.isna(z) else str(z) for z in zones]
-    gates = os_open_greenspace.read_access_points(
-        os_open_greenspace.fetch(data_dir), bounds_bng(cells, margin=3000)
-    )
-    columns["walk-to-green-space"] = [
-        None if pd.isna(m) else float(m)
-        for m in environment.green_space_minutes(network, gates, cells)
-    ]
     return columns

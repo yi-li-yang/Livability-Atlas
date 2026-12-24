@@ -8,6 +8,7 @@ from all the places of a kind at once gives the walk to the nearest of them from
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 
 import numpy as np
@@ -154,6 +155,39 @@ class Network:
         )
         return cls(refs, xy, src, dst, shortest)
 
+    @property
+    def nodes(self) -> np.ndarray:
+        """The easting and northing of every node that a walk can reach."""
+        return self.xy[self._main]
+
+    def joined_within(self, a: np.ndarray, b: np.ndarray, metres: float) -> bool:
+        """Whether a walk of at most `metres` along streets leads from one of the nodes `a` to one
+        of the nodes `b` (indexes into `nodes`). No street is needed where they share a node."""
+        if len(np.intersect1d(a, b, assume_unique=False)):
+            return True
+        if len(a) == 0 or len(b) == 0:
+            return False
+        start, end = self._main[a], self._main[b]
+        near = self._tree.query_ball_point(self.xy[start], metres)
+        around = np.unique(np.concatenate([np.asarray(n, dtype=np.int64) for n in near]))
+        around = self._main[around]  # sorted, as `_main` is
+        reached = np.isin(end, around)
+        if not reached.any():
+            return False
+        walk = dijkstra(
+            self._graph[around][:, around],
+            directed=True,
+            indices=np.searchsorted(around, start),
+            limit=metres,
+            min_only=True,
+        )
+        return bool(np.isfinite(walk[np.searchsorted(around, end[reached])]).any())
+
+    @cached_property
+    def _graph(self) -> csr_matrix:
+        count = len(self.refs)
+        return csr_matrix((self._length, (self._src, self._dst)), shape=(count, count))
+
     def _nearest(self, points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """The distance from each point to the nearest node, and that node's index."""
         gap, node = self._tree.query(points)
@@ -220,9 +254,8 @@ class Network:
         limit = minutes * SPEED + 1e-9
         snapped = [self._nearest(places) for places in groups]
         origin_gap, origin_node = self._nearest(origins)
-        count = len(self.refs)
-        graph = csr_matrix((self._length, (self._src, self._dst)), shape=(count, count))
-        local = np.full(count, -1, dtype=np.int64)
+        graph = self._graph
+        local = np.full(len(self.refs), -1, dtype=np.int64)
         nothing = (np.empty(0, dtype=np.int64), np.empty(0, dtype=float))
         found: list[list[tuple[np.ndarray, np.ndarray]]] = [
             [nothing] * len(origins) for _ in groups

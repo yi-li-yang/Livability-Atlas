@@ -161,9 +161,18 @@ export function decodeProfile(text: string): Profile {
 }
 
 /**
+ * Measured indicators that became a factor of several, and the one of these that still measures the
+ * same thing in the same unit, so that a limit set on the old one keeps its meaning.
+ */
+const MOVED: Readonly<Record<string, string>> = {
+  "walk-to-green-space": "nearest-green-space", // 2026-12-23
+};
+
+/**
  * Keeps only the weights, directions, choices, limits and bands of ids that the region's factor tree has. An
  * option is known as `indicator:option`. Given the ids of the measured indicators, a limit must be on one
  * of them: a factor that was measured once and now has sub-factors (Groceries, 2026-12-03) has no values.
+ * Its limit moves to the sub-factor that measures the same (`MOVED`), if there is one.
  */
 export function pruneProfile(
   profile: Profile,
@@ -183,9 +192,19 @@ export function pruneProfile(
       ])
       .filter(([, options]) => options.length > 0),
   );
-  const limits = (profile.limits ?? []).filter(
-    (limit) => known.has(limit.indicator) && indicators.has(limit.indicator),
-  );
+  const set = profile.limits ?? [];
+  const limits = set
+    .map((limit) => {
+      const moved = MOVED[limit.indicator];
+      return indicators.has(limit.indicator) ||
+        moved === undefined ||
+        set.some((other) => other.indicator === moved)
+        ? limit
+        : { ...limit, indicator: moved };
+    })
+    .filter(
+      (limit) => known.has(limit.indicator) && indicators.has(limit.indicator),
+    );
   const ranges = Object.fromEntries(
     Object.entries(profile.ranges ?? {}).filter(([id]) => known.has(id)),
   );
