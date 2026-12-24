@@ -1491,86 +1491,6 @@ factors:
     weight_reason: "Every factor starts equal, at the middle of the scale (the owner's choice, 2026-10-30). The evidence behind D14 is in the default-weights spec."
     scales: [within-city, across-cities]
     children:
-      - id: schools
-        name: Schools
-        description: State schools nearby, by phase, and how their inspections went.
-        default_weight: 3
-        scales: [within-city]
-        children:
-          - id: primary-schools
-            name: Primary schools
-            description: Walking minutes to the nearest state primary school.
-            default_weight: 3
-            status: built
-            unit: minutes on foot
-            preference_type: fixed
-            curve: {shape: ramp, t0: 25, t1: 6}
-            curve_reason: &school-walk-reason >-
-              1 within 6 minutes and 0 at 25 minutes: about 500 m and 2,000 m
-              at 4.8 km/h, the desirable and the preferred maximum walking
-              distances for school trips in Table 3.2 of the CIHT's Guidelines
-              for Providing for Journeys on Foot (2000).
-            evidence_type: direct
-            comparable_across_regions: true
-            method: &school-walk-method >-
-              The walking time along streets and paths from the hex cell's
-              centre to the nearest open state-funded school of this phase, from
-              the DfE's register of schools, at 4.8 km/h. Admission follows each
-              school's own criteria, often distance, so the nearest school is
-              not always one a child can attend.
-            datasets: [dfe-gias, openstreetmap]
-          - id: secondary-schools
-            name: Secondary schools
-            description: Walking minutes to the nearest state secondary school.
-            default_weight: 3
-            status: built
-            unit: minutes on foot
-            preference_type: fixed
-            curve: {shape: ramp, t0: 25, t1: 6}
-            curve_reason: *school-walk-reason
-            evidence_type: direct
-            comparable_across_regions: true
-            method: *school-walk-method
-            datasets: [dfe-gias, openstreetmap]
-          - id: school-inspections
-            name: School inspection results
-            description: The share of nearby state schools whose latest Ofsted inspection meets the standard.
-            default_weight: 3
-            status: built
-            unit: "% of nearby schools"
-            preference_type: fixed
-            curve: {shape: ramp, t0: 0, t1: 100}
-            curve_reason: >-
-              The share of nearby schools that meet the standard has natural
-              ends (D25): none scores 0 and all of them 1, as food hygiene's
-              share does. Nearly all of London's schools meet it (the median
-              cell has 100%, and the 5th percentile 80%), so most cells score
-              near the top, which is the true picture. Ofsted says that the
-              grades of its new report cards do not compare directly with
-              earlier ones, so what meets the standard is a rule of this project
-              (below), to be revisited once report cards cover most schools.
-            evidence_type: direct
-            comparable_across_regions: false
-            method: >-
-              The share of the state-funded primary and secondary schools
-              within a 25-minute walk (2,000 m at 4.8 km/h, along streets and
-              paths) whose latest inspection meets the standard, from Ofsted's
-              monthly record of each school's latest inspections (September
-              2026), matched to the register of schools by URN. A school meets
-              the standard if its latest inspection is a report card (since 10
-              November 2025) with safeguarding standards met and no area graded
-              needs attention or urgent improvement; or, before report cards,
-              if its latest graded overall effectiveness is outstanding or good;
-              or, with no grade, if a later inspection without grades says that
-              it remains good or outstanding. A school with no such judgement,
-              such as a new school, is left out, and a cell with fewer than 3
-              judged schools within reach has no value (18% of London's cells:
-              parks and the edge). The report card is the stricter test: 81% of
-              London's schools with one meet the standard, against 98% of those
-              judged before, so a cell whose schools were inspected lately
-              scores lower for that reason. Ofsted inspects schools in England
-              only, so the share does not compare across regions.
-            datasets: [ofsted-school-inspections, dfe-gias]
       - id: nurseries
         name: Nurseries
         description: Walking minutes to the nearest nursery or pre-school.
@@ -1594,38 +1514,204 @@ factors:
           register says nothing about free places or fees, and inspection
           outcomes are not used.
         datasets: [ofsted-childcare, os-code-point-open]
-      - id: school-league-tables
-        name: School league tables
-        description: How well pupils of the secondary schools within a walk do at GCSE.
+      - id: primary-education
+        name: Primary school
+        description: State primary schools, for ages 4 to 11. How near one is, and how well its pupils do.
+        default_weight: 3
+        scales: [within-city]
+        children:
+          - id: primary-schools
+            name: Walk to a primary school
+            description: Walking minutes to the nearest state primary school.
+            default_weight: 3
+            status: built
+            unit: minutes on foot
+            preference_type: fixed
+            curve: {shape: ramp, t0: 25, t1: 6}
+            curve_reason: &school-walk-reason >-
+              1 within 6 minutes and 0 at 25 minutes: about 500 m and 2,000 m
+              at 4.8 km/h, the desirable and the preferred maximum walking
+              distances for school trips in Table 3.2 of the CIHT's Guidelines
+              for Providing for Journeys on Foot (2000).
+            evidence_type: direct
+            comparable_across_regions: true
+            method: &school-walk-method >-
+              The walking time along streets and paths from the hex cell's
+              centre to the nearest open state-funded school of this phase, from
+              the DfE's register of schools, at 4.8 km/h. Admission follows each
+              school's own criteria, often distance, so the nearest school is
+              not always one a child can attend.
+            datasets: [dfe-gias, openstreetmap]
+          - id: primary-school-results
+            name: Primary school results
+            description: >-
+              The share of pupils who reach the expected standard at age 11, in the primary
+              schools a child living here would likely go to. It reflects who attends a school
+              as well as its teaching.
+            default_weight: 3
+            status: built
+            unit: "% of pupils"
+            preference_type: fixed
+            curve: {shape: region-ramp, better: higher}
+            curve_reason: >-
+              No standard sets a good share for the schools of an area, and a
+              school's share follows its intake as well as its teaching, so the
+              ends of the ramp come from the region's own values (D25), on a
+              straight scale: each percentage point counts the same.
+            evidence_type: indirect
+            comparable_across_regions: false
+            method: >-
+              The percentage of pupils who reached the expected standard in
+              all of reading, writing and maths at the end of year 6 (key
+              stage 2), from the Department for Education's performance
+              tables, averaged over the open, state-funded, mainstream primary
+              schools within a 25-minute walk of the hex cell's centre. It is
+              the average for the schools a child living here would likely go
+              to, not a school's own result: only a third of London's primary
+              pupils went to the school nearest their home (January 2016).
+              Each school is weighted by its pupils in year 6, and by a weight
+              that falls to 37% with every 5 minutes of walk. With 5 minutes,
+              the average came closest to the results of the schools that each
+              small area's children did go to, by the London Schools Atlas (a
+              correlation of 0.85 over 4,600 areas, against 0.78 for the best
+              way without such a weight, all schools within 15 minutes alike). A school's
+              results are the three school years 2023/24 to 2025/26 together,
+              because one year group is small: a school's share moves by about
+              7 points from year to year, mostly by the chance of who is in
+              the year, and by about 4 over three years, where schools differ
+              by about 10. The share shows what pupils reached, not what the
+              school added. Among London's schools it is lower where more
+              pupils are disadvantaged (a correlation of -0.31) and higher
+              where pupils were already ahead at age 7 (0.56). The measure of
+              progress that allows for this exists for 2025/26 only, since the
+              tests at age 7 were cancelled in 2020 and 2021. Independent and
+              special schools, and infant schools, which end before year 6,
+              are not in it. A school that opened lately counts by the years
+              it has, and one with 5 or fewer pupils in the year has no
+              figure. A cell with no school with results within the walk has
+              no value. Near London's edge the value can rest on one or two
+              schools, and then follows them. Admission follows each school's
+              own criteria, such as distance or faith.
+            datasets: [dfe-ks2-performance, dfe-gias, gla-schools-atlas, openstreetmap]
+      - id: secondary-education
+        name: Secondary school
+        description: State secondary schools, for ages 11 to 16. How near one is, and how well its pupils do.
+        default_weight: 3
+        scales: [within-city]
+        children:
+          - id: secondary-schools
+            name: Walk to a secondary school
+            description: Walking minutes to the nearest state secondary school.
+            default_weight: 3
+            status: built
+            unit: minutes on foot
+            preference_type: fixed
+            curve: {shape: ramp, t0: 25, t1: 6}
+            curve_reason: *school-walk-reason
+            evidence_type: direct
+            comparable_across_regions: true
+            method: *school-walk-method
+            datasets: [dfe-gias, openstreetmap]
+          - id: school-league-tables
+            name: Secondary school results
+            description: >-
+              How well pupils do at GCSE in the secondary schools a child living here would
+              likely go to. It reflects who attends a school as well as its teaching.
+            default_weight: 3
+            status: built
+            unit: Attainment 8 points
+            preference_type: fixed
+            curve: {shape: region-ramp, better: higher}
+            curve_reason: >-
+              No standard sets a good average for the schools of an area, and a
+              school's score follows its intake as much as its teaching, so the ends
+              of the ramp come from the region's own values (D25), on a straight
+              scale: each Attainment 8 point counts the same.
+            evidence_type: indirect
+            comparable_across_regions: false
+            method: >-
+              The mean Attainment 8 score, from 0 to 90 points, of the open,
+              state-funded, mainstream secondary schools within 5 km, in a
+              straight line, of the hex cell's centre, for the school year
+              2024/25 (final figures), from the Department for Education's key
+              stage 4 performance tables. Attainment 8 is the points of a
+              pupil's eight best GCSE results. Each school is weighted by its
+              pupils, and by a weight that falls to 37% with every kilometre.
+              With 1 km, the mean came closest to the results of the schools
+              that each small area's children did go to in 2016, by the London
+              Schools Atlas (a correlation of 0.73 over 4,600 areas, against
+              0.65 for all schools within 3 km alike, which this measure used
+              before). It is a straight line because a pupil's route is by bus
+              or train as often as on foot. The score shows what pupils
+              reached, not what the school added, since Progress 8 is not
+              published for 2024/25: schools with better-prepared pupils score
+              higher whatever the teaching, and grammar schools, which select
+              by a test, lift the score of the areas around them. Children do
+              not always go to the nearest school. Near London's edge the
+              value can rest on very few schools: at Biggin Hill one has 96%
+              of the weight.
+            datasets: [dfe-ks4-performance, dfe-gias, gla-schools-atlas]
+      - id: inspection-levels
+        name: School inspection results
+        description: >-
+          How the schools a child living here would likely go to did at their latest Ofsted
+          inspection. Each school counts 0 if it is below the standard, 50 if it meets it and
+          100 if it is above it, and the value is their average.
         default_weight: 3
         scales: [within-city]
         status: built
-        unit: Attainment 8 points
+        unit: out of 100
         preference_type: fixed
         curve: {shape: region-ramp, better: higher}
         curve_reason: >-
-          No standard sets a good average for the schools of an area, and a
-          school's score follows its intake as much as its teaching, so the ends
-          of the ramp come from the region's own values (D25), on a straight
-          scale: each Attainment 8 point counts the same.
-        evidence_type: indirect
+          The levels are this project's own, so their scale has no standard to
+          take thresholds from, and the ends of the ramp come from the region's
+          own values (D25), on a straight scale. The share of schools that meet
+          the standard, which this measure used before, scored 80% of London's
+          cells at 90 or more out of 100, because nearly every school meets it.
+        evidence_type: direct
         comparable_across_regions: false
         method: >-
-          The mean Attainment 8 score, from 0 to 90 points, of the open,
-          state-funded, mainstream secondary schools within 3 km, in a straight
-          line, of the hex cell's centre, each weighted by the number of its
-          pupils, for the school year 2024/25 (final figures), from the
-          Department for Education's key stage 4 performance tables. Attainment
-          8 is the points of a pupil's eight best GCSE results. 3 km is about
-          how far a London secondary pupil travels, and it is a straight line
-          because a pupil's route is by bus or train as often as on foot; within
-          a 25-minute walk only a third of the cells had three schools. A cell
-          with fewer than three such schools with a score has no value. The
-          score shows what pupils reached, not what the school added, since
-          Progress 8 is not published for 2024/25: schools with better-prepared
-          pupils score higher whatever the teaching. Children do not always go
-          to the nearest school.
-        datasets: [dfe-ks4-performance, dfe-gias]
+          Each school's latest inspection counts 0 if it is below the
+          standard, 50 if it meets it and 100 if it is above it, from Ofsted's
+          monthly record of each state-funded school's latest inspections
+          (September 2026), matched to the register of schools by URN. The
+          value is the mean over the schools a child living here would likely
+          go to, with the same weights as the results: the primary schools
+          within a 25-minute walk and the secondary schools within 5 km. Each
+          phase counts for half, because a child goes through both. Ofsted has
+          changed its grades twice, so the level rests on what each kind of
+          inspection says. A report card (since 10 November 2025) is below the
+          standard if safeguarding standards are not met or any area needs
+          attention or urgent improvement, and above it if both curriculum and
+          teaching, and achievement, are graded strong or exceptional. An
+          earlier inspection with grades is below it if any of the four key
+          judgements is requires improvement or inadequate, and above it if
+          the quality of education is outstanding. The single overall grade is
+          not used, because Ofsted gave its last one in September 2024. Since
+          2019 Ofsted has also visited good and outstanding schools without
+          giving grades. Its handbooks say what each outcome means, and the
+          visit counts by the grade that it says a graded inspection would
+          find: above the standard if the school remains outstanding, might
+          now be judged outstanding or improved significantly; meeting it if
+          it remains good, or might no longer be outstanding; and below it if
+          it might no longer be good, or some aspects are not as strong. Such
+          an outcome is what inspectors expect, and does not change a school's
+          grade. The latest inspection counts, and a visit that finds that
+          standards were maintained leaves an earlier grade as it was. Where
+          the file has no earlier grade, that outcome counts as meeting the
+          standard, though a few of these schools may be outstanding. Ofsted
+          says that the grades of report cards do not compare directly with
+          earlier ones. The levels are this project's rule, but they agree
+          with test results: 56%, 68% and 79% of pupils reach the expected
+          standard at age 11 in London's schools below, meeting and above the
+          standard, and each kind of inspection shows the same steps. Report
+          cards put more schools below it (19%) than earlier grades did (4%),
+          so an area whose schools were inspected lately can score lower for
+          that reason. Near London's edge the value can rest on very few
+          schools: at Biggin Hill one secondary school has nearly all of its
+          phase's weight. Ofsted inspects schools in England only.
+        datasets: [ofsted-school-inspections, dfe-gias, gla-schools-atlas, openstreetmap]
       - {id: school-quality, name: "School quality", default_weight: 3, scales: [across-cities]}
       - {id: international-schools, name: "International schools", default_weight: 3, scales: [across-cities]}
       - {id: universities, name: "Universities", default_weight: 3, scales: [across-cities]}

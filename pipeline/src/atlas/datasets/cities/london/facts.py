@@ -744,23 +744,6 @@ def your_industry(cells: Cells) -> str:
 
 
 @FACTS.add(
-    "Schools around Richmond reach higher GCSE scores than those around Brixton",
-    needs=("school_league_tables",),
-)
-def school_league_tables(cells: Cells) -> str:
-    column = "school_league_tables"
-    reach = covered(cells, column)
-    expect(0.85 < reach < 0.97, f"{share(reach)} of cells have 3 secondary schools with results")
-    values = present(cells, column)
-    expect(bool(((values > 20) & (values < 90)).all()), "an Attainment 8 score is out of range")
-    richmond, brixton = cells.at("Richmond", column), cells.at("Brixton", column)
-    expect(richmond > brixton + 5, f"Richmond {richmond:.1f} and Brixton {brixton:.1f} points")
-    middle = median(cells, column)
-    expect(46 < middle < 56, f"the median is {middle:.1f} points")
-    return f"median {middle:.1f}, Richmond {richmond:.1f}, Brixton {brixton:.1f} points"
-
-
-@FACTS.add(
     "Boroughs rate their lives near 7 out of 10, a point apart at most; the City has none",
     needs=("life_satisfaction",),
 )
@@ -1095,18 +1078,52 @@ def dentists(cells: Cells) -> str:
 
 
 @FACTS.add(
-    "Nearly all of London's schools meet the standard, but not everywhere",
-    needs=("school_inspections",),
+    "Secondary schools around Richmond reach higher GCSE scores than those around Brixton",
+    needs=("school_league_tables",),
 )
-def school_inspections(cells: Cells) -> str:
-    column = "school_inspections"
+def school_league_tables(cells: Cells) -> str:
+    column = "school_league_tables"
+    everywhere(cells, column)
+    values = present(cells, column)
+    expect(bool(((values > 20) & (values < 90)).all()), "an Attainment 8 score is out of range")
+    richmond, brixton = cells.at("Richmond", column), cells.at("Brixton", column)
+    expect(richmond > brixton + 5, f"Richmond {richmond:.1f} and Brixton {brixton:.1f} points")
+    middle = median(cells, column)
+    expect(46 < middle < 56, f"the median is {middle:.1f} points")
+    return f"median {middle:.1f}, Richmond {richmond:.1f}, Brixton {brixton:.1f} points"
+
+
+@FACTS.add(
+    "Primary pupils around Richmond and Hampstead do better at age 11 than those around Biggin "
+    "Hill, and London's average is the Department for Education's 71%",
+    needs=("primary_school_results",),
+)
+def primary_school_results(cells: Cells) -> str:
+    column = "primary_school_results"
     reach, values = covered(cells, column), present(cells, column)
-    expect(0.70 < reach < 0.95, f"{share(reach)} of cells have 3 or more judged schools in reach")
+    expect(0.85 < reach < 0.98, f"{share(reach)} of cells have a primary school within the walk")
     expect(bool(((values >= 0) & (values <= 100)).all()), "a share is outside 0 to 100")
-    middle, low = float(np.median(values)), float(np.quantile(values, 0.05))
-    expect(middle >= 95 and low > 60, f"median {middle:.0f}%, 5th percentile {low:.0f}%")
-    expect(float(values.min()) < 80, "every neighbourhood has a good school nearby")
-    return f"median {middle:.0f}%, 5th percentile {low:.0f}%, lowest {values.min():.0f}%"
+    middle = median(cells, column)
+    expect(66 < middle < 76, f"the median is {middle:.0f}%")  # London had 71% in 2026
+    named = {p: cells.at(p, column) for p in ("Richmond", "Hampstead", "Biggin Hill")}
+    low = named["Biggin Hill"]
+    expect(min(named["Richmond"], named["Hampstead"]) > low + 15, f"shares {named}")
+    return f"median {middle:.0f}%, " + ", ".join(f"{p} {v:.0f}%" for p, v in named.items())
+
+
+@FACTS.add(
+    "Most schools near a home meet Ofsted's standard, and enough are above it to tell areas apart",
+    needs=("inspection_levels",),
+)
+def inspection_levels(cells: Cells) -> str:
+    column = "inspection_levels"
+    everywhere(cells, column)
+    values = present(cells, column)
+    expect(bool(((values >= 0) & (values <= 100)).all()), "a level is outside 0 to 100")
+    low, middle, high = (float(np.quantile(values, q)) for q in (0.05, 0.5, 0.95))
+    expect(50 < middle < 75, f"the median is {middle:.0f}, and 50 is meeting the standard")
+    expect(high - low > 20, f"nine cells in ten are between {low:.0f} and {high:.0f}")
+    return f"median {middle:.0f}, 5th percentile {low:.0f}, 95th {high:.0f}"
 
 
 # --- Community and people ---

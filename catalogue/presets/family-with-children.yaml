@@ -3,11 +3,14 @@ name: Family with children
 description: Good schools and nurseries, safe streets, clean air and green space. Nightlife and the trip to the centre count less.
 weights:
   education: 5
-  nurseries: 5
-  primary-schools: 5
-  secondary-schools: 4
-  school-inspections: 5
+  nurseries: 2
+  primary-education: 5
+  primary-schools: 3
+  primary-school-results: 5
+  secondary-education: 4
+  secondary-schools: 2
   school-league-tables: 4
+  inspection-levels: 3
   safety: 5
   road-collisions: 5
   health-care: 4

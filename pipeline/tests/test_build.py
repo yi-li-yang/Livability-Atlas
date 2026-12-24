@@ -31,7 +31,6 @@ from atlas.datasets.countries.gb.addresses import address_key
 from atlas.datasets.countries.gb.ea_flood_risk import LOW, MEDIUM, VERY_LOW, Mosaic
 from atlas.families import Family
 from atlas.indicators import crime
-from atlas.indicators import education as education_module
 from atlas.paths import CATALOGUE_DIR
 from atlas.qa.facts import Facts, expect
 from atlas.qa.regional import Regional
@@ -201,39 +200,14 @@ def synthetic_schools(tmp_path: Path) -> Path:
     west = TO_BNG.transform(-0.1495, 51.5120)
     east = TO_BNG.transform(-0.1255, 51.5120)
     rows = [
-        "URN,EstablishmentStatus (name),EstablishmentTypeGroup (name),TypeOfEstablishment (name),"
+        "URN,LA (code),EstablishmentNumber,EstablishmentStatus (name),"
+        "EstablishmentTypeGroup (name),TypeOfEstablishment (name),"
         "PhaseOfEducation (name),Easting,Northing",
-        f"1,Open,Academies,Academy converter,Primary,{west[0]:.0f},{west[1]:.0f}",
-        f"2,Open,Academies,Academy converter,Secondary,{east[0]:.0f},{east[1]:.0f}",
+        f"1,202,2001,Open,Academies,Academy converter,Primary,{west[0]:.0f},{west[1]:.0f}",
+        f"2,202,4001,Open,Academies,Academy converter,Secondary,{east[0]:.0f},{east[1]:.0f}",
     ]
     path = tmp_path / "edubasealldata20261028.csv"
     path.write_text("\n".join(rows) + "\n", encoding="cp1252")
-    return path
-
-
-def synthetic_inspections(tmp_path: Path) -> Path:
-    """Ofsted's judgements of the two schools of AREA: the west one good, the east one requiring
-    improvement."""
-    areas = [
-        "Inclusion",
-        "Curriculum and teaching",
-        "Achievement",
-        "Attendance and behaviour",
-        "Personal development and wellbeing",
-        "Leadership and governance",
-        "Early years (where applicable)",
-        "Post-16 provision (where applicable)",
-    ]
-    head = ["URN", "Ofsted phase", "Safeguarding standards", *areas]
-    head += ["Latest OEIF overall effectiveness", "Ungraded inspection overall outcome"]
-    blanks = [""] * (len(areas) + 1)
-    rows = [
-        ",".join(head),
-        ",".join(["1", "Primary", *blanks, "2", ""]),
-        ",".join(["2", "Secondary", *blanks, "3", ""]),
-    ]
-    path = tmp_path / "latest-inspections.csv"
-    path.write_text("\n".join(rows) + "\n", encoding="latin-1")
     return path
 
 
@@ -582,9 +556,6 @@ def use_synthetic_data(monkeypatch, tmp_path):
     monkeypatch.setattr(build_module.naptan, "fetch", lambda data_dir: stations)
     schools = synthetic_schools(tmp_path)
     monkeypatch.setattr(build_module.gias, "fetch", lambda data_dir: schools)
-    inspections = synthetic_inspections(tmp_path)
-    monkeypatch.setattr(build_module.ofsted, "fetch", lambda data_dir: inspections)
-    monkeypatch.setattr(education_module, "MINIMUM_JUDGED", 2)  # the area has two schools
     tiles = {
         kind: [synthetic_noise_tile(tmp_path, kind, level)]
         for kind, level in (("road", 65.0), ("rail", 50.0), ("aircraft", 60.0))
@@ -1206,16 +1177,6 @@ def test_the_bundle_holds_the_distance_to_the_nearest_ae_department(monkeypatch,
     assert 1.0 < table[lng < -0.145]["ae_distance"].median() < 3.0  # km to the west
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
     assert "ae-distance" in {i["id"] for i in manifest["indicators"]}
-
-
-def test_the_bundle_holds_the_share_of_nearby_schools_that_meet_the_standard(monkeypatch, tmp_path):
-    use_synthetic_data(monkeypatch, tmp_path)
-    bundle = build_region("london", data_dir=tmp_path / "data")
-    table = pq.read_table(bundle / "cells.parquet").to_pandas()
-    found = table["school_inspections"].dropna()
-    assert len(found) > 0 and set(found) == {50.0}  # one of the two schools is good
-    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
-    assert "school-inspections" in {i["id"] for i in manifest["indicators"]}
 
 
 def test_the_bundle_holds_the_fare_zone_of_the_nearest_station(monkeypatch, tmp_path):
