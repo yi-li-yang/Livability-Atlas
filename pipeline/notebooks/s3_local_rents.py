@@ -5,6 +5,7 @@ district with 30 or more rents (April 2025 to March 2026), size of home by size 
 against the medians of its boroughs, in the ways that docs/spikes/S3-sales-and-rents.md compares:
 - methods that do not see the district (it, or its whole borough, is held out);
 - the build's own formula (`atlas.indicators.rents`), with last year's district rents;
+- the choice of its two constants, each borough predicted with the constants the others choose;
 - pairs of neighbouring districts, to see if the slope on prices holds at short distances.
 Needs the downloads of a London build, and a built bundle for each cell's price per square metre.
 Run from `pipeline/` with `uv run python notebooks/s3_local_rents.py <bundle folder>`.
@@ -193,6 +194,43 @@ def main(bundle: Path) -> None:
         again = pd.concat([aparts[y, size] for y in YEARS], axis=1).corr().to_numpy()
         print(f"  the difference from the borough, year to year: r {again[0, 1]:.2f}, ", end="")
         print(f"{again[1, 2]:.2f}; two years apart {again[0, 2]:.2f}")
+
+    def misses(way: pd.Series) -> pd.DataFrame:
+        """How far `way` is off each district's rents, for every size of home, with its borough."""
+        off = [
+            np.expm1(way.reindex(apart.index) - apart).abs().rename("miss").to_frame()
+            for apart in (aparts[2026, size] for size in ons_london_rents.SIZES)
+        ]
+        table = pd.concat(off, keys=ons_london_rents.SIZES, names=["size"]).dropna()
+        return table.assign(borough=borough_of.reindex(table.index.get_level_values(1)).to_numpy())
+
+    def choose(name: str, tried: dict[float, pd.DataFrame]) -> None:
+        picks, kept = [], []
+        # The mean over the other boroughs is the total less the borough's own part.
+        total = {v: table["miss"].sum() for v, table in tried.items()}
+        for one in sorted(set(borough_of)):
+            own = {v: table.loc[table["borough"] == one] for v, table in tried.items()}
+            others = {v: total[v] - own[v]["miss"].sum() for v in tried}
+            best = min(tried, key=others.__getitem__)
+            picks.append(best)
+            kept.append(own[best])
+        held_out = pd.concat(kept)["miss"].groupby(level="size").mean()
+        print(
+            f"  {name}: {pd.Series(picks).value_counts().to_dict()}; {held_out.round(3).to_dict()}"
+        )
+
+    print("\nThe constants that the other boroughs choose, with how often, and the error held out")
+    built = rents.PRICE_SLOPE, rents.PRIOR_RENTS
+    slopes = {}
+    for rents.PRICE_SLOPE in (0.3, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.8):
+        slopes[rents.PRICE_SLOPE] = misses(formula(2025, with_districts=False))
+    rents.PRICE_SLOPE = built[0]
+    choose("the slope, no district rents", slopes)
+    priors = {}
+    for rents.PRIOR_RENTS in (0, 10, 25, 50, 100, 200):
+        priors[rents.PRIOR_RENTS] = misses(formula(2025, with_districts=True))
+    rents.PRIOR_RENTS = built[1]
+    choose("the rents that count for half", priors)
 
     print("\nWhat prices leave unexplained, from one size of home to another")
     without = formula(2026, with_districts=False)
