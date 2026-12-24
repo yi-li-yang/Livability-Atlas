@@ -402,8 +402,17 @@ datasets:
       The release page states that all content is available under the Open
       Government Licence v3.0. The ONS warns that the sample is purposive,
       leaves out Housing Benefit claimants, and should not be compared across
-      areas or periods. The renting cost uses each district only against its
-      own borough, and spike S3 weighs what the caution means for that.
+      areas or periods. The workbook adds that the figures are not comparable
+      with the ONS's official statistics on private rents, because the sample
+      and the method differ, though both use the rents that Rent Officers
+      collect. The renting cost does both to a degree: it takes each district's
+      ratio to its own borough within this sample, and applies it to the
+      official average of the borough. It places the City of London, which has
+      no official average, by its ratio to the other boroughs in this sample.
+      No figure in pounds from this sample is used. The use holds because the
+      sample's boroughs agree with the official figures for the same size of
+      home (correlation 0.98 to 0.99), and because the result predicts rents it
+      has not seen better than the borough's average does (spike S3).
     attribution: "Source: Office for National Statistics, licensed under the Open Government Licence v3.0."
     tells:
       - The count, mean, quartiles and median of private rents in about 250 London postcode districts, for rooms, studios and one to four bedrooms

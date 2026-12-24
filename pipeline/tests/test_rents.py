@@ -3,13 +3,13 @@ of the area (`atlas.indicators.rents`), and the ONS's rents by postcode district
 
 from collections.abc import Sequence
 
-import numpy as np
+import h3
 import pandas as pd
 import pytest
 from openpyxl import Workbook
 
 from atlas.datasets.cities.london import ons_london_rents
-from atlas.indicators import rents
+from atlas.indicators import pooling, rents
 
 ONE, TWO = "One Bedroom", "Two Bedrooms"
 
@@ -102,17 +102,37 @@ class TestLocalRents:
         )
         assert found.to_list() == pytest.approx([2000, 2000, 3000])
 
-    def test_a_cell_without_homes_has_no_rent_and_one_without_a_price_takes_the_middle(self):
+    def test_a_gap_in_the_prices_takes_the_price_of_the_nearest_cells_not_the_boroughs(self):
+        middle = h3.latlng_to_cell(51.5, -0.1, 9)
+        beside, far = h3.grid_ring(middle, 1)[0], h3.grid_ring(middle, rents.REACH + 3)[0]
+        cells = [middle, beside, far]
         found = rents.local_rents(
             {"B1": 2000.0},
             sample([("B1", ONE, 100, 1500)]),
             sample([]),
-            homes([("a", "D1", 10, 0)]),
-            pd.Series({"b": 9000.0}),
-            {"a": "B1", "b": "B1"},
-            ["a", "b"],
+            homes([(c, "D1", 10, 0) for c in cells]),
+            pd.Series({beside: 5000.0, far: 10000.0}),
+            dict.fromkeys(cells, "B1"),
+            cells,
         )
-        assert found["a"] == pytest.approx(2000) and np.isnan(found["b"])
+        assert found[middle] == pytest.approx(found[beside]) and found[far] > found[beside]
+
+    def test_a_cell_without_homes_takes_the_rent_beside_it_or_else_the_boroughs_average(self):
+        middle = h3.latlng_to_cell(51.5, -0.1, 9)
+        beside, far = h3.grid_ring(middle, 1)[0], h3.grid_ring(middle, rents.REACH + 3)[0]
+        dear = h3.grid_ring(middle, 2)[0]
+        cells = [middle, beside, dear, far]
+        found = rents.local_rents(
+            {"B1": 2000.0},
+            sample([("B1", ONE, 100, 1500)]),
+            sample([]),
+            homes([(beside, "D1", 10, 0), (dear, "D1", 10, 0)]),
+            pd.Series({beside: 5000.0, dear: 10000.0}),
+            dict.fromkeys(cells, "B1"),
+            cells,
+        )
+        assert found[middle] == pytest.approx(found[beside]) and found[beside] < 1900
+        assert found[far] == pytest.approx(2000)
 
     def test_a_borough_without_private_homes_is_averaged_over_all_its_homes(self):
         found = rents.local_rents(
@@ -125,6 +145,20 @@ class TestLocalRents:
             ["a", "b"],
         )
         assert found.mean() == pytest.approx(2000) and found["b"] > found["a"]
+
+
+class TestNearest:
+    middle = h3.latlng_to_cell(51.5, -0.1, 9)
+
+    def test_a_cell_with_a_value_keeps_it_and_a_gap_takes_the_mean_of_the_nearest_ring(self):
+        ring, further = h3.grid_ring(self.middle, 2), h3.grid_ring(self.middle, 3)
+        values = pd.Series({ring[0]: 10.0, ring[1]: 20.0, further[0]: 90.0})
+        found = pooling.nearest(values, [self.middle, ring[0]], 10)
+        assert found.to_dict() == {self.middle: 15.0, ring[0]: 10.0}
+
+    def test_a_gap_beyond_the_reach_stays_a_gap(self):
+        values = pd.Series({h3.grid_ring(self.middle, 4)[0]: 10.0})
+        assert pooling.nearest(values, [self.middle], 3).isna().all()
 
 
 class TestAverages:

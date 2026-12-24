@@ -17,12 +17,16 @@ from typing import cast
 import numpy as np
 import pandas as pd
 
-# Homes that are 10% dearer to buy a square metre are about 7% dearer to rent. Between districts
-# of one borough, and between neighbouring districts, the slope is 0.55 to 0.85, whatever the size
-# of home and the distance (spike S3).
-PRICE_SLOPE = 0.7
+from atlas.indicators import pooling
+
+# Homes that are 10% dearer to buy a square metre are about 5% dearer to rent. Both constants are
+# the ones that predict best the rents of boroughs left out of the choice (spike S3). The slope is
+# chosen with no district rents in the formula, because it matters most where there are few.
+PRICE_SLOPE = 0.55
 # A district's rents count as n / (n + 50) of the difference they show: 200 rents count for 80%.
 PRIOR_RENTS = 50
+# A gap is filled from the nearest cells within this many steps, about 3 km.
+REACH = 10
 
 
 def complete_averages(averages: Mapping[str, float], boroughs: pd.DataFrame) -> dict[str, float]:
@@ -58,8 +62,11 @@ def local_rents(
     `boroughs` and `districts` are the medians of its rents by size of home (`area`, `bedrooms`,
     `count`, `median`); `homes` has a row for each home (`cell`, `district`, and whether it is
     `private`ly rented); `price` is the price per square metre by cell, and `owner` the borough of
-    each cell. A cell with no homes, or in no borough with an average, has no rent. A cell with no
-    price counts as at the middle of its borough."""
+    each cell.
+
+    A gap is filled from the nearest cells within `REACH`: a cell with no price takes theirs, and
+    a cell with no homes takes their rent. Further away, it counts as at the middle of its
+    borough. A cell in no borough with an average has no rent."""
     counted = (
         homes.assign(borough=[owner.get(cell) for cell in homes["cell"]])
         .groupby(["cell", "district", "borough"])["private"]
@@ -74,7 +81,7 @@ def local_rents(
     rented = _each(borough, cast(pd.Series, private.groupby(borough).sum())) > 0
     weight = private.where(rented, every)
 
-    log_price = _log(_each(cell, price))
+    log_price = _log(_each(cell, pooling.nearest(price, sorted(set(cell)), REACH)))
     move = PRICE_SLOPE * (log_price - _each(borough, _mean(log_price, weight, borough)))
     move = move.fillna(0.0)
     said = pd.DataFrame({"district": district, "borough": borough, "move": move, "weight": weight})
@@ -84,7 +91,9 @@ def local_rents(
     average = _each(borough, pd.Series(dict(averages), dtype=float))
     rent = average * factor / _each(borough, _mean(factor, weight, borough))
     # The parts of a cell, one for each district in it, have the same rent.
-    return pd.Series(rent.groupby(cell).first()).reindex(cells).astype(float)
+    found = pooling.nearest(pd.Series(rent.groupby(cell).first()), cells, REACH)
+    middle = pd.Series([averages.get(owner.get(c) or "") for c in cells], index=cells, dtype=float)
+    return found.fillna(middle)
 
 
 def _column(table: pd.DataFrame, name: str) -> pd.Series:
