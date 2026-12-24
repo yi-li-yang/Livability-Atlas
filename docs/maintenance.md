@@ -59,6 +59,7 @@ Most sources give their newest data at the same address, so a refresh picks it u
 | `countries/gb/dft_stats19.py` | `YEARS = (2022, 2023, 2024)` | Road collisions, yearly (autumn) |
 | `countries/gb/hm_land_registry.py` | `YEARS = [2024, 2025, 2026]` | Add each new year in January |
 | `countries/gb/gpps.py` | the 2026 survey's file | GP Patient Survey, yearly (summer) |
+| `countries/gb/voa_dwellings.py` | the table for March 2026 | Valuation Office's Council Tax: stock of properties, yearly (September) |
 | `countries/gb/census_*.py` | Census 2021 | The next census, 2031 |
 | `countries/gb/defra_noise.py` and the release `noise-london-r4` | Round 4 (2022), kept as a release asset (D28) | Defra's strategic noise maps, Round 5 |
 | `countries/gb/ofcom.py` and the release `ofcom-connected-nations-2026` | Connected Nations 2026, kept as a release asset (D29) | Ofcom's Connected Nations, yearly (winter) |
