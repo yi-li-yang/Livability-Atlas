@@ -626,6 +626,18 @@ def _waiting(members: Sequence[Scheme], today: date) -> Site | None:
     return _made(_main(open_), open_, "waiting", homes, homes)
 
 
+def _asked_since(site: Site, members: Sequence[Scheme], today: date) -> Site | None:
+    """The newer application of another size for land that has a permission already, as where 532
+    homes are asked for in place of 120. It is listed beside the permission, and waits."""
+    asked = _waiting([s for s in members if s.kind == "permission"], today)
+    if site.stage not in ("building", "permission") or asked is None:
+        return None
+    new, old = asked.homes + asked.rooms, site.homes + site.rooms
+    newer = asked.since is not None and site.since is not None and asked.since > site.since
+    same = min(new, old) >= SAME_PLOT * max(new, old)
+    return asked if newer and new >= MINIMUM_HOMES and not same else None
+
+
 def _lapsed(live: Sequence[Scheme], today: date) -> Site | None:
     """The permission that ran out in the last year, though its council still records it as
     approved: it may have been started and not reported, or be renewed."""
@@ -702,5 +714,11 @@ def sites(schemes: Sequence[Scheme], certificates: pd.DataFrame, today: date) ->
     joined = [placed for members in group(ordered) if (placed := _with_places(members))]
     candidates = [c for members in joined for c in _candidates(members)]
     certify(candidates, certificates)
-    found = [site for c in candidates if (site := _site(_up_to_date(c, today), today)) is not None]
-    return sorted(found, key=lambda s: s.id)
+    found: dict[str, Site] = {}
+    for c in candidates:
+        site = _site(_up_to_date(c, today), today)
+        if site is not None:
+            found[site.id] = site
+            if (asked := _asked_since(site, c.members, today)) is not None:
+                found.setdefault(asked.id, asked)
+    return [found[k] for k in sorted(found)]

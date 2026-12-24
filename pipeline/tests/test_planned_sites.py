@@ -516,6 +516,23 @@ def test_a_permission_that_ran_out_in_the_last_year_is_not_dropped_in_silence():
     assert only([late, new]).stage == "waiting"
 
 
+def test_a_newer_plan_for_land_with_permission_is_listed_as_waiting():
+    # As 5 St George's House: 532 homes are asked for where 120 have permission.
+    now = scheme(homes=120)
+    asked = scheme(
+        "26/01099/FUL", state="waiting", homes=532, decided=None, received=date(2026, 5, 1)
+    )
+    found = sites([now, asked], NONE, TODAY)
+    assert [(s.stage, s.homes) for s in found] == [("permission", 120), ("waiting", 532)]
+    # The same homes asked for again, an older plan, or the details of a permission say no more.
+    for other in (
+        replace(asked, homes=120),
+        replace(asked, received=date(2024, 1, 1)),
+        replace(asked, kind="detail"),
+    ):
+        assert only([now, other]).stage == "permission"
+
+
 def test_a_building_that_opened_unreported_gives_way_to_the_next_one_there():
     college = scheme(
         "17/06064/FUL", state="started", homes=0, floorspace=15880.0, decided=date(2018, 3, 26)

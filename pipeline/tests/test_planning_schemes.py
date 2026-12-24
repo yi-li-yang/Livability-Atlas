@@ -351,7 +351,15 @@ class TestHomesWithoutANumber:
         said = "3,365 new homes (Use Class C3) and 463 student or co-living units"
         assert stated(said) == {"home": 3365, "student": 463}
         assert stated("25 short stay apartments (Use Class C1)") is None
-        assert stated("30 serviced apartments") is None
+        for not_new in (
+            "30 serviced apartments",
+            "19no hotel apartments",
+            "Change of use of Arches 895 and 899 to Sui Generis (public houses, wine bars)",
+            "Redevelopment of 24 James Street for flats",
+            "A roof extension while retaining 12no residential units",
+            "Extensions to existing detached building (comprising 12 self-contained flats)",
+        ):
+            assert stated(not_new) is None, not_new
 
     def test_a_record_with_nothing_but_a_description_is_read_from_it(self):
         # As Edgware town centre, whose record holds no homes and no floorspace.
@@ -365,6 +373,7 @@ class TestHomesWithoutANumber:
         for works in (
             "Replacement of windows to a block of 44 flats of three storeys",
             "Approval of details of the redevelopment for 850 homes",
+            "Details of condition 7 pursuant to the re-development of the site for 54 apartments",
             "Erection of a block with nine flats",
             "Installation of a riser to a three storey block of 32 flats",
         ):

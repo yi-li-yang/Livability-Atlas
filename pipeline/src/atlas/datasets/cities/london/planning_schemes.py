@@ -182,7 +182,8 @@ _VARIES = re.compile(
     r"(conditions?|drawings|plans|permission)|deed of variation"
 )
 _DETAILS_OF = re.compile(
-    r"approval of (the )?details|(submission|approval) of (all |the )?(reserved matters|details)"
+    r"approval of (the )?details|(approve )?details of (the )?conditions?\b"
+    r"|(submission|approval) of (all |the )?(reserved matters|details)"
     r"|details (submitted|reserved|pursuant)|reserved matters (application|approval)"
 )
 
@@ -427,13 +428,14 @@ _SHARED = re.compile(r"co-?\s?living|shared[- ]living|\bhmo\b|multiple occupatio
 _HOME_WORDS = (
     r"\b(?:dwelling(?:house)?s?"
     r"|(?<!serviced )(?<!short[- ]stay )(?:flat|apartment)s?(?![- ](?:roof|hotel))"
-    r"|maisonettes?|houses|homes|c3"
+    r"|maisonettes?|(?<!public )houses|homes|c3"
     r"|residential (?:units?|accommodation|development|floorspace|uses|buildings|blocks))\b"
 )
 _HOMES = re.compile(_HOME_WORDS, re.I)
 # Homes that are there already: "demolition of two dwellings", "change of use from flats".
 _OLD_HOMES = re.compile(
-    r"\b(?:demoli\w*|existing|removal of|change of use (?:of|from)|conversion of|adjoining)\b"
+    r"\b(?:existing (?:\w+ ){1,4}\(comprising|demoli\w*|existing|retain\w*|removal of"
+    r"|change of use (?:of|from)|conversion of|adjoining)\b"
     r"(?:(?!\band\b|\bto\b|erect|construct|redevelop|provi|compris)[^.;]){0,60}?"
     rf"{_HOME_WORDS}(?:\s*\((?:use )?class(?:es)? c\d[^)]*\))?",
     re.I,
@@ -487,8 +489,9 @@ def listed_twice(homes: int, description: str) -> bool:
 
 _STATED = re.compile(
     r"(?<![\d.,/])(\d{1,2},\d{3}|\d{2,5})(?:\s*(?:no\.?|x))?\s+"
-    r"(?:\(?(?!commercial|industrial|retail|office|employment|light|sq|m2|storey"
-    r"|serviced|short[- ]stay|\d)[a-z0-9.,()/\-]+\)?\s+){0,4}?"
+    r"(?:(?!\(?(?:commercial|industrial|retail|office|employment|light|sq|m2|storey"
+    r"|serviced|short[- ]stay|hotel|public|street|road|lane|avenue|\d))"
+    r"\(?[a-z0-9.,()/\-]+\)?\s+){0,4}?"
     r"(?:homes|dwellings|dwellinghouses|residential units|flats|apartments|houses|bed ?spaces"
     r"|(?:student|co-living|hmo) (?:rooms|beds|units))\b",
     re.I,
