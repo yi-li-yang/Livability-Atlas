@@ -60,6 +60,8 @@ PLACES = {
     "Barbican": (51.5202, -0.0950),
     "Upminster": (51.5590, 0.2560),
     "Becontree": (51.5480, 0.1290),  # the council's estate of cottages from the 1920s
+    "Greenwich Peninsula": (51.4995, 0.0049),
+    "Convoys Wharf": (51.4868, -0.0283),
 }
 
 FACTS = Facts()
@@ -1215,6 +1217,32 @@ def inspection_levels(cells: Cells) -> str:
     expect(50 < middle < 75, f"the median is {middle:.0f}, and 50 is meeting the standard")
     expect(high - low > 20, f"nine cells in ten are between {low:.0f} and {high:.0f}")
     return f"median {middle:.0f}, 5th percentile {low:.0f}, 95th {high:.0f}"
+
+
+@FACTS.add(
+    "Thousands of homes are still to be built at Greenwich Peninsula and Convoys Wharf, and none "
+    "in Richmond Park. A cell has no value only where its council's records are old",
+    needs=("planned_homes",),
+)
+def planned_homes(cells: Cells) -> str:
+    # No total where a council's records are old: Bromley, a tenth of London, in December 2026.
+    reach = covered(cells, "planned_homes")
+    expect(reach > 0.75, f"only {share(reach)} of cells have a value")
+    peninsula = cells.at("Greenwich Peninsula", "planned_homes")
+    wharf = cells.at("Convoys Wharf", "planned_homes")
+    park = cells.at("Richmond Park", "planned_homes")
+    middle = float(np.median(present(cells, "planned_homes")))
+    # Permissions of 12,898 and 3,500 homes, both recorded as under way and far from finished.
+    expect(peninsula > 5000, f"Greenwich Peninsula {number(peninsula)}")
+    expect(wharf > 1500, f"Convoys Wharf {number(wharf)}")
+    expect(park == 0, f"Richmond Park {number(park)}")
+    # Few homes have a large site near: more would mean that outlines and their parts are summed.
+    expect(middle < 300, f"the middle hex cell has {number(middle)}")
+    return (
+        f"{share(reach)} of cells, Greenwich Peninsula {number(peninsula)}, "
+        f"Convoys Wharf {number(wharf)}, "
+        f"Richmond Park {number(park)}, the middle hex cell {number(middle)}"
+    )
 
 
 # --- Community and people ---

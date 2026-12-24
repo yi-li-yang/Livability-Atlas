@@ -4,6 +4,7 @@ import { Map as MapLibreMap, setWorkerUrl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useEffect, useRef, useState } from "react";
+import { type PlannedSite, siteRadius } from "../planned/sites";
 import {
   EXCLUDED,
   FEW_HOMES_OUTLINE_MAX_PIXELS,
@@ -108,6 +109,7 @@ export function HexMap({
   focus,
   places = [],
   marks = [],
+  sites = [],
   onHover,
   onSelect,
   scheme = "light",
@@ -131,6 +133,8 @@ export function HexMap({
   places?: readonly { name: string; lat: number; lng: number }[];
   /** The top neighbourhoods' best cells, marked on the map with their places in the list. */
   marks?: readonly { cell: number; place: number }[];
+  /** The sites where something is going to be built, while the user has them on the map. */
+  sites?: readonly PlannedSite[];
   onHover: (hover: Hover | null) => void;
   /** Called with the cell that was clicked, or null for a click on no cell. */
   onSelect: (index: number | null) => void;
@@ -307,6 +311,28 @@ export function HexMap({
             getFillColor: uncheckedDot,
             opacity,
           }),
+          // What is going to be built, in ink and ground so that it reads on any score's colour: a
+          // full disc is being built, a ring has permission, and a thin circle waits for a decision.
+          new ScatterplotLayer<PlannedSite, InMap>({
+            id: "planned-sites",
+            beforeId: stack.labelsBefore,
+            data: sites,
+            getPosition: (site) => [site.lng, site.lat],
+            getRadius: siteRadius,
+            radiusUnits: "meters",
+            radiusMinPixels: 2.5,
+            radiusMaxPixels: 22,
+            getFillColor: (site) =>
+              site.stage === "building"
+                ? ink
+                : site.stage === "permission"
+                  ? ground
+                  : [0, 0, 0, 0],
+            getLineColor: (site) => (site.stage === "building" ? ground : ink),
+            lineWidthUnits: "pixels",
+            getLineWidth: (site) => (site.stage === "permission" ? 2 : 1),
+            stroked: true,
+          }),
           new PolygonLayer<HexCell, InMap>({
             id: "selected-cell",
             beforeId: stack.labelsBefore,
@@ -372,6 +398,7 @@ export function HexMap({
     selected,
     places,
     marks,
+    sites,
     onHover,
     scheme,
   ]);
@@ -381,6 +408,7 @@ export function HexMap({
       ref={container}
       data-testid="map"
       data-cells={cells.length}
+      data-sites={sites.length}
       className="h-full w-full"
     />
   );

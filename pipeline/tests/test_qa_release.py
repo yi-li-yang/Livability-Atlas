@@ -108,3 +108,35 @@ def test_a_published_bundle_that_moved_on_purpose_passes_when_checked_again(tmp_
     release(new, catalogue, regional=NOTHING_REGIONAL, accept_changes=True)
     again = check(new, catalogue, regional=NOTHING_REGIONAL)
     assert again.published and not again.failed
+
+
+def test_a_bundle_that_holds_the_planned_sites_is_not_published(tmp_path, catalogue):
+    from atlas.qa.release import not_public
+
+    named = write_sample(tmp_path, publish=False)
+    spoil(
+        named,
+        manifest=lambda m: m.update(
+            planned_sites={
+                "file": "planned-sites.parquet",
+                "dataset": "gla-planning-schemes",
+                "radius": 500.0,
+                "as_of": "2026-12-23",
+            }
+        ),
+    )
+    assert not_public(named, catalogue) == ["gla-planning-schemes"]
+    with pytest.raises(ValueError, match="gla-planning-schemes"):
+        release(named, catalogue, regional=NOTHING_REGIONAL)
+    assert not (tmp_path / "london" / "latest.json").exists()
+
+
+def test_a_file_of_planned_sites_that_no_manifest_entry_explains_is_not_published(
+    tmp_path, catalogue
+):
+    from atlas.qa.release import not_public
+
+    folder = write_sample(tmp_path, publish=False)
+    assert not_public(folder, catalogue) == []
+    (folder / "planned-sites.parquet").write_bytes(b"")
+    assert not_public(folder, catalogue) == ["planned-sites.parquet"]

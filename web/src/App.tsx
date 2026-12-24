@@ -64,6 +64,8 @@ import {
   withPlace,
 } from "./features/places/places";
 import { minutesToPlaces, withPlaces } from "./features/places/withPlaces";
+import { PlannedNearby } from "./features/planned/PlannedNearby";
+import { drawn, loadSites, type PlannedSite } from "./features/planned/sites";
 import { PresetPicker } from "./features/presets/PresetPicker";
 import {
   fromPreset,
@@ -112,6 +114,8 @@ import { useIsPhone } from "./useIsPhone";
 const BUNDLES_URL =
   import.meta.env.VITE_BUNDLES_URL ?? `${import.meta.env.BASE_URL}bundles`;
 const REGION = "london";
+/** One empty list, so that the map is not drawn again for a new one. */
+const NO_SITES: readonly PlannedSite[] = [];
 
 type State =
   | { status: "loading" }
@@ -250,6 +254,11 @@ export function App() {
     | { status: "ready"; data: TravelData }
   >({ status: "idle" });
   const postcodes = useRef<Promise<PostcodeTable | null> | null>(null);
+  // The sites where something is going to be built, where the bundle holds them: null until they
+  // have loaded, and where it does not. The reasons always list them; the map draws them on request.
+  const [sites, setSites] = useState<readonly PlannedSite[] | null>(null);
+  const sitesDrawn = useMemo(() => drawn(sites ?? NO_SITES), [sites]);
+  const [showSites, setShowSites] = useState(false);
   const [focus, setFocus] = useState<{
     lng: number;
     lat: number;
@@ -335,6 +344,17 @@ export function App() {
         ? now
         : now.filter((cell) => have.has(cell)),
     );
+  }, [loadedBundle]);
+  useEffect(() => {
+    if (!loadedBundle?.manifest.planned_sites) return;
+    let current = true;
+    loadSites(loadedBundle).then(
+      (found) => current && setSites(found),
+      (error) => console.error(error),
+    );
+    return () => {
+      current = false;
+    };
   }, [loadedBundle]);
   // The travel files are large, so they load only once the user has a place.
   useEffect(() => {
@@ -628,6 +648,24 @@ export function App() {
   const hovered =
     hover && hover.index !== selected ? explained(hover.index) : null;
   const chosen = explained(selected);
+  const plannedFile = bundle?.manifest.planned_sites;
+  const chosenCell = selected === null ? undefined : bundle?.cells[selected];
+  let plannedNearby = null;
+  if (sites && plannedFile && chosenCell) {
+    const [lat, lng] = cellToLatLng(chosenCell);
+    const council =
+      selected === null ? undefined : neighbourhoodAt(bundle, selected)?.area;
+    const until = council && plannedFile.old_records?.[council];
+    plannedNearby = (
+      <PlannedNearby
+        sites={sites}
+        point={{ lat, lng }}
+        radius={plannedFile.radius}
+        asOf={plannedFile.as_of}
+        old={until ? { council, until } : undefined}
+      />
+    );
+  }
 
   const preferences =
     state.status === "ready" ? (
@@ -791,6 +829,7 @@ export function App() {
         spread={spread}
         topMarked={!viewName && top.length > 0}
         leftOut={leftOut}
+        planned={sites && { on: showSites, onToggle: setShowSites }}
       />
     ) : null;
 
@@ -840,6 +879,7 @@ export function App() {
           onHover={phone ? () => {} : setHover}
           places={places}
           marks={marks}
+          sites={showSites ? sitesDrawn : NO_SITES}
           onSelect={(index) => {
             if (picking !== null && index !== null && bundle) {
               const [lat, lng] = cellToLatLng(bundle.cells[index]);
@@ -968,6 +1008,7 @@ export function App() {
                   }
                 : undefined
             }
+            planned={plannedNearby}
             phone={phone}
             onClose={() => setSelected(null)}
           />

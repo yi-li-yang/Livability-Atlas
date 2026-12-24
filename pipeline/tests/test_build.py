@@ -1256,3 +1256,50 @@ def test_a_commercial_build_leaves_out_a_familys_indicator_whose_dataset_is_not_
     assert (
         "sunday_times_best_places" not in pq.read_table(commercial / "cells.parquet").column_names
     )
+
+
+def _with_a_planned_site(monkeypatch):
+    from atlas.families import Family
+    from atlas.publish.bundle import PlannedSite, PlannedSites
+
+    site = PlannedSite(
+        name="Gas Works",
+        borough="Camden",
+        ref="24/1",
+        stage="waiting",
+        lat=51.5,
+        lng=-0.1,
+        homes=90,
+        left=90,
+        rooms=0,
+        rooms_left=0,
+        counted=90.0,
+        floorspace=None,
+        storeys=None,
+        since=None,
+    )
+    family = Family(
+        "sites",
+        lambda ctx: {},
+        planned=lambda ctx: PlannedSites([site], "gla-planning-schemes", (), 500.0, "2026-12-23"),
+        planned_dataset="gla-planning-schemes",
+    )
+    monkeypatch.setattr(build_module.families, "discover", lambda: [family])
+
+
+@pytest.mark.parametrize(
+    ("public", "commercial", "held"),
+    [(True, False, False), (False, False, True), (False, True, False)],
+)
+def test_only_a_local_build_that_is_not_commercial_holds_the_planned_sites(
+    monkeypatch, tmp_path, public, commercial, held
+):
+    use_synthetic_data(monkeypatch, tmp_path)
+    _with_a_planned_site(monkeypatch)
+    bundle = build_region(
+        "london", data_dir=tmp_path / "data", public=public, commercial=commercial, publish=False
+    )
+    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+    assert (bundle / "planned-sites.parquet").exists() is held
+    assert (manifest.get("planned_sites") is not None) is held
+    assert ("gla-planning-schemes" in {d["id"] for d in manifest["datasets"]}) is held

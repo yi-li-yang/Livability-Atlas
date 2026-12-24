@@ -147,6 +147,27 @@ class ManifestTravel(_Model):
     postcodes: str | None = None
 
 
+class ManifestPlannedSites(_Model):
+    """The file of the sites where something is going to be built, beside `cells.parquet`, for the
+    map and the reasons. Present only where the build may hold it: its dataset has its own marking
+    in the catalogue (`public`), since a list of single schemes is a larger step than a total."""
+
+    # `name`, `borough`, `ref` (the council's reference), `stage` ("building", "permission",
+    # "waiting" or "lapsed"), `lat`, `lng`, `homes` (permitted or asked for), `left` (still to be
+    # built), `rooms` and `rooms_left` (the same for rooms for students or shared living), `counted`
+    # (what is left as homes, with several rooms to a home, as a cell's total counts it),
+    # `floorspace` (square metres, where there are fewer than 10 homes and rooms), `storeys` and
+    # `since` ("2024-06", when it was permitted, received if it is waiting, or ran out); null where
+    # the records do not say.
+    file: str
+    dataset: str  # the id of the dataset it is from, one of `datasets`
+    radius: float  # metres in a straight line within which a site is near a cell
+    as_of: str  # the day the records were taken, as they say it
+    # The local authorities whose records are out of date, each with the month they end ("2025-07").
+    # What was permitted there since is missing, so their cells have no total.
+    old_records: dict[str, str] = {}
+
+
 class ManifestHomes(_Model):
     """Where people live (D22). A score describes the homes in a cell, so a cell with fewer than
     `minimum` homes, such as a park, an airport or an industrial estate, has no score."""
@@ -178,3 +199,5 @@ class Manifest(_Model):
     presets: list[ManifestPreset] | None = None
     # The station matrix and each cell's stations, for the travel estimate to a user's places.
     travel: ManifestTravel | None = None
+    # The sites where something is going to be built, where the build may hold them.
+    planned_sites: ManifestPlannedSites | None = None

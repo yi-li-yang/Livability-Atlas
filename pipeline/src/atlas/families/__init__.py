@@ -45,7 +45,7 @@ from atlas.datasets.world import overture
 from atlas.indicators import crime, reach
 from atlas.indicators import places as place_pool
 from atlas.indicators.station_matrix import STREET_FACTOR, WALK_METRES_A_MINUTE
-from atlas.publish.bundle import Choice, Travel
+from atlas.publish.bundle import Choice, PlannedSites, Travel
 from atlas.spatial import walking
 from atlas.spatial.grid import bounds_bng, cell_centres_bng, cells_at_bng, lonlat_box
 
@@ -202,6 +202,10 @@ class Family:
     choices: Callable[[Context], Mapping[str, list[Choice]]] | None = None
     built_from: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     regions: tuple[str, ...] | None = None  # the regions it is for; None means every region
+    # The sites where something is going to be built, for the bundle's file of them, and the dataset
+    # whose marking in the catalogue says whether a build may hold that file.
+    planned: Callable[[Context], PlannedSites] | None = None
+    planned_dataset: str | None = None
 
 
 def discover(package: str = "atlas.families") -> list[Family]:
@@ -247,6 +251,16 @@ def run(
                 made_by[indicator] = family.name
                 choices[indicator] = options
     return columns, choices
+
+
+def planned_sites(found: Sequence[Family], ctx: Context, allowed: set[str]) -> PlannedSites | None:
+    """The region's planned sites, from the family that makes them, if their dataset is among the
+    `allowed` ones."""
+    for family in found:
+        here = family.regions is None or ctx.region_id in family.regions
+        if family.planned is not None and here and family.planned_dataset in allowed:
+            return family.planned(ctx)
+    return None
 
 
 def built_from(found: Sequence[Family]) -> dict[str, tuple[str, ...]]:

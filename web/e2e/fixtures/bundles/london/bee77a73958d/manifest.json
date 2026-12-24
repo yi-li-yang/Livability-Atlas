@@ -1,6 +1,6 @@
 {
   "format_version": 2,
-  "version": "b8ce649d86b4",
+  "version": "bee77a73958d",
   "region": {
     "id": "london",
     "name": "London"
@@ -58,10 +58,17 @@
           "children": [
             {
               "id": "walk-to-green-space",
-              "name": "Walk to a green space",
+              "name": "Green space on foot",
               "default_weight": 3,
               "starts_counted": true,
-              "indicator": "walk-to-green-space"
+              "children": [
+                {
+                  "id": "nearest-green-space",
+                  "name": "Walk to a green space",
+                  "default_weight": 3,
+                  "indicator": "nearest-green-space"
+                }
+              ]
             }
           ]
         }
@@ -197,7 +204,12 @@
         "t0": 25.0,
         "t1": 6.0
       },
-      "datasets": ["tfl-unified-api", "naptan", "openstreetmap"]
+      "datasets": [
+        "tfl-unified-api",
+        "naptan",
+        "tfl-station-topology",
+        "openstreetmap"
+      ]
     },
     {
       "id": "travel-time-to-places",
@@ -211,7 +223,12 @@
         "t0": 90.0,
         "t1": 15.0
       },
-      "datasets": ["tfl-unified-api", "openstreetmap"]
+      "datasets": [
+        "tfl-unified-api",
+        "naptan",
+        "tfl-station-topology",
+        "openstreetmap"
+      ]
     },
     {
       "id": "burglary",
@@ -320,18 +337,24 @@
       ]
     },
     {
-      "id": "walk-to-green-space",
+      "id": "nearest-green-space",
       "name": "Walk to a green space",
-      "column": "walk_to_green_space",
+      "column": "nearest_green_space",
       "unit": "minutes on foot",
       "evidence_type": "direct",
       "preference_type": "fixed",
       "curve": {
         "shape": "ramp",
         "t0": 15.0,
-        "t1": 4.0
+        "t1": 5.0
       },
-      "datasets": ["os-open-greenspace", "openstreetmap"]
+      "datasets": [
+        "os-open-greenspace",
+        "openstreetmap",
+        "local-nature-reserves",
+        "crow-section-15-land",
+        "woods-for-all"
+      ]
     },
     {
       "id": "gp-walk",
@@ -416,6 +439,15 @@
   ],
   "datasets": [
     {
+      "id": "crow-section-15-land",
+      "name": "Commons with older rights of access (CRoW Act 2000, Section 15)",
+      "publisher": "Natural England",
+      "url": "https://naturalengland-defra.opendata.arcgis.com/datasets/c48778d5b5fb4172b53dad2a2438ba94",
+      "licence": "OGL-UK-3.0",
+      "attribution": "© Natural England copyright. Contains Ordnance Survey data © Crown copyright and database right 2024.",
+      "date": "2024"
+    },
+    {
       "id": "epc-domestic",
       "name": "Energy performance certificates for homes, England and Wales",
       "publisher": "Ministry of Housing, Communities and Local Government (MHCLG)",
@@ -425,6 +457,15 @@
       "date": "certificates lodged since 2008"
     },
     {
+      "id": "gla-planning-schemes",
+      "name": "Planning London Datahub, scheme by scheme",
+      "publisher": "Greater London Authority (GLA)",
+      "url": "https://www.london.gov.uk/what-we-do/planning/digital-planning-0/planning-london-datahub",
+      "licence": "unknown",
+      "attribution": "Greater London Authority, Planning London Datahub.",
+      "date": "updated daily; decided since 2014, or received in the last three years"
+    },
+    {
       "id": "hoc-msoa-names",
       "name": "MSOA Names (House of Commons Library)",
       "publisher": "House of Commons Library",
@@ -432,6 +473,15 @@
       "licence": "LicenseRef-OPL-3.0",
       "attribution": "Contains Parliamentary information licensed under the Open Parliament Licence v3.0. MSOA names: House of Commons Library.",
       "date": "version 2.3, 13 February 2026"
+    },
+    {
+      "id": "local-nature-reserves",
+      "name": "Local nature reserves (Natural England, through planning.data.gov.uk)",
+      "publisher": "Natural England",
+      "url": "https://www.planning.data.gov.uk/dataset/local-nature-reserve",
+      "licence": "OGL-UK-3.0",
+      "attribution": "Contains Natural England data © Natural England copyright, licensed under the Open Government Licence v3.0.",
+      "date": "daily"
     },
     {
       "id": "naptan",
@@ -500,7 +550,7 @@
       "id": "ons-output-area-boundaries",
       "name": "Output Areas (December 2021) Boundaries EW BGC (V2) and Rural Urban Classification",
       "publisher": "Office for National Statistics (ONS)",
-      "url": "https://www.data.gov.uk/dataset/4d4e021d-fe98-4a0e-88e2-3ead84538537/output-areas-december-2021-boundaries-ew-bgc-v21",
+      "url": "https://www.data.gov.uk/dataset/c1975434-01b2-4c68-bd7e-c1300b7221d4/output-areas-december-2021-boundaries-ew-bgc-v2-and-rural-urban-classification",
       "licence": "OGL-UK-3.0",
       "attribution": "Source: Office for National Statistics licensed under the Open Government Licence v.3.0. Contains OS data © Crown copyright and database right 2026.",
       "date": "2021"
@@ -560,6 +610,15 @@
       "date": "2015"
     },
     {
+      "id": "tfl-station-topology",
+      "name": "TfL station topology (step-free access)",
+      "publisher": "Transport for London",
+      "url": "https://tfl.gov.uk/info-for/open-data-users/our-open-data",
+      "licence": "LicenseRef-TfL-Open-Data",
+      "attribution": "Powered by TfL Open Data. Contains OS data © Crown copyright and database rights 2016 and Geomni UK Map data © and database rights [2019].",
+      "date": "October 2026"
+    },
+    {
       "id": "tfl-unified-api",
       "name": "TfL Unified API",
       "publisher": "Transport for London",
@@ -567,6 +626,15 @@
       "licence": "LicenseRef-TfL-Open-Data",
       "attribution": "Powered by TfL Open Data. Contains OS data © Crown copyright and database rights 2016 and Geomni UK Map data © and database rights [2019].",
       "date": "live, updated continually"
+    },
+    {
+      "id": "woods-for-all",
+      "name": "Woods for All",
+      "publisher": "Forestry Commission",
+      "url": "https://www.arcgis.com/home/item.html?id=cdcfc9ba854141ecbfaa6c51d91e7051",
+      "licence": "OGL-UK-3.0",
+      "attribution": "Contains, or is based on, information supplied by the Forestry Commission. © Crown copyright and database right 2025 Ordnance Survey AC0000814847.",
+      "date": "2025-10"
     }
   ],
   "neighbourhoods": [
@@ -765,5 +833,14 @@
     "walk_metres_a_minute": 80.0,
     "street_factor": 1.33,
     "postcodes": "postcodes.parquet"
+  },
+  "planned_sites": {
+    "file": "planned-sites.parquet",
+    "dataset": "gla-planning-schemes",
+    "radius": 500.0,
+    "as_of": "2026-12-23",
+    "old_records": {
+      "City of London": "2025-07"
+    }
   }
 }

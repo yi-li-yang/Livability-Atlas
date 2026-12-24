@@ -9,8 +9,8 @@ part of the hash.
 import hashlib
 import io
 import json
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +34,7 @@ from atlas.publish.manifest import (
     ManifestLimit,
     ManifestNeighbourhood,
     ManifestOption,
+    ManifestPlannedSites,
     ManifestPreset,
     ManifestRamp,
     ManifestRegion,
@@ -57,6 +58,64 @@ class Travel:
 
 TRAVEL_FILES = ("stations.parquet", "cell-stations.parquet", "station-matrix.parquet")
 POSTCODES_FILE = "postcodes.parquet"
+
+
+PLANNED_SITES_FILE = "planned-sites.parquet"
+
+
+@dataclass(frozen=True)
+class PlannedSite:
+    """A site where something is going to be built (see `ManifestPlannedSites` for the fields)."""
+
+    name: str
+    borough: str
+    ref: str
+    stage: str
+    lat: float
+    lng: float
+    homes: int | None
+    left: int | None
+    rooms: int
+    rooms_left: int
+    counted: float
+    floorspace: float | None
+    storeys: int | None
+    since: str | None
+
+
+@dataclass(frozen=True)
+class PlannedSites:
+    """The planned sites of a region, the dataset they are from and the others to credit, how near
+    a site is to a cell, and the day the records were taken."""
+
+    sites: Sequence[PlannedSite]
+    dataset: str
+    also_from: Sequence[str]
+    radius: float
+    as_of: str
+    old_records: Mapping[str, str] = field(default_factory=dict)  # local authority to "2025-07"
+
+
+def _planned_sites_file(planned: PlannedSites) -> bytes:
+    kinds = {
+        "name": pa.string(),
+        "borough": pa.string(),
+        "ref": pa.string(),
+        "stage": pa.string(),
+        "lat": pa.float64(),
+        "lng": pa.float64(),
+        "homes": pa.int32(),
+        "left": pa.int32(),
+        "rooms": pa.int32(),
+        "rooms_left": pa.int32(),
+        "counted": pa.float64(),
+        "floorspace": pa.float64(),
+        "storeys": pa.int32(),
+        "since": pa.string(),
+    }
+    return _parquet(
+        pa.table({k: pa.array([getattr(s, k) for s in planned.sites], t) for k, t in kinds.items()})
+    )
 
 
 def _parquet(table: pa.Table) -> bytes:
@@ -279,6 +338,7 @@ def _manifest(
     choices: dict[str, list[Choice]],
     neighbourhoods: Neighbourhoods | None = None,
     homes: Homes | None = None,
+    planned: PlannedSites | None = None,
 ) -> Manifest:
     region = catalogue.regions[region_id]
     leaves = {}
@@ -325,6 +385,8 @@ def _manifest(
         used |= set(neighbourhoods.datasets)
     if homes is not None:
         used |= set(homes.datasets)
+    if planned is not None:
+        used |= {planned.dataset, *planned.also_from}
     datasets = [
         ManifestDataset(
             id=d.id,
@@ -355,6 +417,15 @@ def _manifest(
         else None,
         homes=ManifestHomes(column=HOMES_COLUMN, minimum=homes.minimum)
         if homes is not None
+        else None,
+        planned_sites=ManifestPlannedSites(
+            file=PLANNED_SITES_FILE,
+            dataset=planned.dataset,
+            radius=planned.radius,
+            as_of=planned.as_of,
+            old_records=dict(planned.old_records),
+        )
+        if planned is not None
         else None,
         presets=manifest_presets(
             catalogue.presets, tree=_tree_ids(factors), indicators=set(indicator_ids)
@@ -396,6 +467,7 @@ def write_bundle(
     neighbourhoods: Neighbourhoods | None = None,
     homes: Homes | None = None,
     travel: Travel | None = None,
+    planned: PlannedSites | None = None,
     out_dir: Path,
     publish: bool = True,
 ) -> Path:
@@ -439,6 +511,7 @@ def write_bundle(
         choices,
         neighbourhoods,
         homes,
+        planned,
     )
     known = _known_places(catalogue.regions[region_id], cells)
     if known:
@@ -467,6 +540,8 @@ def write_bundle(
     )
     parquet = _parquet(table)
     extra = _travel_files(travel, len(cells)) if travel is not None else {}
+    if planned is not None:
+        extra[PLANNED_SITES_FILE] = _planned_sites_file(planned)
     if travel is not None:
         manifest = manifest.model_copy(
             update={

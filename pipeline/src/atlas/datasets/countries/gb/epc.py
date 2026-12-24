@@ -20,6 +20,7 @@ from typing import IO
 import numpy as np
 import pandas as pd
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.csv as pacsv
 import requests
 
@@ -186,6 +187,24 @@ def tenure_of(text: object) -> str | None:
     return TENURES.get(str(text).strip().lower())
 
 
+def _home_keys(every: pd.DataFrame) -> pd.Series:
+    """What tells one home from another: its UPRN, or the fingerprint of its address where the
+    certificate has none."""
+    without = every["uprn"].isna() | (every["uprn"].str.strip() == "")
+    key = pd.Series(every["uprn"].where(~without))
+    key.loc[without] = [
+        address_key(p, one, two, three)
+        for p, one, two, three in zip(
+            every.loc[without, "postcode"],
+            every.loc[without, "address1"],
+            every.loc[without, "address2"],
+            every.loc[without, "address3"],
+            strict=True,
+        )
+    ]
+    return key
+
+
 def read_stock(path: Path, postcodes: set[str]) -> pd.DataFrame:
     """The homes at the given postcodes (written without spaces, in capitals), one row for each,
     from the latest certificate of the home: its `postcode`, `efficiency` (the SAP points, 1 to
@@ -214,19 +233,7 @@ def read_stock(path: Path, postcodes: set[str]) -> pd.DataFrame:
             {"postcode": [], "efficiency": [], "built": [], "tenure": [], "property_type": []}
         )
     every = pd.concat(frames, ignore_index=True)
-    without = every["uprn"].isna() | (every["uprn"].str.strip() == "")
-    key = every["uprn"].where(~without)
-    key.loc[without] = [
-        address_key(p, one, two, three)
-        for p, one, two, three in zip(
-            every.loc[without, "postcode"],
-            every.loc[without, "address1"],
-            every.loc[without, "address2"],
-            every.loc[without, "address3"],
-            strict=True,
-        )
-    ]
-    every["home"] = key
+    every["home"] = _home_keys(every)
     latest = every.sort_values("lodgement_date", kind="stable").drop_duplicates("home", keep="last")
     efficiency = np.asarray(
         pd.to_numeric(latest["current_energy_efficiency"], errors="coerce"), dtype=float
@@ -251,5 +258,65 @@ def stock(data_dir: Path, region_id: str, postcodes: set[str]) -> pd.DataFrame:
     if kept.exists():
         return pd.read_parquet(kept)
     table = read_stock(archive, postcodes)
+    table.to_parquet(kept)
+    return table
+
+
+NEW_COLUMNS = [
+    "address1",
+    "address2",
+    "address3",
+    "postcode",
+    "lodgement_date",
+    "transaction_type",
+    "uprn",
+]
+
+
+def read_new_dwellings(path: Path, postcodes: set[str]) -> pd.DataFrame:
+    """The homes that got a certificate as a new dwelling, counted by `postcode` and by the `month`
+    of the home's first such certificate ("2024-03"), as `homes`. Every new home needs one when it
+    is built or converted. `postcodes` are written without spaces, in capitals. A home is told
+    apart by its UPRN, or by the fingerprint of its address where it has none, so a certificate
+    lodged twice counts once; neither is kept."""
+    frames = []
+    with zipfile.ZipFile(path) as archive:
+        for name in sorted(n for n in archive.namelist() if n.startswith("certificates-")):
+            with archive.open(name) as file:
+                for block in _blocks(file):
+                    table = pacsv.read_csv(
+                        io.BytesIO(block),
+                        convert_options=pacsv.ConvertOptions(
+                            include_columns=NEW_COLUMNS,
+                            column_types={c: pa.string() for c in NEW_COLUMNS},
+                        ),
+                    )
+                    kinds = pc.utf8_lower(table["transaction_type"])  # type: ignore[attr-defined]
+                    new = pc.match_substring(kinds, "new dwelling")  # type: ignore[attr-defined]
+                    frame = table.filter(new).to_pandas()
+                    frame["postcode"] = frame["postcode"].fillna("").map(normalise)
+                    frame = frame.loc[frame["postcode"].isin(postcodes)]
+                    if not frame.empty:
+                        frames.append(frame)
+    if not frames:
+        return pd.DataFrame({"postcode": [], "month": [], "homes": []})
+    every = pd.concat(frames, ignore_index=True)
+    every["home"] = _home_keys(every)
+    every["month"] = every["lodgement_date"].fillna("").str[:7]
+    first = every.sort_values(["month", "postcode"], kind="stable").drop_duplicates("home")
+    first = first.loc[first["month"].str.fullmatch(r"\d{4}-\d{2}")]
+    counts = first.groupby(["postcode", "month"], sort=True).size()
+    return counts.rename("homes").reset_index()
+
+
+def new_dwellings(data_dir: Path, region_id: str, postcodes: set[str]) -> pd.DataFrame:
+    """The region's new dwellings (see `read_new_dwellings`), read from the zip once and kept
+    beside it, named by the first characters of the zip's checksum."""
+    archive = fetch(data_dir)
+    checksum = archive.with_name(archive.name + ".sha256").read_text(encoding="utf-8").strip()
+    kept = archive.with_name(f"new-dwellings-{region_id}-{checksum[:12]}.parquet")
+    if kept.exists():
+        return pd.read_parquet(kept)
+    table = read_new_dwellings(archive, postcodes)
     table.to_parquet(kept)
     return table

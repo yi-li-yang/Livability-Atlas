@@ -49,6 +49,14 @@ def codes(path: Path) -> dict[str, str]:
     }
 
 
+def names(path: Path) -> dict[str, str]:
+    """The name of each district, by its ONS code."""
+    collection = json.loads(path.read_text(encoding="utf-8"))
+    return {
+        f["properties"][CODE_FIELD]: f["properties"][NAME_FIELD] for f in collection["features"]
+    }
+
+
 def borough_of(path: Path, cells: list[str]) -> dict[str, str | None]:
     """The ONS code of the district that holds each cell's centre, or None for a cell in none."""
     collection = json.loads(path.read_text(encoding="utf-8"))

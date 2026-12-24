@@ -2892,6 +2892,57 @@ factors:
           it; 19,163 schemes gained 205,650 homes in the window, about 41,000 a
           year, before the homes they replaced.
         datasets: [gla-planning-london-datahub]
+      - id: planned-homes
+        name: Homes still to be built nearby
+        description: The number of homes within 500 m that are being built or have permission and are not built yet, a sign of building work to come.
+        default_weight: 3
+        scales: [within-city]
+        status: built
+        unit: homes to come within 500 m
+        preference_type: user-direction
+        curve: {shape: region-ramp, better: lower, log: true, offset: 1}
+        curve_reason: >-
+          Whether more homes are welcome is the user's to say, so the user can
+          flip the direction. It starts with fewer as better, because years of
+          building work are the certain part and new shops or transport are not.
+          No standard says how much is a lot, so the ends of the ramp come from
+          the region's own counts (D25), on a log scale: a few large sites dwarf
+          the rest.
+        evidence_type: estimate
+        comparable_across_regions: false
+        method: >-
+          The homes still to be built on the sites within 500 m of the hex
+          cell's centre, in a straight line, that are being built or have
+          permission. A scheme is an application in the GLA's Planning London
+          Datahub for 10 or more homes or 1,000 m² or more of new floorspace,
+          decided since 2014 or received in the last three years. Schemes about
+          the same land are joined into one site: one names the other's
+          reference, or both draw mostly the same land, or they lie within 20 m,
+          or within 100 m with the same name or postcode and about as many homes.
+          A site's homes are those of its largest live permission, never the sum
+          of an outline and its parts. A kitchen or a lounge that the record
+          lists as a unit is no home. Rooms for students and in shared living
+          count as the London Plan counts them, 2.5 student rooms or 1.8 shared
+          rooms to a home: they are building work too, so leaving them out would
+          give 0 beside a tower of them. Where a record holds no number and its
+          description gives one, that one is taken.
+          Energy certificates of new dwellings show which homes exist: each
+          counts for the nearest site whose edge lies within 60 m, if it is
+          newer than the permission, and is taken off. In 1,803 finished schemes
+          this finds 80% or more of the homes at 70% to 80% of the sites under a
+          hectare, against 4% to 10% at a point 500 m away. A site recorded as
+          completed, or with 80% of its homes certified, is finished and does
+          not count; nor does a permission past its last date with no start and
+          no certificates, or one older than 99 of 100 schemes of its size were
+          when they were finished. A scheme without a point takes the middle of
+          the land it draws, its postcode's, or that of its council's other
+          schemes of the same name; the few that have none are left out. A hex
+          cell has no value where its council has recorded no larger application
+          in half a year, because a 0 there would look like a fact. It is an
+          estimate: councils record starts and completions late, a builder may
+          pause, permission is not a promise to build, and a large estate is
+          counted at one point.
+        datasets: [gla-planning-london-datahub, epc-domestic, os-code-point-open]
       - {id: urban-growth, name: "Urban growth", default_weight: 3, scales: [across-cities]}
 
   - id: governance-and-rights
@@ -3731,6 +3782,30 @@ datasets:
       - Every planning application in London since 2004 or so, its decision, and when it started and was completed
       - Each home a scheme gains or loses, its tenure, size and completion date
       - Floorspace and open space gained and lost
+  - id: gla-planning-schemes
+    name: Planning London Datahub, scheme by scheme
+    publisher: Greater London Authority (GLA)
+    url: https://www.london.gov.uk/what-we-do/planning/digital-planning-0/planning-london-datahub
+    tier: city
+    area: Greater London
+    resolution: planning applications of 10 or more homes or 1,000 m² of floorspace, placed at the middle of each site
+    date: updated daily; decided since 2014, or received in the last three years
+    licence: unknown
+    licence_checked: 2026-12-23
+    commercial_use: false
+    public: false
+    licence_note: >-
+      The same source as gla-planning-london-datahub, marked on its own because
+      a list of single schemes is a larger step than a total for each hex cell.
+      The search is documented for the public, but no page names a licence, and
+      data.gov.uk says "Not set". So the list stays out of the public build
+      until the GLA confirms that it may be republished, or the owner decides;
+      then `public: true` here turns it on. No description, applicant or
+      polygon is kept in a bundle.
+    attribution: Greater London Authority, Planning London Datahub.
+    tells:
+      - Each larger scheme that is being built, has permission or waits for a decision, its place, homes, floorspace and storeys
+      - The council's reference of each, to look it up
   - id: gla-borough-elections-2022
     name: London Borough Council Elections, 5 May 2022
     publisher: Greater London Authority (GLA)
