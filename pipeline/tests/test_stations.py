@@ -4,11 +4,12 @@ import h3
 import pandas as pd
 import pytest
 
+from atlas.datasets.cities.london import tfl_stationdata
 from atlas.datasets.countries.gb import naptan
 from atlas.indicators.station_access import cell_access
 from atlas.indicators.station_matrix import cell_stations
 from atlas.indicators.stations import ways_in
-from atlas.indicators.transport import lines_within_a_walk, station_minutes
+from atlas.indicators.transport import lines_within_a_walk, place_stops, station_minutes
 from atlas.spatial.grid import cell_centres_bng
 from atlas.spatial.walking import Network
 
@@ -36,7 +37,8 @@ def nodes(tmp_path) -> pd.DataFrame:
 
 def points(**where: tuple[float, float]) -> pd.DataFrame:
     return pd.DataFrame(
-        [(stop, x, y) for stop, (x, y) in where.items()], columns=["stop", "Easting", "Northing"]
+        [(stop, "", x, y) for stop, (x, y) in where.items()],
+        columns=pd.Index(["stop", "hub", "Easting", "Northing"]),
     )
 
 
@@ -78,6 +80,64 @@ def test_an_entrance_of_a_station_with_no_trains_belongs_to_none(tmp_path):
 def test_an_entrance_far_from_every_station_belongs_to_none(tmp_path):
     stops = points(**{"910GELSEWHR": (546952, 182171 + 400)})
     assert len(ways_in(stops, nodes(tmp_path))) == 1
+
+
+# A step-free door of an interchange that is nearer to a station outside it, in TfL's data of
+# October 2026: the door, that station, and the interchange's own stations.
+DOORS_BESIDE_ANOTHER_STATION = {
+    "HUBBDS": (  # Bond Street, at Hanover Square
+        (51.514078, -0.144601),
+        ("940GZZLUOXC", 51.515224, -0.141903),
+        [("940GZZLUBND", 51.514304, -0.149723), ("910GBONDST", 51.51369, -0.149517)],
+        "910GBONDST",
+    ),
+    "HUBZFD": (  # Farringdon, at Barbican
+        (51.519559, -0.099392),
+        ("940GZZLUBBN", 51.520275, -0.097993),
+        [("940GZZLUFCN", 51.520252, -0.104913), ("910GFRNDXR", 51.520189, -0.104915)],
+        "910GFRNDXR",
+    ),
+    "HUBCAW": (  # Canary Wharf, at Heron Quays
+        (51.503524, -0.020002),
+        ("940GZZDLHEQ", 51.503379, -0.021421),
+        [("940GZZDLCAN", 51.504838, -0.020997), ("940GZZLUCYF", 51.503488, -0.018246)],
+        "940GZZLUCYF",
+    ),
+    "HUBBAN": (  # Bank, at Monument
+        (51.511197, -0.087836),
+        ("940GZZLUMMT", 51.5107, -0.085969),
+        [("940GZZLUBNK", 51.513132, -0.090047), ("940GZZDLBNK", 51.513233, -0.088515)],
+        "940GZZDLBNK",
+    ),
+}
+
+
+def interchange(hub: str) -> tuple[pd.DataFrame, pd.DataFrame, str, str]:
+    """The stations of one of `DOORS_BESIDE_ANOTHER_STATION`, its door, the station the door is
+    nearest to, and the one it belongs to."""
+    (lat, lng), other, own, owner = DOORS_BESIDE_ANOTHER_STATION[hub]
+    rows = [(*other, ""), *[(*station, hub) for station in own]]
+    stops = place_stops(
+        pd.DataFrame(rows, columns=pd.Index(["stop", "Latitude", "Longitude", "hub"]))
+    )
+    door = pd.DataFrame({"station": [hub], "Latitude": [lat], "Longitude": [lng]})
+    return stops, door, other[0], owner
+
+
+@pytest.mark.parametrize("hub", DOORS_BESIDE_ANOTHER_STATION)
+def test_a_door_of_an_interchange_belongs_to_a_station_of_that_interchange(hub):
+    stops, door, other, owner = interchange(hub)
+    found = ways_in(stops, tfl_stationdata.nodes(door))
+    [(stop, of)] = found.iloc[len(stops) :][["stop", "hub"]].to_numpy().tolist()
+    assert (stop, of) == (owner, hub)
+    assert list(found["stop"]).count(other) == 1  # its own point alone
+
+
+@pytest.mark.parametrize("hub", DOORS_BESIDE_ANOTHER_STATION)
+def test_a_door_of_an_interchange_with_no_trains_belongs_to_none(hub):
+    stops, door, other, _ = interchange(hub)
+    left = pd.DataFrame(stops[stops["stop"] == other])
+    assert len(ways_in(left, tfl_stationdata.nodes(door))) == 1
 
 
 def test_every_measure_of_a_station_uses_the_same_ways_in():

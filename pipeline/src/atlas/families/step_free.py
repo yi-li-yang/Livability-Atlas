@@ -20,7 +20,7 @@ WHERE = ["Easting", "Northing"]
 
 
 # An OpenStreetMap station this near a station of TfL's is the same station, or one TfL covers. It
-# is also how near a point that names no station of ours must be to one, to be that station.
+# is also how near OpenStreetMap's point must be to a station's own, to be that station.
 SAME_STATION_METRES = 300
 
 
@@ -28,14 +28,17 @@ def step_free_ways(stations: pd.DataFrame, doors: pd.DataFrame, ways: pd.DataFra
     """The places (`Easting`, `Northing`) at which to enter the stations whose every platform is
     step-free from the street: their step-free doors (`tfl_stationdata.read_doors`), or where the
     data place no door, the ways into them that every other indicator uses (`stations.ways_in`).
-    TfL also lists the cable car's terminals: no line stops there, so they are none of `ways`."""
-    free = stations.loc[stations["all_step_free"]]
-    at_doors = doors.loc[doors["station"].isin(free.index)]
-    rest = free.loc[~free.index.isin(at_doors["station"])]
-    known = ways.loc[ways["stop"].isin(rest.index)]
-    grouped = rest.loc[[str(i).startswith(tfl_stationdata.INTERCHANGE) for i in rest.index]]
-    tables = [place_stops(pd.DataFrame(at_doors)), known, _ways_near(grouped, ways)]
-    return pd.DataFrame(pd.concat([table[WHERE] for table in tables], ignore_index=True))
+    TfL's data also have stations that are not in `ways`, because no line stops there: the cable
+    car's terminals, and any that is closed or not open yet. They do not count."""
+    served = {*ways["stop"], *ways["hub"]}
+    free = served & set(stations.index[stations["all_step_free"].to_numpy(dtype=bool)])
+    at_doors = pd.DataFrame(doors.loc[[station in free for station in doors["station"]]])
+    rest = free - set(at_doors["station"])
+    others = ways.loc[
+        [stop in rest or hub in rest for stop, hub in zip(ways["stop"], ways["hub"], strict=True)]
+    ]
+    tables = [place_stops(at_doors)[WHERE], others[WHERE]]
+    return pd.DataFrame(pd.concat(tables, ignore_index=True))
 
 
 def beyond_tfl(osm: pd.DataFrame, tfl: pd.DataFrame, ways: pd.DataFrame) -> pd.DataFrame:
@@ -46,23 +49,18 @@ def beyond_tfl(osm: pd.DataFrame, tfl: pd.DataFrame, ways: pd.DataFrame) -> pd.D
     tagged = pd.DataFrame(osm.loc[osm["wheelchair"] == "yes"]).rename(
         columns={"lat": "Latitude", "lng": "Longitude"}
     )
-    if tagged.empty:
+    points = ways.drop_duplicates("stop")  # each station's own point comes first
+    if tagged.empty or points.empty:
         return ways.iloc[:0]
     ours = place_stops(pd.DataFrame(tfl.dropna(subset=["Latitude", "Longitude"])))
-    metres, _ = KDTree(ours[WHERE].to_numpy()).query(place_stops(tagged)[WHERE].to_numpy())
-    return _ways_near(pd.DataFrame(tagged.loc[np.asarray(metres) > SAME_STATION_METRES]), ways)
-
-
-def _ways_near(places: pd.DataFrame, ways: pd.DataFrame) -> pd.DataFrame:
-    """The rows of `ways` for the station nearest to each place (`Latitude`, `Longitude`), if it is
-    within `SAME_STATION_METRES`."""
-    points = ways.drop_duplicates("stop")  # each station's own point comes first
-    placed = place_stops(pd.DataFrame(places.dropna(subset=["Latitude", "Longitude"])))
-    if placed.empty or points.empty:
-        return ways.iloc[:0]
-    metres, nearest = KDTree(points[WHERE].to_numpy()).query(placed[WHERE].to_numpy())
+    theirs = place_stops(tagged)[WHERE].to_numpy()
+    from_tfl, _ = KDTree(ours[WHERE].to_numpy()).query(theirs)
+    metres, nearest = KDTree(points[WHERE].to_numpy()).query(theirs)
+    is_one = (np.asarray(from_tfl) > SAME_STATION_METRES) & (
+        np.asarray(metres) <= SAME_STATION_METRES
+    )
     names = list(points["stop"])
-    stops = {names[i] for i in np.asarray(nearest)[np.asarray(metres) <= SAME_STATION_METRES]}
+    stops = {names[i] for i in np.asarray(nearest)[is_one]}
     return pd.DataFrame(ways.loc[[stop in stops for stop in ways["stop"]]])
 
 

@@ -106,12 +106,12 @@ def read_doors(gtfs: Path) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=pd.Index(["station", "Latitude", "Longitude"]))
 
 
-def entrances(doors: pd.DataFrame) -> pd.DataFrame:
-    """The step-free doors (`read_doors`) as `naptan.read_stations` gives entrances, for the few
-    that NaPTAN lacks: `code`, `entrance`, `Easting` and `Northing`. An interchange (an id that
-    starts `HUB`) is several stations, so its doors carry the code of none."""
+def nodes(doors: pd.DataFrame) -> pd.DataFrame:
+    """The step-free doors (`read_doors`) in the form of `naptan.read_stations`, for the few that
+    NaPTAN lacks: `code`, `entrance`, `Easting` and `Northing`, with a row for each door and one for
+    its station. The code of an interchange, which is several stations, is its whole id."""
     placed = place_stops(doors)
-    return pd.DataFrame(
+    table = pd.DataFrame(
         {
             "code": [
                 station if station.startswith(INTERCHANGE) else station[4:]
@@ -122,6 +122,8 @@ def entrances(doors: pd.DataFrame) -> pd.DataFrame:
             "Northing": placed["Northing"],
         }
     )
+    stations = table.drop_duplicates("code").assign(entrance=False)
+    return pd.DataFrame(pd.concat([stations, table], ignore_index=True))
 
 
 def _reached(starts: list[str], links: dict[str, list[str]]) -> set[str]:

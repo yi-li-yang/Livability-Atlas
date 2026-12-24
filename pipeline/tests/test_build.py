@@ -274,6 +274,7 @@ def synthetic_line_stops() -> pd.DataFrame:
             "Latitude": 51.5120,
             "Longitude": -0.1285,
             "zone": ["3", "3", "", "", ""],
+            "hub": "",
         }
     )
 

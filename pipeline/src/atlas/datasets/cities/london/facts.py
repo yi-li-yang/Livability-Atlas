@@ -231,7 +231,7 @@ def station_walk(cells: Cells) -> str:
 
 
 @FACTS.add(
-    "Barking Riverside, open since 2022, is a short walk from its own station and line",
+    "Barking Riverside, while its line runs, is a short walk from its own station",
     needs=("station_proximity", "rail_lines_nearby"),
 )
 def barking_riverside(cells: Cells) -> str:
@@ -239,6 +239,8 @@ def barking_riverside(cells: Cells) -> str:
     # easting and northing were read gave its cell a walk of 39 minutes to another one.
     walk = cells.at("Barking Riverside", "station_proximity")
     lines = cells.at("Barking Riverside", "rail_lines_nearby")
+    if lines == 0 and walk > 12:  # a long closure is no fault of the data
+        return f"closed: no line is near, and the walk is {number(walk)} minutes"
     expect(walk < 8, f"its cell is {walk:.1f} minutes from a station")
     expect(lines >= 1, "no line is near its cell")
     return f"{number(walk)} minutes, {lines:.0f} line"

@@ -79,10 +79,12 @@ def test_a_station_lies_at_the_mean_of_its_points(stations):
     assert stations.loc["A", "name"] == "Alpha"
 
 
-def places(rows: list[tuple[str, float, float]]) -> pd.DataFrame:
-    """Rows of (stop, latitude, longitude) as `stations.ways_in` gives them, in metres."""
+def places(rows: list[tuple[str, float, float]], hubs: dict[str, str] | None = None):
+    """Rows of (stop, latitude, longitude) as `stations.ways_in` gives them, in metres, with the
+    interchange of each stop that is in one."""
     table = pd.DataFrame(rows, columns=pd.Index(["stop", "Latitude", "Longitude"]))
-    return pd.DataFrame(place_stops(table)[["stop", "Easting", "Northing"]])
+    table["hub"] = [(hubs or {}).get(stop, "") for stop in table["stop"]]
+    return pd.DataFrame(place_stops(table)[["stop", "hub", "Easting", "Northing"]])
 
 
 def test_the_step_free_doors_are_the_points_that_a_path_joins_to_the_street(tmp_path):
@@ -105,7 +107,7 @@ p4,A-Outside,A-Plat1,1,1
     assert doors.to_dict("list") == {"station": ["A"], "Latitude": [51.50], "Longitude": [-0.10]}
 
 
-def test_the_step_free_doors_are_entrances_that_carry_their_stations_code():
+def test_the_step_free_doors_carry_their_stations_code():
     doors = pd.DataFrame(
         {
             "station": ["940GZZLUEPK", "HUBKGX"],
@@ -113,9 +115,9 @@ def test_the_step_free_doors_are_entrances_that_carry_their_stations_code():
             "Longitude": [0.1986, -0.1261],
         }
     )
-    found = tfl_stationdata.entrances(doors)
-    assert found["code"].tolist() == ["ZZLUEPK", "HUBKGX"]  # an interchange has no station's code
-    assert found["entrance"].tolist() == [True, True]
+    found = tfl_stationdata.nodes(doors)
+    assert found["code"].tolist() == ["ZZLUEPK", "HUBKGX"] * 2
+    assert found["entrance"].tolist() == [False, False, True, True]
     assert found.loc[0, ["Easting", "Northing"]].tolist() == pytest.approx([552540, 185722], abs=40)
 
 
@@ -143,20 +145,37 @@ def test_a_step_free_station_is_walked_to_at_its_step_free_doors():
             ("NONE", 51.601, -0.10),
             ("X", 51.801, -0.10),
             ("NONE", 51.602, -0.10),
-        ]
+        ],
+        hubs={"X": "HUBX"},
     )
     found = step_free_ways(stations, doors, ways)
-    # Its step-free door; the ways into one without; and those into an interchange without, which
-    # its own stations know by another id. No line stops at the cable car, so it is no station.
+    # Its step-free door; the ways into one without; and those into an interchange without, by its
+    # own stations. No line stops at the cable car, so it is no station.
     expected = [
         ("DOORS", 51.501, -0.10),
         ("NONE", 51.601, -0.10),
-        ("NONE", 51.602, -0.10),
         ("X", 51.801, -0.10),
+        ("NONE", 51.602, -0.10),
     ]
     assert found.to_numpy() == pytest.approx(
         places(expected)[["Easting", "Northing"]].to_numpy(), abs=0.01
     )
+
+
+def test_a_step_free_station_where_no_line_stops_does_not_count():
+    """A station that is closed for long, or not open yet, can stay in TfL's topology."""
+    from atlas.families.step_free import step_free_ways
+
+    ids = ["OPEN", "CLOSED", "HUBOPEN", "HUBCLOSED"]
+    lat = [51.50, 51.60, 51.70, 51.80]
+    stations = pd.DataFrame(
+        {"Latitude": lat, "Longitude": [-0.10] * 4, "all_step_free": True}, index=ids
+    )
+    doors = pd.DataFrame({"station": ids, "Latitude": lat, "Longitude": [-0.10] * 4})
+    ways = places([("OPEN", 51.50, -0.10), ("Y", 51.701, -0.10)], hubs={"Y": "HUBOPEN"})
+    found = step_free_ways(stations, doors, ways)
+    expected = places([("OPEN", 51.50, -0.10), ("HUBOPEN", 51.70, -0.10)])
+    assert found.to_numpy() == pytest.approx(expected[["Easting", "Northing"]].to_numpy(), abs=0.01)
 
 
 STATIONS_OSM = """<?xml version="1.0" encoding="UTF-8"?>

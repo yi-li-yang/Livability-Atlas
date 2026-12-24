@@ -203,7 +203,7 @@ def build_region(
     # One table of stations, so that no two parts of the bundle can disagree on where they are.
     stops = transport.place_stops(tfl_lines.read_stops(tfl_lines.fetch(data_dir)))
     doors = tfl_stationdata.read_doors(tfl_stationdata.fetch(data_dir)[0])
-    nodes = [naptan.read_stations(naptan.fetch(data_dir)), tfl_stationdata.entrances(doors)]
+    nodes = [naptan.read_stations(naptan.fetch(data_dir)), tfl_stationdata.nodes(doors)]
     ways = station_ways.ways_in(
         pd.DataFrame(stops[stops["kind"] == "rail"]),
         pd.DataFrame(pd.concat(nodes, ignore_index=True)),
