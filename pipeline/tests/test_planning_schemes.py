@@ -139,6 +139,7 @@ class TestScheme:
         ("Application Under Consideration", "Approved", date(2025, 1, 1), "permitted"),
         ("Application Received", "Withdrawn", date(2025, 1, 1), "gone"),
         ("Appeal In Progress", "Refused", date(2025, 1, 1), "waiting"),
+        ("Not Required", "Withdrawn", date(2024, 7, 10), "gone"),
         ("COR3IT", "COR3IT", date(2025, 1, 1), "gone"),  # a code nobody explains
     ],
 )

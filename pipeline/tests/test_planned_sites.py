@@ -550,3 +550,17 @@ def test_a_building_that_opened_unreported_gives_way_to_the_next_one_there():
         names=named("12/00001/OUT"),
     )
     assert only([outline, plot]).ref == "12/00001/OUT"
+
+
+class TestInForce:
+    def test_a_permission_that_ran_out_gives_way_to_its_successor(self):
+        old = scheme(homes=291, decided=date(2021, 5, 1), lapses=date(2024, 5, 1))
+        new = scheme("24/00184/A1", homes=274, state="started", decided=date(2025, 1, 23))
+        site = only([old, new])
+        assert (site.ref, site.homes, site.stage) == ("24/00184/A1", 274, "building")
+
+    def test_a_newer_permission_for_a_part_leaves_the_whole(self):
+        whole = scheme(homes=882, decided=date(2023, 3, 23), lapses=date(2026, 3, 23))
+        part = scheme("24/2412/S73", homes=32, decided=date(2024, 12, 4))
+        offices = scheme("25/1765/OUT", homes=0, floorspace=900.0, decided=date(2026, 5, 8))
+        assert only([whole, part, offices]).homes == 882

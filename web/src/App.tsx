@@ -559,6 +559,12 @@ export function App() {
       ).length ?? 0,
     [shown, few, excluded],
   );
+  const outOfReach = useMemo(
+    () =>
+      viewed !== null &&
+      (bundle?.columns[viewed.column] ?? []).some((v) => v === OUT_OF_REACH),
+    [bundle, viewed],
+  );
   const outlines = useMemo(
     () => (few && countsHomes ? cellOutlines(few) : undefined),
     [few, countsHomes],
@@ -841,6 +847,7 @@ export function App() {
         topMarked={!viewName && top.length > 0}
         leftOut={leftOut}
         withoutData={viewNote ? 0 : withoutData}
+        outOfReach={outOfReach}
         planned={sites && { on: showSites, onToggle: setShowSites }}
       />
     ) : null;

@@ -706,13 +706,33 @@ def _made(main: Scheme, schemes: Sequence[Scheme], stage: Stage, homes: int, lef
     )
 
 
+def _in_force(members: list[Scheme], today: date) -> list[Scheme]:
+    """The schemes of one land without the permissions that ran out before a start, where a newer
+    one of about the same size still stands: the larger of the two is not what will be built. A
+    newer one of another size may be for a part of the land, and says nothing of the rest."""
+    whole = [s for s in members if s.kind == "permission" and s.decided is not None]
+    out = [s for s in whole if s.state == "permitted" and s.lapses and s.lapses < today]
+    standing = [s for s in whole if s.state in ("permitted", "started") and s not in out]
+    over = [
+        s
+        for s in out
+        if any(
+            (n.decided or today) > (s.decided or today)
+            and min(n.homes, s.homes) >= ALIKE * max(n.homes, s.homes, 1)
+            and not _apart(n, s)
+            for n in standing
+        )
+    ]
+    return [s for s in members if s not in over]
+
+
 def sites(schemes: Sequence[Scheme], certificates: pd.DataFrame, today: date) -> list[Site]:
     """The sites where something is still to be built on `today`, in the order of their ids.
     `certificates` holds the homes with a new-dwelling certificate: `x`, `y`, `month`, `homes`."""
     ordered = sorted((s for s in schemes if s.kind != "lawful"), key=lambda s: s.id)
     ordered = _named_places(ordered)
     joined = [placed for members in group(ordered) if (placed := _with_places(members))]
-    candidates = [c for members in joined for c in _candidates(members)]
+    candidates = [c for members in joined for c in _candidates(_in_force(members, today))]
     certify(candidates, certificates)
     found: dict[str, Site] = {}
     for c in candidates:

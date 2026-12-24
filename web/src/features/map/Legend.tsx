@@ -112,6 +112,7 @@ export function Legend({
   topMarked = false,
   leftOut = null,
   withoutData = 0,
+  outOfReach = false,
   planned = null,
 }: {
   title: string;
@@ -149,6 +150,8 @@ export function Legend({
   leftOut?: { failed: number; unchecked: number; of: number } | null;
   /** How many hex cells with homes have no value for what the map shows. */
   withoutData?: number;
+  /** Whether some of them have no value because public transport does not reach them in time. */
+  outOfReach?: boolean;
   /** The switch that draws what is going to be built, where the bundle has the sites. */
   planned?: { on: boolean; onToggle: (on: boolean) => void } | null;
 }) {
@@ -206,7 +209,8 @@ export function Legend({
   const withoutDataKey = withoutData > 0 && (
     <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
       <HexKey testId="no-data-key" fill={css(UNSCORED)} />
-      No data: {wholeNumber.format(withoutData)} hex{" "}
+      {outOfReach ? "No data, or no way within reach" : "No data"}:{" "}
+      {wholeNumber.format(withoutData)} hex{" "}
       {withoutData === 1 ? "cell" : "cells"}
     </p>
   );

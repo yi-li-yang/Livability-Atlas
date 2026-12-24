@@ -162,6 +162,9 @@ def state_of(status: str | None, decision: str | None, decided: date | None) -> 
             return "waiting"
         return DECISIONS.get(ruled, "gone")
     state = STATES.get(said, "gone")
+    # "Not required" is also what a council writes of an application that its maker withdrew.
+    if said == "not required" and ruled == "withdrawn":
+        return "gone"
     # Some boroughs record the decision and leave the status behind.
     if state == "waiting" and decided is not None and "appeal" not in said:
         if ruled in ("withdrawn", "refused"):
