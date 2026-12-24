@@ -550,6 +550,15 @@ export function App() {
         : null,
     [shown, excluded, few],
   );
+  // Hex cells with homes but no value for what the map shows, which the legend then names, so that
+  // their grey is not taken for a place without homes.
+  const withoutData = useMemo(
+    () =>
+      shown?.filter(
+        (score, i) => Number.isNaN(score) && !few?.[i] && !excluded?.[i],
+      ).length ?? 0,
+    [shown, few, excluded],
+  );
   const outlines = useMemo(
     () => (few && countsHomes ? cellOutlines(few) : undefined),
     [few, countsHomes],
@@ -831,6 +840,7 @@ export function App() {
         spread={spread}
         topMarked={!viewName && top.length > 0}
         leftOut={leftOut}
+        withoutData={viewNote ? 0 : withoutData}
         planned={sites && { on: showSites, onToggle: setShowSites }}
       />
     ) : null;
@@ -949,7 +959,7 @@ export function App() {
               <aside
                 aria-label="Your preferences"
                 data-covers-map
-                className="pointer-events-auto min-h-0 w-80 max-w-full overflow-y-auto bg-raised p-3 shadow-float"
+                className="pointer-events-auto relative min-h-0 w-80 max-w-full overflow-y-auto bg-raised p-3 shadow-float"
               >
                 {preferences}
               </aside>

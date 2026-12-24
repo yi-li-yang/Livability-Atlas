@@ -57,6 +57,27 @@ test("the preferences give way to the legend as it grows, and never lie under it
   expect(panel.height).toBeGreaterThan(150);
 });
 
+test("the legend names the hex cells with homes but no value for the measure shown", async ({
+  page,
+}) => {
+  await openApp(page);
+  await expect(legend(page).getByTestId("no-data-key")).toHaveCount(0);
+  await page.goto("about:blank");
+  await openApp(page, "/#view=gp-walk");
+  await expect(legend(page)).toContainText(/No data: [\d,]+ hex cells?/);
+});
+
+test("the page itself does not scroll: only the panels do", async ({
+  page,
+}) => {
+  await openApp(page);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight,
+    ),
+  ).toBeLessThanOrEqual(0);
+});
+
 test("the slider says it sets how strong the colours are", async ({ page }) => {
   await openApp(page);
   const slider = legend(page).getByRole("slider", { name: "Colour strength" });

@@ -1,5 +1,11 @@
 import { STAGES, type Stage } from "../planned/sites";
-import { FEW_HOMES_OUTLINE, PALETTE, type Rgba, scoreToCss } from "./colour";
+import {
+  FEW_HOMES_OUTLINE,
+  PALETTE,
+  type Rgba,
+  scoreToCss,
+  UNSCORED,
+} from "./colour";
 import type { ColourBy } from "./rank";
 import { basemapFor, useScheme } from "./theme";
 import type { ViewOption } from "./views";
@@ -105,6 +111,7 @@ export function Legend({
   spread = null,
   topMarked = false,
   leftOut = null,
+  withoutData = 0,
   planned = null,
 }: {
   title: string;
@@ -140,6 +147,8 @@ export function Legend({
    * fail none but have no data to check one.
    */
   leftOut?: { failed: number; unchecked: number; of: number } | null;
+  /** How many hex cells with homes have no value for what the map shows. */
+  withoutData?: number;
   /** The switch that draws what is going to be built, where the bundle has the sites. */
   planned?: { on: boolean; onToggle: (on: boolean) => void } | null;
 }) {
@@ -193,6 +202,13 @@ export function Legend({
         </p>
       )}
     </>
+  );
+  const withoutDataKey = withoutData > 0 && (
+    <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+      <HexKey testId="no-data-key" fill={css(UNSCORED)} />
+      No data: {wholeNumber.format(withoutData)} hex{" "}
+      {withoutData === 1 ? "cell" : "cells"}
+    </p>
   );
   const topMark = topMarked && (
     <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
@@ -396,6 +412,7 @@ export function Legend({
       {fewHomesKey && !phone && (
         <p className="mt-1 text-xs text-muted">{fewHomesKey}</p>
       )}
+      {withoutDataKey}
       {leftOutKey}
       {plannedSwitch}
       {note && (
