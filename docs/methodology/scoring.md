@@ -174,7 +174,7 @@ s_n = \exp\left(\frac{\sum_{c \in A(n)} w_c \, \ln \max(s_c,\, \varepsilon)}{\su
 
 ## 7. Missing data and data coverage
 
-A value of 0 is data. A value is missing only where the dataset has none for the hex cell, such as PTAL outside Greater London, which is not band 0. A measured indicator for which the catalogue has no curve yet is not scored. Missing parts are skipped, and the remaining weights are renormalised (section 5). Data coverage tells the user how much of their weight a score rests on. It adds up the shares of total weight of the measured indicators that have data:
+A value of 0 is data. A value is missing only where the dataset has none for the hex cell, such as PTAL outside Greater London, which is not band 0. A travel time to a place that cannot be reached is not missing: it is known, and infinite, so it fails a hard limit of "at most" and meets one of "at least". No curve scores it, so for the score alone it is skipped like a missing value. A measured indicator for which the catalogue has no curve yet is not scored. Missing parts are skipped, and the remaining weights are renormalised (section 5). Data coverage tells the user how much of their weight a score rests on. It adds up the shares of total weight of the measured indicators that have data:
 
 ```math
 D = \sum_{i \text{ with data}} P_i
@@ -297,6 +297,7 @@ The interface rounds the livability score to a whole number for display, and ran
 | `no-score` | With no active factor the hex cell has no livability score |
 | `weights-are-relative` | Children weighted 2 and 2 split a parent like 5 and 5 |
 | `nested-contributions` | Three levels, with contributions that add up at each |
+| `hard-limit-out-of-reach` | An infinite travel time (`1e999` in the file) fails a limit at most, meets one at least, and has no score |
 | `hard-limit-fail`, `hard-limit-pass`, `hard-limit-could-not-check` | Failed, passed, exactly met and unchecked limits: all but a pass exclude the hex cell |
 | `zero-is-data` | A zero or the lowest band is scored, and an absent value is missing |
 

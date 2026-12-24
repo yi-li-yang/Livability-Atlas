@@ -34,7 +34,10 @@ def _ramp(curve: dict[str, Any], value: float) -> float:
 
 
 def curve_score(curve: dict[str, Any], value: Any) -> float | None:
-    """The score of a raw value from 0 (worst) to 1 (best), or None if the curve cannot score it."""
+    """The score of a raw value from 0 (worst) to 1 (best), or None if the curve cannot score it:
+    a category it does not list, or an infinite value, which is a place out of reach."""
+    if value == math.inf:
+        return None
     shape = curve["shape"]
     if shape == "ramp":
         return _ramp(curve, value)

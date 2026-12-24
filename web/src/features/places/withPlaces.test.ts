@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Bundle } from "../../data/bundle";
 import type { Manifest } from "../../generated/manifest.schema";
+import { excludedCells, FAILED, leafScores } from "../../scoring/region";
 import { withPlaces } from "./withPlaces";
 
 const manifest = (travel: boolean): Manifest => ({
@@ -47,12 +48,27 @@ const bundle = (travel = true): Bundle => ({
 });
 
 describe("the bundle with the user's places", () => {
-  it("holds the mean minutes to the places in the travel indicator, to a tenth", () => {
+  it("holds the mean minutes to the places, to a tenth, and infinity where one is out of reach", () => {
     const out = withPlaces(bundle(), [
-      Float64Array.from([10, 20.04, Number.NaN]),
+      Float64Array.from([10, 20.04, Number.POSITIVE_INFINITY]),
       Float64Array.from([30, 40, 5]),
     ]);
-    expect(out.columns.travel_time_to_places).toEqual([20, 30, null]);
+    expect(out.columns.travel_time_to_places).toEqual([
+      20,
+      30,
+      Number.POSITIVE_INFINITY,
+    ]);
+  });
+
+  it("fails a limit where a place is out of reach, and gives the travel factor no score there", () => {
+    const out = withPlaces(bundle(), [
+      Float64Array.from([10, 60, Number.POSITIVE_INFINITY]),
+    ]);
+    const limits = [{ indicator: "travel-time-to-places", max: 45 }];
+    expect([...excludedCells(out, limits)]).toEqual([0, FAILED, FAILED]);
+    const [near, far, never] = leafScores(out, out.manifest.indicators[0]);
+    expect([near, far]).toEqual([1, 0.4]);
+    expect(never).toBeNaN();
   });
 
   it("is the bundle as it was without places, or without travel files", () => {

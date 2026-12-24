@@ -1,7 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { loadBundle, neighbourhoodAt } from "./bundle";
+import type { Manifest } from "../generated/manifest.schema";
+import {
+  loadBundle,
+  neighbourhoodAt,
+  OUT_OF_REACH,
+  withOutOfReach,
+} from "./bundle";
 
 const FIXTURES = fileURLToPath(
   new URL("../../e2e/fixtures/bundles/", import.meta.url),
@@ -52,6 +58,23 @@ describe("loadBundle", () => {
     );
     expect(kinds).not.toContain("bigint");
     expect(kinds).toContain("number");
+  });
+
+  it("reads a travel time with no value as out of reach, and leaves other gaps as they are", () => {
+    const columns = { travel: [10, null], price: [null, 5] };
+    const manifest = {
+      travel: { indicator: "travel-time" },
+      indicators: [
+        { id: "travel-time", column: "travel" },
+        { id: "price", column: "price" },
+      ],
+    } as unknown as Manifest;
+    expect(withOutOfReach(manifest, columns)).toEqual({
+      travel: [10, OUT_OF_REACH],
+      price: [null, 5],
+    });
+    const { travel: _, ...none } = manifest;
+    expect(withOutOfReach(none as Manifest, columns)).toBe(columns);
   });
 
   it("says which named neighbourhood each cell is in", async () => {
