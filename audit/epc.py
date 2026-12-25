@@ -85,7 +85,7 @@ def cells_of(b, postcodes):
     cp = c.raw("codepoint")
     cp = cp[cp["quality"] < 90]
     lng, lat = FROM_BNG.transform(cp["x"].to_numpy(float), cp["y"].to_numpy(float))
-    look = pd.Series(b.locate(lng, lat), index=cp["postcode"].str.replace(" ", ""))
+    look = pd.Series(b.locate_near(lng, lat), index=cp["postcode"].str.replace(" ", ""))
     return pd.Series(postcodes).map(look).fillna(-1).astype(int).to_numpy()
 
 

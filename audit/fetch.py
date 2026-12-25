@@ -15,6 +15,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import duckdb
+import h3
 import numpy as np
 import pandas as pd
 import pyarrow as pa
@@ -249,6 +250,25 @@ def worldcover():
             data = src.read(1, window=w)
             t = src.window_transform(w)
         np.savez_compressed(RAW / f"worldcover-{tile}.npz", data=data, west=t.c, north=t.f, step=t.a)
+
+
+def worldcover_third():
+    """The same map as the pipeline asks for it: a third of the pixels each way, in one read. The
+    file holds smaller copies of itself, and a library may answer from one of those."""
+    import rasterio
+    from rasterio.windows import from_bounds
+    _, cells = load_bundle()
+    edge = 2 * h3.average_hexagon_edge_length(9, unit="m") / 111_320.0
+    area = cells["lng"].min() - edge, cells["lat"].min() - edge, cells["lng"].max() + edge, cells["lat"].max() + edge
+    for tile in ("N51W003", "N51E000"):
+        with rasterio.open(f"https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_{tile}_Map.tif") as src:
+            box = max(area[0], src.bounds.left), max(area[1], src.bounds.bottom), min(area[2], src.bounds.right), min(area[3], src.bounds.top)
+            w = from_bounds(*box, transform=src.transform).round_offsets().round_lengths()
+            rows, cols = int(w.height) // 3, int(w.width) // 3
+            data = src.read(1, window=w, out_shape=(rows, cols))
+            t = src.window_transform(w)
+            say("worldcover", tile, "smaller copies", src.overviews(1), src.tags(ns="IMAGE_STRUCTURE"), src.tags(1), src.tags(ns="COG") if "COG" in src.tag_namespaces() else "")
+            np.savez_compressed(RAW / f"worldcover-third-{tile}.npz", data=data, west=t.c, north=t.f, step_x=t.a * w.width / cols, step_y=-t.e * w.height / rows)
 
 
 def overture():
@@ -536,7 +556,7 @@ def ofcom():
 
 FIRST = [codepoint]
 TASKS = [boundaries, census, bres, ptal, council_tax, prices, rents, ons_small, voa, schools, ofsted, nhs, ae, ae_waits, collisions,
-         elections, planning, worldcover, overture, osm, greenspace, fsa, tfl_rail, stationdata, flood_fine, bres_date, police, ofcom, completions, schemes]
+         elections, planning, worldcover, worldcover_third, overture, osm, greenspace, fsa, tfl_rail, stationdata, flood_fine, bres_date, police, ofcom, completions, schemes]
 AFTER = [tfl_sample, tfl_bus_lines, journeys]
 
 

@@ -65,10 +65,26 @@ class Bundle:
         """The position of the hex cell that holds each point, -1 where the region has none."""
         return np.array([self.position.get(h3.latlng_to_cell(a, b, RES), -1) if a == a and b == b else -1 for a, b in zip(lat, lng)])
 
+    def near(self, k):
+        """As `rings`, but with the hex cells outside the region too: their positions follow the
+        region's own. A median over the homes around a cell at the edge takes in the homes across
+        the border."""
+        if not hasattr(self, "beyond"):
+            outside = sorted({n for cell in self.ids for n in h3.grid_disk(cell, 2)} - set(self.ids))
+            self.beyond = self.position | {c: len(self.ids) + i for i, c in enumerate(outside)}
+        from scipy.sparse import csr_matrix
+        pairs = [(i, self.beyond[n]) for i, cell in enumerate(self.ids) for n in h3.grid_disk(cell, k)]
+        r, c = np.array(pairs).T
+        return csr_matrix((np.ones(len(r)), (r, c)), shape=(len(self.ids), len(self.beyond)))
+
+    def locate_near(self, lng, lat):
+        self.near(1)
+        return np.array([self.beyond.get(h3.latlng_to_cell(a, b, RES), -1) if a == a and b == b else -1 for a, b in zip(lat, lng)])
+
     def count(self, at, weights=None):
         at = np.asarray(at)
         ok = at >= 0
-        return np.bincount(at[ok], weights=None if weights is None else np.asarray(weights, float)[ok], minlength=len(self.ids)).astype(float)
+        return np.bincount(at[ok], weights=None if weights is None else np.asarray(weights, float)[ok], minlength=len(self.ids)).astype(float)[: len(self.ids)]
 
 
 def compare(b: Bundle, layer: str, expected, how: str, *, absolute=0.0, relative=0.0, column=None, only=None, expect_missing=True, name=None, skip=None):
@@ -495,16 +511,14 @@ def turnout(b):
     compare(b, "election-turnout", expected, "GLA report 2022, ballots over electorate, by ward", absolute=0.01, skip=edge)
 
 
-def landcover(b):
+def cover(b, tables):
+    """The share of trees and of water in each hex cell, from grids of the land cover's classes
+    (data, latitude and longitude of the rows and columns). A pixel is the nearest hex cell's."""
     centres = b.cells[["lat", "lng"]].to_numpy()
     shrink = np.cos(np.radians(centres[:, 0].mean()))
     tree = KDTree(np.column_stack([centres[:, 0], centres[:, 1] * shrink]))
     n, trees, water = (np.zeros(len(b.ids)) for _ in range(3))
-    for tile in ("N51W003", "N51E000"):
-        z = np.load(RAW / f"worldcover-{tile}.npz")
-        data = z["data"]
-        lat = float(z["north"]) - (np.arange(z["data"].shape[0]) + 0.5) * float(z["step"])
-        lng = float(z["west"]) + (np.arange(z["data"].shape[1]) + 0.5) * float(z["step"])
+    for data, lat, lng in tables:
         for i in range(0, len(lat), 200):
             gy, gx = np.meshgrid(lat[i:i + 200], lng, indexing="ij")
             d, at = tree.query(np.column_stack([gy.ravel(), gx.ravel() * shrink]), distance_upper_bound=0.0021, workers=-1)
@@ -513,13 +527,32 @@ def landcover(b):
             n += np.bincount(at[ok], minlength=len(b.ids))
             trees += np.bincount(at[ok], weights=v[ok] == 10, minlength=len(b.ids))
             water += np.bincount(at[ok], weights=v[ok] == 80, minlength=len(b.ids))
-    for layer, k, x in (("tree-canopy", 1, trees), ("water-nearby", 3, water)):
-        share = 100 * x / np.maximum(n, 1)
+    return 100 * trees / np.maximum(n, 1), 100 * water / np.maximum(n, 1)
+
+
+def landcover(b):
+    whole, third, small = [], [], []
+    for tile in ("N51W003", "N51E000"):
+        z = np.load(RAW / f"worldcover-{tile}.npz")
+        data, step = z["data"], float(z["step"])
+        lat, lng = float(z["north"]) - (np.arange(data.shape[0]) + 0.5) * step, float(z["west"]) + (np.arange(data.shape[1]) + 0.5) * step
+        whole.append((data, lat, lng))
+        third.append((data[1::3, 1::3], lat[1::3], lng[1::3]))
+        z = np.load(RAW / f"worldcover-third-{tile}.npz")
+        small.append((z["data"], float(z["north"]) - (np.arange(z["data"].shape[0]) + 0.5) * float(z["step_y"]), float(z["west"]) + (np.arange(z["data"].shape[1]) + 0.5) * float(z["step_x"])))
+    full, every, asked = cover(b, whole), cover(b, third), cover(b, small)
+    for layer, k, j in (("tree-canopy", 1, 0), ("water-nearby", 3, 1)):
         ring = b.rings[k]
-        compare(b, layer, (ring @ share) / np.asarray(ring.sum(1)).ravel(), f"ESA WorldCover 2021, every pixel, {k} steps", absolute=1.0)
-        third = b.cells[b.layers[layer]["column"]].to_numpy(float)
-        gap = np.abs(third - (ring @ share) / np.asarray(ring.sum(1)).ravel())
-        note(f"{layer}: gaps by size: over 1 point {int((gap > 1).sum())}, over 2 {int((gap > 2).sum())}, over 3 {int((gap > 3).sum())}, over 5 {int((gap > 5).sum())}; the largest {gap.max():.2f}, signed mean {np.mean(third - (ring @ share) / np.asarray(ring.sum(1)).ravel()):.3f}")
+        pool = lambda v: (ring @ v) / np.asarray(ring.sum(1)).ravel()
+        true, plain, again = pool(full[j]), pool(every[j]), pool(asked[j])
+        compare(b, layer, true, f"ESA WorldCover 2021, every pixel, {k} steps", absolute=1.0)
+        pub = b.cells[b.layers[layer]["column"]].to_numpy(float)
+        off = lambda v, w: f"mean {np.mean(v - w):+.3f}, mean absolute {np.abs(v - w).mean():.3f}, over 1 point {int((np.abs(v - w) > 1).sum()):,}, over 2 {int((np.abs(v - w) > 2).sum()):,}, over 3 {int((np.abs(v - w) > 3).sum()):,}, largest {np.abs(v - w).max():.2f}"
+        note(f"{layer}: published less every pixel: {off(pub, true)}.")
+        note(f"{layer}: one pixel in three of the map itself, less every pixel: {off(plain, true)}.")
+        note(f"{layer}: published less the pipeline's own request, made again: {off(pub, again)}.")
+        cut = [(a, z_) for a, z_ in ((0, 5), (5, 10), (10, 20), (20, 30), (30, 50), (50, 101)) if ((true >= a) & (true < z_)).any()]
+        note(f"{layer}: published less every pixel, by the true share:", {f"{a}-{z_}%": f"{(pub - true)[(true >= a) & (true < z_)].mean():+.2f} ({int(((true >= a) & (true < z_)).sum())} cells)" for a, z_ in cut})
 
 
 def noise(b):
@@ -1363,8 +1396,8 @@ def ppd(full=False):
 def pooled_median(b, at, value, minimum, steps=2):
     order = np.argsort(at, kind="stable")
     at, value = np.asarray(at)[order], np.asarray(value, float)[order]
-    lo, hi = np.searchsorted(at, np.arange(len(b.ids))), np.searchsorted(at, np.arange(len(b.ids)), side="right")
-    ring = b.rings[steps]
+    ring = b.near(steps)
+    lo, hi = np.searchsorted(at, np.arange(ring.shape[1])), np.searchsorted(at, np.arange(ring.shape[1]), side="right")
     out = np.full(len(b.ids), np.nan)
     for i in range(len(b.ids)):
         v = [value[lo[j]:hi[j]] for j in ring.indices[ring.indptr[i]:ring.indptr[i + 1]]]
@@ -1379,7 +1412,7 @@ def sales(b, f=None):
     cp = raw("codepoint")
     cp = cp[cp["quality"] < 90]
     lng, lat = FROM_BNG.transform(cp["x"].to_numpy(float), cp["y"].to_numpy(float))
-    cell = dict(zip(cp["postcode"].str.replace(" ", ""), b.locate(lng, lat)))
+    cell = dict(zip(cp["postcode"].str.replace(" ", ""), b.locate_near(lng, lat)))
     f["at"] = f["postcode"].str.replace(" ", "").map(cell).fillna(-1).astype(int)
     last = f["date"].max()
     residents = people(b)
