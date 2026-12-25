@@ -38,6 +38,8 @@ class TestWalkable:
             {"highway": "proposed"},
             {"highway": "construction"},
             {"highway": "residential", "foot": "no"},
+            {"highway": "footway", "foot": "private"},  # a school's own path
+            {"highway": "service", "access": "permit", "foot": "private"},
             {"highway": "service", "access": "private"},
             {"highway": "service", "access": "no"},
             {"highway": "corridor"},

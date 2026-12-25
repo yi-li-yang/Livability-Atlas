@@ -32,7 +32,8 @@ CLOSED = {
 }
 # What OpenStreetMap calls a way inside a building, which is not a street.
 INDOOR = {"corridor"}
-# An access tag that shuts a way to the public, unless a foot tag opens it again.
+# A tag that shuts a way to the public. A foot tag speaks for walkers, so it goes before `access`:
+# it opens a drive that is private to cars, and shuts a school's own path.
 SHUT = {"private", "no"}
 OPEN_FOR_FOOT = {"yes", "designated", "permissive"}
 _TO_BNG = Transformer.from_crs("EPSG:4326", "EPSG:27700", always_xy=True)
@@ -54,7 +55,7 @@ def is_walkable(tags: dict[str, str]) -> bool:
     if highway is None or highway in CLOSED or highway in INDOOR:
         return False
     foot = tags.get("foot")
-    if foot == "no":
+    if foot in SHUT:
         return False
     if foot in OPEN_FOR_FOOT:
         return True
