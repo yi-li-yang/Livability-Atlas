@@ -26,12 +26,12 @@ Repository settings: "Allow auto-merge" is on, and the ruleset "main: require ch
 
 ## When something fails
 
-GitHub e-mails the owner when a scheduled run fails. Each failure also leaves one issue, which is updated rather than opened again.
+GitHub e-mails the owner when a scheduled run fails. Each failure also leaves one issue, which is updated rather than opened again. It closes by itself when a later run passes and publishes.
 
 **Issue "Quarterly data refresh failed".** Open the run. Its summary holds the QA report. Then find the case:
 
 - *A download failed* (the step "Build and check London" stops with an HTTP error or a missing file). A source moved or changed its format. Find its module in `pipeline/src/atlas/datasets/` and fix the address or the reader in a pull request, with a test. Then start the workflow by hand.
-- *"QA failed" with a check in the group Changes.* The new build moved far from the live one: the cells changed, a measure lost 5 points or more of the cells with a value, or a median moved by 25% or more. Read the measure's row in the report. If the source broke, fix it as above. If the move is real (a new release, a new method), start the workflow by hand with `accept_changes` ticked.
+- *"QA failed" with a check in the group Changes.* The new build moved far from the live one: the cells changed, a measure lost 5 points or more of the cells with a value, or a typical value moved by 25% or more (the median, or the mean for a count). Read the measure's row in the report. If the source broke, fix it as above. If the move is real (a new release, a new method), start the workflow by hand with `accept_changes` ticked.
 - *"QA failed" with a known fact or a relation.* Read the check's row. A fact can go out of date (a new station, a borough's new rent). Correct it in `pipeline/src/atlas/datasets/cities/london/facts.py` with its source.
 - *"check EPC_TOKEN".* Renew the token (above).
 - *"the Journey Planner answered nothing".* The travel day had passed. The workflow takes a Wednesday a week ahead (`atlas travel-date`), so this means TfL refused for another reason. Try again later.
@@ -51,7 +51,6 @@ Most sources give their newest data at the same address, so a refresh picks it u
 
 | Module | Pinned to | Next release |
 | --- | --- | --- |
-| `countries/gb/ons_rents.py` | `RELEASE = "21october2026"` | ONS price index of private rents, monthly |
 | `cities/london/ons_london_rents.py` | `RELEASE` and the file's name in `fetch` (April 2025 to March 2026) | ONS private rental market in London, published as ad hoc releases, each at its own address; the workbook promised the next for July 2026, but the ONS's search, newest first, had none on 2026-12-24 |
 | `countries/gb/ons_hsle.py` | `RELEASE = "2019to2023"` | ONS health state life expectancy, yearly |
 | `countries/gb/bres.py` | `YEAR = 2024` | BRES jobs, yearly (autumn) |
@@ -63,7 +62,7 @@ Most sources give their newest data at the same address, so a refresh picks it u
 | `countries/gb/defra_noise.py` and the release `noise-london-r4` | Round 4 (2022), kept as a release asset (D28) | Defra's strategic noise maps, Round 5 |
 | `countries/gb/ofcom.py` and the release `ofcom-connected-nations-2026` | Connected Nations 2026, kept as a release asset (D29) | Ofcom's Connected Nations, yearly (winter) |
 
-Overture Maps (`world/overture.py`) is not pinned: it deletes a release after about two months, so a fetch takes the newest one. On your own computer the places that you have stay until you delete `data/raw/overture/`.
+Overture Maps (`world/overture.py`) is not pinned: it deletes a release after about two months, so a fetch takes the newest one. On your own computer the places that you have stay until you delete `data/raw/overture/`. The ONS's borough rents (`countries/gb/ons_rents.py`) work the same way: a fetch takes the newest file that the dataset's page links, and `data/raw/ons-pipr/` keeps it.
 
 To move one: change the constant, run `just data london`, read `qa.md`, look at the map, and open a pull request. Use `--accept-changes` only when the report's Changes rows are what the new release should give.
 

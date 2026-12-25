@@ -96,7 +96,7 @@ def test_a_bundle_that_moved_far_from_the_one_it_replaces_is_not_published(tmp_p
     )
     report = release(new, catalogue, regional=NOTHING_REGIONAL)
     assert report.failed
-    assert "No measured indicator's median moved by 25% or more" in report.markdown()
+    assert "No measured indicator's typical value moved by 25% or more" in report.markdown()
     assert latest(tmp_path) == {"version": old.name}
 
 

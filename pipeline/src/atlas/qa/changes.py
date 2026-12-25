@@ -14,7 +14,7 @@ MEDIAN_MOVE = 0.05  # five per cent of the median
 # A build that moves this far from the previous one is not published until someone looks:
 # a source that changed its format, lost its rows or changed its unit shows up this way.
 COVERAGE_LOSS = 0.05  # five points of the share of cells with a value
-MEDIAN_JUMP = 0.25  # a quarter of the median
+TYPICAL_JUMP = 0.25  # a quarter of the typical value: the median, or the mean of a count
 
 
 @dataclass(frozen=True)
@@ -91,12 +91,11 @@ def anomalies(now: Snapshot, before: Snapshot, *, accepted: bool = False) -> lis
         if s.column in old and old[s.column].valued - s.valued >= COVERAGE_LOSS - 1e-9
     ]
     jumped = [
-        f"{s.label}: {number(was)} before, {number(median)} now."
+        f"{s.label}: {number(was)} before, {number(typical)} now."
         for s in now.stats
-        if s.column in old
-        and _jumped(old[s.column], s)
-        and (was := old[s.column].median) is not None
-        and (median := s.median) is not None
+        if s.column in old and _jumped(old[s.column], s)
+        for was, typical in [_typical(old[s.column], s)]
+        if was is not None and typical is not None
     ]
     gone = [f"{s.label}." for s in before.stats if s.column not in new]
     cells = [] if now.cells == before.cells else [f"{before.cells:,} before, {now.cells:,} now."]
@@ -107,22 +106,36 @@ def anomalies(now: Snapshot, before: Snapshot, *, accepted: bool = False) -> lis
             lost,
             bad,
         ),
-        _result(f"No measured indicator's median moved by {MEDIAN_JUMP:.0%} or more", jumped, bad),
+        _result(
+            f"No measured indicator's typical value moved by {TYPICAL_JUMP:.0%} or more",
+            jumped,
+            bad,
+        ),
         _result("No measured indicator is gone since the previous build", gone, "warn"),
     ]
 
 
+def _typical(before: ColumnStats, now: ColumnStats) -> tuple[float | None, float | None]:
+    """The typical value of a column before and now: its median, or its mean where both builds hold
+    whole numbers. The median of a count moves in whole steps, so one more café in the median cell,
+    3 for 2, would read as a jump of a half, and a median of 0 could not be compared at all."""
+    if before.mean_count is not None and now.mean_count is not None:
+        return before.mean_count, now.mean_count
+    return before.median, now.median
+
+
 def _jumped(before: ColumnStats, now: ColumnStats) -> bool:
-    """Whether the median moved by `MEDIAN_JUMP` or more of what it is measured against: the median
+    """Whether the typical value moved by `TYPICAL_JUMP` or more of what it is measured against:
     itself for values of one sign, and their spread (p5 to p95) for values that cross zero, such
     as a price trend, whose median can be near zero."""
-    if before.median is None or now.median is None:
+    was, typical = _typical(before, now)
+    if was is None or typical is None:
         return False
     if before.p5 is not None and before.p95 is not None and before.p5 < 0 < before.p95:
         scale = before.p95 - before.p5
     else:
-        scale = abs(before.median)
-    return scale > 0 and abs(now.median - before.median) >= MEDIAN_JUMP * scale - 1e-12
+        scale = abs(was)
+    return scale > 0 and abs(typical - was) >= TYPICAL_JUMP * scale - 1e-12
 
 
 def _result(name: str, offenders: list[str], status: Status) -> Result:

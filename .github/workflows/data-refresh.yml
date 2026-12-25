@@ -135,6 +135,16 @@ jobs:
             exit 0
           fi
           node scripts/publish-site.mjs
+      - name: Close the issue of an earlier failure
+        if: github.event_name == 'schedule' || inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue list --state open --search 'in:title "Quarterly data refresh failed"' --json number --jq '.[].number' |
+            while read -r number; do
+              gh issue close "$number" --comment "The data refresh of $(date -u +%Y-%m-%d) passed: $RUN."
+            done
       - name: Report a failed refresh
         if: failure()
         env:
