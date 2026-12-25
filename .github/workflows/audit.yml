@@ -16,7 +16,7 @@ env:
 
 jobs:
   compare:
-    if: ${{ !contains(github.event.head_commit.message, '[epc-only]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[epc-only]') && !contains(github.event.head_commit.message, '[places-only]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -89,3 +89,14 @@ jobs:
           path: audit-data/out
           retention-days: 30
           if-no-files-found: ignore
+
+  places:
+    if: contains(github.event.head_commit.message, '[places')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --frozen
+        working-directory: pipeline
+      - run: pipeline/.venv/bin/python audit/places.py
