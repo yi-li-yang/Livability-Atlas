@@ -111,7 +111,7 @@ Status: `todo`, `in progress`, `PR open`, `merged`, `deferred`. **Order of work 
 ### 2026-12-25
 
 - **The live values against their sources.** An agent that took no part in the build worked out the published measures again from the original sources (branch `audit/live-map`, 189 comparisons on bundle `7745b5bbbf44`). Most differences are the audit's cruder method, or sources that moved since the build. Five were faults here, now fixed, each with a test: night buses counted as day routes, floods drawn too coarsely to see small patches, Watford General missing from A&E, tree cover and water read from a reduced copy of the map, and homes of "Pre-1900" and "Post-2006" read as undated.
-- **The data refresh failed twice.** Once a runner could not reach Geofabrik. Then Overture had deleted the pinned release: it keeps about two months of them. A fetch now takes the newest, and the check before the build asks for that list.
+- **Why the data refresh failed.** Once a runner could not reach Geofabrik. Then Overture had deleted the pinned release: it keeps about two months of them. A fetch now takes the newest, and the check before the build asks for that list. A trial then stopped at one connection that TfL dropped, so a TfL request now tries again after that too.
 - **#181 and #180 are merged,** in that order, with the owner's yes: the nearest schools by name, and the seven pieces of the joint branch.
 - **The start weighs rent 4 and safety 5, the others 3** (D14, the owner's choice, [evidence](specs/2026-12-24-balance-of-the-start.md)). The catalogue has a `start_weight` for it, which only the start uses, so "Everything, equally" stays equal. The weights travel in the bundle's manifest, so the live site has them from the next data refresh.
 
