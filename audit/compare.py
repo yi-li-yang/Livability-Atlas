@@ -1202,7 +1202,9 @@ def inspection():
         o = r["Ungraded inspection overall outcome"].lower()
         visit = None
         if o and o != "null":
-            if "outstanding" in o and ("remains" in o or "might now" in o or "could be" in o) or "improved significantly" in o:
+            if o.startswith("school remains outstanding") and "concerns" in o:
+                visit = 50.0  # might no longer be outstanding: it meets the standard
+            elif "improving" in o or "outstanding" in o and ("remains" in o or "might now" in o or "could be" in o) or "improved significantly" in o:
                 visit = 100.0
             elif "not as strong" in o or "might not be good" in o or "no longer be good" in o or "may not be good" in o or "requires improvement" in o or "concerns" in o:
                 visit = 0.0
@@ -1306,7 +1308,9 @@ def listed_schools(b, g):
         e[first.index] = first.to_numpy()
         w = b.cells[col].to_numpy(float)
         compare(b, col, e, "the nearest school named against the walk column", absolute=0.51, column=col, skip=~(w < 90), name=f"schools by name: first {phase} walk")
-    m = metres_to(b, at) / 80
+    known = np.isfinite(at).all(1)  # two listed schools stand past the edge of the audit's box
+    m = np.full((len(b.at), len(at)), np.nan)
+    m[:, known] = metres_to(b, at[known]) / 80
     got, want = [], []
     where = {int(i): k for k, i in enumerate(b.at)}
     for c, sc, mi in l[l["cell"].isin(b.at)].itertuples(index=False):

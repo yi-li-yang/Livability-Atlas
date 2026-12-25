@@ -52,7 +52,7 @@ jobs:
         run: pipeline/.venv/bin/python audit/fetch.py
       - name: Compare
         if: always()
-        run: pipeline/.venv/bin/python audit/compare.py
+        run: pipeline/.venv/bin/python audit/compare.py ${{ contains(github.event.head_commit.message, '[schools-only]') && 'schools walks_outside' || '' }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
