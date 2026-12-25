@@ -53,7 +53,6 @@ Most sources give their newest data at the same address, so a refresh picks it u
 | --- | --- | --- |
 | `countries/gb/ons_rents.py` | `RELEASE = "21october2026"` | ONS price index of private rents, monthly |
 | `cities/london/ons_london_rents.py` | `RELEASE` and the file's name in `fetch` (April 2025 to March 2026) | ONS private rental market in London, published as ad hoc releases, each at its own address; the workbook promised the next for July 2026, but the ONS's search, newest first, had none on 2026-12-24 |
-| `world/overture.py` | `RELEASE = "2026-10-21.0"` | Overture Maps, monthly |
 | `countries/gb/ons_hsle.py` | `RELEASE = "2019to2023"` | ONS health state life expectancy, yearly |
 | `countries/gb/bres.py` | `YEAR = 2024` | BRES jobs, yearly (autumn) |
 | `countries/gb/dft_stats19.py` | `YEARS = (2022, 2023, 2024)` | Road collisions, yearly (autumn) |
@@ -64,13 +63,15 @@ Most sources give their newest data at the same address, so a refresh picks it u
 | `countries/gb/defra_noise.py` and the release `noise-london-r4` | Round 4 (2022), kept as a release asset (D28) | Defra's strategic noise maps, Round 5 |
 | `countries/gb/ofcom.py` and the release `ofcom-connected-nations-2026` | Connected Nations 2026, kept as a release asset (D29) | Ofcom's Connected Nations, yearly (winter) |
 
+Overture Maps (`world/overture.py`) is not pinned: it deletes a release after about two months, so a fetch takes the newest one. On your own computer the places that you have stay until you delete `data/raw/overture/`.
+
 To move one: change the constant, run `just data london`, read `qa.md`, look at the map, and open a pull request. Use `--accept-changes` only when the report's Changes rows are what the new release should give.
 
 On the owner's computer, a refresh with `ATLAS_TRAVEL_DATE` set asks the Journey Planner afresh. The TfL timetables it kept earlier stay as they were, so a local refresh mixes two days. A refresh on GitHub starts with nothing kept, so this does not happen there.
 
 ## The supermarket rule
 
-`supermarket-walk` picks the supermarkets (280 m² or more) by name, with a rule in `pipeline/src/atlas/indicators/supermarkets.py`, so every build, the unattended refresh included, uses the same method. GEOLYTIX Retail Points gives each chain store's size band, and checks the rule by hand, with each manual update and when Overture's release moves:
+`supermarket-walk` picks the supermarkets (280 m² or more) by name, with a rule in `pipeline/src/atlas/indicators/supermarkets.py`, so every build, the unattended refresh included, uses the same method. GEOLYTIX Retail Points gives each chain store's size band, and checks the rule by hand, with each manual update of the rule or of GEOLYTIX's release (Overture's moves with each refresh, and the QA report stops a build whose walks moved far):
 
 1. Download the newest Retail Points zip from GEOLYTIX's blog post "Supermarket Retail Points" (a Google Drive link) into `data/raw/`.
 2. Run `just grocery-check data/raw/<the zip>`. It needs London's places in the data folder, and fetches them if they are missing.

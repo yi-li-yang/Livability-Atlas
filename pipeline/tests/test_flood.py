@@ -38,6 +38,10 @@ class TestClassify:
 
 
 class TestTiles:
+    def test_the_region_is_drawn_on_the_maps_own_grid(self):
+        # At 10 m a pixel the edges of small patches blend, and half of the surface water is lost.
+        assert ea.RESOLUTION == 2
+
     def test_the_tiles_cover_the_bounds_and_nothing_is_left_out(self):
         tiles = list(ea.tiles((500_000, 150_000, 525_000, 160_000), resolution=10, size=1000))
         assert len({(t.x, t.y) for t in tiles}) == len(tiles)

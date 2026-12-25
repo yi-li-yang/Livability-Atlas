@@ -1,12 +1,13 @@
 """The lines and routes that serve each stop in London (dataset `tfl-unified-api`).
 
 TfL's Unified API lists the stop points of every line: Tube, DLR, Overground, Elizabeth line,
-tram and National Rail operators as TfL lists them, and the day bus routes. It answers without
-a key at a modest rate, and about 700 requests make the whole table, so the table is kept after
-the first fetch. TfL's open data licence, with attribution.
+tram and National Rail operators as TfL lists them, and the bus routes, by day and by night. It
+answers without a key at a modest rate, and about 700 requests make the whole table, so the table
+is kept after the first fetch. TfL's open data licence, with attribution.
 """
 
 import json
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,9 @@ from atlas.datasets.cities.london import tfl_api
 
 RAIL_MODES = "tube,dlr,overground,elizabeth-line,tram,national-rail"
 KINDS = {"rail": RAIL_MODES, "bus": "bus"}
+# TfL's id of a route that runs only at night: n1, n29, n109. The id is what tells: TfL gives these
+# routes the service "Regular", as it does a day route.
+NIGHT_BUS = re.compile(r"n\d+", re.IGNORECASE)
 PAUSE = 1.3  # seconds between requests: without a key TfL allows about 50 a minute
 
 
@@ -33,13 +37,9 @@ def _zone(point: dict[str, Any]) -> str:
     return ""
 
 
-def _day_lines(path: str) -> list[str]:
-    """The ids of the lines of a mode, leaving out a line that only runs at night."""
-    return [
-        entry["id"]
-        for entry in _get(path)
-        if any(s["name"] != "Night" for s in entry["serviceTypes"]) or not entry["serviceTypes"]
-    ]
+def night_buses(stops: pd.DataFrame) -> pd.Series:
+    """Which rows of `read_stops` are of a bus route that runs only at night."""
+    return (stops["kind"] == "bus") & stops["line"].str.fullmatch(NIGHT_BUS)
 
 
 def fetch(data_dir: Path) -> Path:
@@ -53,7 +53,7 @@ def fetch(data_dir: Path) -> Path:
     kept.mkdir(parents=True, exist_ok=True)
     rows: list[dict[str, object]] = []
     for kind, modes in KINDS.items():
-        for line in _day_lines(f"Line/Mode/{modes}"):
+        for line in (entry["id"] for entry in _get(f"Line/Mode/{modes}")):
             answer = kept / f"{kind}-{line}.json"
             if not answer.exists():
                 time.sleep(tfl_api.pace(PAUSE))

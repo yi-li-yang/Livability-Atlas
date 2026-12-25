@@ -478,7 +478,7 @@ The living list of project decisions. Each entry holds the current choice and wh
   - The refresh on the owner's computer: the data is already there, but the computer must be on, and the owner keeps the work.
   - No data refresh: the map would age, and the rent, crime and sale figures would go out of date within a year.
   - Merging only minor dependency updates by themselves: safer, but every major one would wait for a person, and in maintenance mode none may come.
-- **What it costs:** A bad major update that CI does not catch can reach the live site within a month. The releases pinned in their modules (for example Overture, ONS rents and the GP Patient Survey) still need a person or an agent to move them. The refresh needs the owner's `EPC_TOKEN`, which can expire.
+- **What it costs:** A bad major update that CI does not catch can reach the live site within a month. The releases pinned in their modules (for example ONS rents and the GP Patient Survey) still need a person or an agent to move them. The refresh needs the owner's `EPC_TOKEN`, which can expire.
 - **Revisit when:** the owner wants new work to stop again.
 - **History:**
   - 2026-11-29: accepted, with the owner's choices: London only, NO₂ and PM2.5 out of the public build, the refresh on GitHub Actions once a quarter, and every dependency update merged on green CI.

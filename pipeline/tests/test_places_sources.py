@@ -2,8 +2,10 @@ from pathlib import Path
 
 import duckdb
 import pandas as pd
+import pytest
 
 from atlas.datasets.world import openstreetmap, overture
+from atlas.download_check import servers, sources
 
 
 def overture_release(tmp_path: Path) -> str:
@@ -39,9 +41,10 @@ class TestOverture:
     def test_keeps_the_places_in_the_box_that_are_not_permanently_closed(
         self, tmp_path, monkeypatch
     ):
+        monkeypatch.setattr(overture, "newest_release", lambda: "2026-12-16.0")
         monkeypatch.setattr(overture, "source", lambda release: overture_release(tmp_path))
         path = overture.fetch(tmp_path / "data", "london", (-0.51, 51.28, 0.34, 51.69))
-        assert path.name == f"places-london-{overture.RELEASE}.parquet"
+        assert path.name == "places-london-2026-12-16.0.parquet"
         places = overture.read_places(path)
         assert sorted(places["id"]) == ["a", "d"]  # b is closed, c is outside the box
         cafe = places.set_index("id").loc["a"]
@@ -53,6 +56,7 @@ class TestOverture:
         )
 
     def test_a_place_without_a_name_has_a_missing_name(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(overture, "newest_release", lambda: "2026-12-16.0")
         monkeypatch.setattr(overture, "source", lambda release: overture_release(tmp_path))
         path = overture.fetch(tmp_path / "data", "london", (-0.51, 51.28, 0.34, 51.69))
         assert pd.isna(overture.read_places(path).set_index("id").loc["d", "name"])
@@ -60,14 +64,41 @@ class TestOverture:
     def test_a_file_already_kept_is_not_fetched_again(self, tmp_path, monkeypatch):
         folder = tmp_path / "data" / "raw" / "overture"
         folder.mkdir(parents=True)
-        kept = folder / f"places-london-{overture.RELEASE}.parquet"
+        (folder / "places-london-2026-10-21.0.parquet").write_bytes(b"older")
+        kept = folder / "places-london-2026-11-18.0.parquet"
         kept.write_bytes(b"kept")
 
-        def refuse(release):
-            raise AssertionError("fetched again")
+        def refuse():
+            raise AssertionError("asked again")
 
-        monkeypatch.setattr(overture, "source", refuse)
+        monkeypatch.setattr(overture, "newest_release", refuse)
         assert overture.fetch(tmp_path / "data", "london", (0, 0, 1, 1)) == kept
+
+    def test_the_newest_release_that_the_bucket_lists_is_taken(self, monkeypatch):
+        class Reply:
+            text = (
+                "<ListBucketResult><Prefix>release/</Prefix>"
+                "<CommonPrefixes><Prefix>release/2026-11-18.0/</Prefix></CommonPrefixes>"
+                "<CommonPrefixes><Prefix>release/2026-12-16.0/</Prefix></CommonPrefixes>"
+                "<CommonPrefixes><Prefix>release/2026-12-16.1/</Prefix></CommonPrefixes>"
+                "<CommonPrefixes><Prefix>release/2026-12-30-beta/</Prefix></CommonPrefixes>"
+                "</ListBucketResult>"
+            )
+
+        monkeypatch.setattr(overture, "get_patiently", lambda url, timeout: Reply)
+        assert overture.newest_release() == "2026-12-16.1"
+
+    def test_a_bucket_that_lists_no_release_stops_the_build(self, monkeypatch):
+        class Reply:
+            text = "<ListBucketResult><Prefix>release/</Prefix></ListBucketResult>"
+
+        monkeypatch.setattr(overture, "get_patiently", lambda url, timeout: Reply)
+        with pytest.raises(RuntimeError, match="lists no release"):
+            overture.newest_release()
+
+    def test_the_check_before_a_build_asks_for_the_list_of_releases(self, tmp_path):
+        asked, _ = servers([s for s in sources() if s.module == "world.overture"], tmp_path)
+        assert list(asked.values()) == [{overture.RELEASES}]
 
 
 OSM = """<?xml version='1.0' encoding='UTF-8'?>

@@ -41,12 +41,13 @@ class TestFetch:
         return FakeTfl(
             {
                 tfl_lines.RAIL_MODES: [line("victoria"), line("southeastern")],
-                "bus": [line("1"), line("n1", "Night")],
+                "bus": [line("1"), line("n1")],  # TfL calls a night route "Regular" too
             },
             {
                 "victoria": [stop("S1", zone="1", hub="HUBS"), stop("S2", 51.6, zone="2+3")],
                 "southeastern": [stop("S2", 51.6)],
                 "1": [stop("B1"), stop("B2")],
+                "n1": [stop("B1")],
             },
         )
 
@@ -61,7 +62,10 @@ class TestFetch:
             ("rail", "southeastern", "S2"),
             ("bus", "1", "B1"),
             ("bus", "1", "B2"),
-        }  # the night route is out
+            ("bus", "n1", "B1"),
+        }
+        night = stops.loc[tfl_lines.night_buses(stops), "line"]
+        assert night.tolist() == ["n1"]  # a rail line is never one
         assert stops.loc[stops["stop"] == "S2", "Latitude"].iloc[0] == pytest.approx(51.6)
         zones = {(line, stop): z for line, stop, z in stops[["line", "stop", "zone"]].to_numpy()}
         assert zones[("victoria", "S1")] == "1" and zones[("victoria", "S2")] == "2+3"

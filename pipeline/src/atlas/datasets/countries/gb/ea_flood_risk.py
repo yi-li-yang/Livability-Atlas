@@ -2,10 +2,12 @@
 `ea-flood-risk-surface-water`), from the National Flood Risk Assessment 2 (NaFRA2).
 
 The agency serves the risk in four bands as a map (a WMS) and not as polygons. Each band has its
-own flat colour, so this draws the area that a region covers in tiles at 10 m a pixel, and reads the
-band off each pixel's colour. A pixel with no colour at all lies outside every band, which is
-safe: the bands start at "very low", under 1 in 1000 a year. Outlines and the soft edges of
-polygons are not a band and are left out. Open Government Licence v3.0.
+own flat colour, so this draws the area that a region covers in tiles at 2 m a pixel, which is the
+map's own grid, and reads the band off each pixel's colour. A coarser drawing blends the edges of
+the many small patches of surface water, and a blended colour is no band, so it loses them. A pixel
+with no colour at all lies outside every band, which is safe: the bands start at "very low", under
+1 in 1000 a year. Outlines and the soft edges of polygons are not a band and are left out. Open
+Government Licence v3.0.
 """
 
 import hashlib
@@ -34,7 +36,7 @@ BANDS = {
 }
 TOLERANCE = 3  # levels of a colour channel
 
-RESOLUTION = 10  # metres a pixel
+RESOLUTION = 2  # metres a pixel
 TILE = 2000  # pixels along a side of one request
 
 SERVICES = {
