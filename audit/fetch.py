@@ -252,6 +252,14 @@ def worldcover():
         np.savez_compressed(RAW / f"worldcover-{tile}.npz", data=data, west=t.c, north=t.f, step=t.a)
 
 
+def worldcover_date():
+    out = {}
+    for tile in ("N51W003", "N51E000"):
+        r = get(f"https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_{tile}_Map.tif", headers={"Range": "bytes=0-0"})
+        out[tile] = {k: r.headers.get(k) for k in ("Last-Modified", "ETag", "Content-Range")}
+    (RAW / "worldcover-date.json").write_text(json.dumps(out))
+
+
 def worldcover_third():
     """The same map as the pipeline asks for it: a third of the pixels each way, in one read. The
     file holds smaller copies of itself, and a library may answer from one of those."""
@@ -556,7 +564,7 @@ def ofcom():
 
 FIRST = [codepoint]
 TASKS = [boundaries, census, bres, ptal, council_tax, prices, rents, ons_small, voa, schools, ofsted, nhs, ae, ae_waits, collisions,
-         elections, planning, worldcover, worldcover_third, overture, osm, greenspace, fsa, tfl_rail, stationdata, flood_fine, bres_date, police, ofcom, completions, schemes]
+         elections, planning, worldcover, worldcover_third, worldcover_date, overture, osm, greenspace, fsa, tfl_rail, stationdata, flood_fine, bres_date, police, ofcom, completions, schemes]
 AFTER = [tfl_sample, tfl_bus_lines, journeys]
 
 

@@ -125,7 +125,13 @@ def layers(b):
     c.compare(b, "energy-efficiency", c.pooled_median(b, latest["at"].to_numpy()[ok], sap[ok], 30, 1), "energy certificates, median SAP within one step", absolute=1.0)
     built = np.array([year(t) for t in latest["construction_age_band"]])
     ok = np.isfinite(built)
+    # The bands in words, with no address: how many homes each has, and the year it stands for here.
+    bands = latest["construction_age_band"].str.split(":").str[-1].str.strip()
+    c.note("Age bands of the homes and their years here:", {k: (int(n), year(k)) for k, n in bands.value_counts().head(45).items()})
     c.compare(b, "building-age", c.pooled_median(b, latest["at"].to_numpy()[ok], built[ok], 30, 1), "energy certificates, median year within one step", absolute=2.0)
+    mine = c.pooled_median(b, latest["at"].to_numpy()[ok], built[ok], 30, 1)
+    gap = b.cells["building_age"].to_numpy(float) - mine
+    c.note("building-age: gaps of the hex cells that differ, bundle less audit:", pd.Series(gap[np.abs(gap) > 2]).round(1).value_counts().head(8).to_dict())
     c.write()
 
     c.sales(b, c.ppd(full=True))

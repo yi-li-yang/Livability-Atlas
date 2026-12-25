@@ -20,7 +20,7 @@ import shapely
 from scipy.spatial import KDTree
 
 import walk
-from common import FROM_BNG, OUT, RAW, ROOT, TO_BNG, load_bundle, sample, say
+from common import BOX, FROM_BNG, OUT, RAW, ROOT, TO_BNG, load_bundle, sample, say
 
 RES = 9
 AREA = {}
@@ -481,7 +481,7 @@ def turnout(b):
         open_row = False
         for ln in page.splitlines():
             f = pattern.match(ln)
-            if norm(ln) in boroughs:
+            if norm(ln) in boroughs and not re.search(r"\d", ln):  # not a page's number beside a name
                 borough, open_row = boroughs[norm(ln)], False
             elif f and borough:
                 table.append([borough, f.group(1).strip(), *(number(f.group(k)) for k in (3, 4, 6, 7)), float(f.group(5))])
@@ -533,6 +533,8 @@ def cover(b, tables):
 
 
 def landcover(b):
+    if (RAW / "worldcover-date.json").exists():
+        note("ESA WorldCover's files on the server:", (RAW / "worldcover-date.json").read_text())
     whole, third, small = [], [], []
     for tile in ("N51W003", "N51E000"):
         z = np.load(RAW / f"worldcover-{tile}.npz")
@@ -552,7 +554,7 @@ def landcover(b):
         off = lambda v, w: f"mean {np.mean(v - w):+.3f}, mean absolute {np.abs(v - w).mean():.3f}, over 1 point {int((np.abs(v - w) > 1).sum()):,}, over 2 {int((np.abs(v - w) > 2).sum()):,}, over 3 {int((np.abs(v - w) > 3).sum()):,}, largest {np.abs(v - w).max():.2f}"
         note(f"{layer}: published less every pixel: {off(pub, true)}.")
         note(f"{layer}: one pixel in three of the map itself, less every pixel: {off(plain, true)}.")
-        note(f"{layer}: published less the pipeline's own request, made again: {off(pub, again)}.")
+        note(f"{layer}: published less the pipeline's own request, made again: {off(pub, again)}; the same to 0.01 in {int((np.abs(pub - again) < 0.01).sum()):,}, to 0.1 in {int((np.abs(pub - again) < 0.1).sum()):,}.")
         off_ = np.flatnonzero(np.abs(pub - again) > 1)
         if len(off_):
             from scipy.sparse.linalg import lsqr
@@ -1052,11 +1054,12 @@ def emergency(b):
     xy = bng_of(f["postcode"])
     f["x"], f["y"] = xy[:, 0], xy[:, 1]
     note(f"A&E: {len(f)} departments listed, {int(f['always'].sum())} open 24 hours, {int((f['always'] & f['x'].isna()).sum())} of them outside the box or with no postcode found.")
+    # A department beyond the audit's box has no place here: near the box's edge the bundle may know a nearer one.
     f = f[f["always"] & f["x"].notna()].reset_index(drop=True)
     d, at = KDTree(f[["x", "y"]]).query(b.xy)
     far = np.flatnonzero(np.abs(d / 1000 - b.cells["ae_distance"].to_numpy(float)) > 0.1)
     note("A&E: the audit's nearest department in the hex cells that differ:", pd.Series([f"{f['name'].iloc[k]} {f['postcode'].iloc[k]} {f['code'].iloc[k]}" for k in at[far]]).value_counts().to_dict())
-    for word in ("Watford", "Queen's Hospital", "Croydon University"):
+    for word in ("Watford General",):
         for page in pages.values():
             item = next((i for i in re.split(r'id="result_item_\d+"', page)[1:] if word in i), None)
             if item:
@@ -1066,7 +1069,9 @@ def emergency(b):
     less = b.cells["ae_distance"].to_numpy(float)[far] < d[far] / 1000
     note(f"A&E: the bundle is nearer in {int(less.sum())} of the {len(far)} hex cells that differ and further in {int((~less).sum())}; by borough", b.cells["area"].iloc[far].value_counts().head(5).to_dict())
     note("A&E: departments in the box:", sorted(f"{r.name} {r.postcode} {r.code}" for r in f.itertuples(index=False)))
-    compare(b, "ae-distance", d / 1000, "NHS website's 24-hour departments, straight line", absolute=0.1)
+    edge = d > np.min([b.xy[:, 0] - BOX[0], BOX[2] - b.xy[:, 0], b.xy[:, 1] - BOX[1], BOX[3] - b.xy[:, 1]], axis=0)
+    note(f"A&E: {int(edge.sum())} hex cells are nearer to the edge of the audit's box than to a department in it, and are not compared.")
+    compare(b, "ae-distance", d / 1000, "NHS website's 24-hour departments, straight line", absolute=0.1, skip=edge)
     t = pd.concat([pd.read_csv(p, dtype=str, keep_default_na=False) for p in sorted(RAW.glob("aewaits-*.csv"))])
     num = lambda c: pd.to_numeric(t[c].str.replace(",", ""), errors="coerce").fillna(0)
     s = pd.DataFrame({"code": t["Org Code"], "n": num("A&E attendances Type 1"), "over": num("Attendances over 4hrs Type 1")}).groupby("code").sum()
@@ -1076,7 +1081,7 @@ def emergency(b):
     note("A&E departments whose trust has no type 1 figures:", list(f.loc[~has, "name"]))
     g = f[has]
     _, at = KDTree(g[["x", "y"]]).query(b.xy)
-    compare(b, "ae-waiting", within.reindex(trust[has]).to_numpy()[at], "NHS England by provider, April to October 2026", absolute=0.05)
+    compare(b, "ae-waiting", within.reindex(trust[has]).to_numpy()[at], "NHS England by provider, April to October 2026", absolute=0.05, skip=edge)
 
 
 def open_schools():
