@@ -24,7 +24,7 @@ Anyone deciding where to live in London, or comparing London areas: people movin
 - Housing and cost: renting cost, buying cost, council tax, home energy efficiency, price trend
 - Transport: walk to the nearest station, Tube, rail and bus lines nearby, service level, night services, step-free stations, cycling, travel cost, travel time to your own places
 - Daily amenities: groceries, pharmacies, cafés, gyms, libraries, restaurant choice, food hygiene
-- Environment: green space, tree canopy cover, water nearby, nature sites, road, rail and aircraft noise
+- Environment: green space, tree canopy cover, water nearby, nature sites, air quality (NO₂ and PM2.5), road, rail and aircraft noise
 - Natural hazards: flood risk from rivers, the sea and surface water
 - Safety: crime by type, road collisions
 - Health care: GPs, dentists, A&E distance and waiting
