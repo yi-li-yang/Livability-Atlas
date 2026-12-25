@@ -390,6 +390,68 @@ factors:
           the same order as in the official figures for the same size of home (a
           correlation of 0.98 to 0.99).
         datasets: [ons-private-rents, ons-london-rents-by-district, hm-land-registry-price-paid, epc-domestic, os-code-point-open]
+      - id: rent-one-bedroom
+        name: Rent, one bedroom
+        description: An estimate of the average monthly private rent of a home with one bedroom around here.
+        default_weight: 0
+        weight_reason: &rent-size-weight >-
+          Renting cost already scores how dear a place is to rent, and this
+          follows it, so counting both would count rent twice. It is here for
+          the map and for a hard limit, so that a person who looks for a home of
+          one size sees the rent of that size. A user who counts it gives it a
+          weight.
+        scales: [within-city]
+        status: built
+        unit: £ a month
+        preference_type: fixed
+        curve: {shape: region-ramp, better: lower, log: true}
+        curve_reason: *cost-curve-reason
+        evidence_type: estimate
+        comparable_across_regions: false
+        method: &rent-size-method >-
+          The ONS's average monthly private rent in the borough for homes of
+          this size (Price Index of Private Rents), moved within the borough as
+          far as the renting cost is from the borough's average for all homes.
+          So the level is the ONS's for the size, and the place moves every size
+          by the same share. Spike S3 tested that move against the ONS's median
+          rents of postcode districts, size by size: it is 4.2%, 3.7% and 4.4%
+          off for one, two and three bedrooms, with the year before's district
+          rents in the formula, and 5.5%, 5.2% and 5.0% without them. The City
+          of London has no average of the ONS's own, so its level is its ratio
+          to the other boroughs for the same size in the ONS's sample of rents.
+          A studio, a room in a shared home and a home with four or more
+          bedrooms are not covered.
+        datasets: [ons-private-rents, ons-london-rents-by-district, hm-land-registry-price-paid, epc-domestic, os-code-point-open]
+      - id: rent-two-bedroom
+        name: Rent, two bedrooms
+        description: An estimate of the average monthly private rent of a home with two bedrooms around here.
+        default_weight: 0
+        weight_reason: *rent-size-weight
+        scales: [within-city]
+        status: built
+        unit: £ a month
+        preference_type: fixed
+        curve: {shape: region-ramp, better: lower, log: true}
+        curve_reason: *cost-curve-reason
+        evidence_type: estimate
+        comparable_across_regions: false
+        method: *rent-size-method
+        datasets: [ons-private-rents, ons-london-rents-by-district, hm-land-registry-price-paid, epc-domestic, os-code-point-open]
+      - id: rent-three-bedroom
+        name: Rent, three bedrooms
+        description: An estimate of the average monthly private rent of a home with three bedrooms around here.
+        default_weight: 0
+        weight_reason: *rent-size-weight
+        scales: [within-city]
+        status: built
+        unit: £ a month
+        preference_type: fixed
+        curve: {shape: region-ramp, better: lower, log: true}
+        curve_reason: *cost-curve-reason
+        evidence_type: estimate
+        comparable_across_regions: false
+        method: *rent-size-method
+        datasets: [ons-private-rents, ons-london-rents-by-district, hm-land-registry-price-paid, epc-domestic, os-code-point-open]
       - id: council-tax
         name: Council tax
         description: The Band D council tax of the borough.

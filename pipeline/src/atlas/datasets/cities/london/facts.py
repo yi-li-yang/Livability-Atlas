@@ -82,6 +82,7 @@ CRIMES = (
 )
 ALL_CRIMES = (*CRIMES, "vehicle_crime")
 FLOODS = ("river_and_sea_flooding", "surface_water_flooding")
+RENTS_BY_SIZE = ("rent_one_bedroom", "rent_two_bedroom", "rent_three_bedroom")
 NOISES = ("road_noise", "rail_noise", "aircraft_noise")
 AMENITIES = ("supermarket_walk", "pharmacies", "gyms", "libraries")
 FOOD = ("cafes", "restaurant_choice", "cuisine_variety")
@@ -673,6 +674,23 @@ def rents(cells: Cells) -> str:
     expect(barbican > top, f"the Barbican is £{barbican:,.0f}, and a tenth pay £{top:,.0f}")
     expect(1500 < median(cells, column) < 2300, f"the median is £{median(cells, column):,.0f}")
     return ", ".join(f"{p} £{cells.at(p, column):,.0f}" for pair in pairs for p in pair)
+
+
+@FACTS.add(
+    "A larger home costs more to rent everywhere, and the rent for all homes lies between",
+    needs=(*RENTS_BY_SIZE, "renting_cost"),
+)
+def rents_by_size(cells: Cells) -> str:
+    homes = cells.home_counts() > 0
+    one, two, three = (cells.numbers(column)[homes] for column in RENTS_BY_SIZE)
+    whole = cells.numbers("renting_cost")[homes]
+    lacking = float(np.isnan(np.stack([one, two, three])).any(axis=0).mean())
+    expect(lacking == 0, f"{share(lacking)} of the cells with homes lack a rent of some size")
+    expect(bool(((one < two) & (two < three)).all()), "a larger home is cheaper somewhere")
+    expect(bool(((one < whole) & (whole < three)).all()), "all homes are not between somewhere")
+    return ", ".join(
+        f"{n} £{np.median(v):,.0f}" for n, v in zip("123", (one, two, three), strict=True)
+    )
 
 
 @FACTS.add(

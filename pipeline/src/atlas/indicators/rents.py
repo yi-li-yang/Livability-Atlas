@@ -96,6 +96,20 @@ def local_rents(
     return found.fillna(middle)
 
 
+def by_size(
+    estimate: pd.Series,
+    averages: Mapping[str, float],
+    of_size: Mapping[str, float],
+    owner: Mapping[str, str | None],
+) -> pd.Series:
+    """The estimated rent of a home of one size in each cell: the borough's average for that size
+    (`of_size`), moved as far as the cell's rent for all homes (`estimate`) is from the borough's
+    average for all homes (`averages`). No rent where the borough has none for the size."""
+    boroughs = [owner.get(str(cell)) or "" for cell in estimate.index]
+    level = np.array([of_size.get(b, np.nan) / averages.get(b, np.nan) for b in boroughs])
+    return estimate * level
+
+
 def _column(table: pd.DataFrame, name: str) -> pd.Series:
     return cast(pd.Series, table[name])
 

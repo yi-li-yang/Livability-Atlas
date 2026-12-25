@@ -127,7 +127,7 @@ class TestCouncilTax:
 def rents_file(tmp_path: Path, rows: list[tuple]) -> Path:
     """A workbook in the layout of the ONS's price index of private rents: a sheet `Table 1`
     with two lines of text, a header row, and rows of time period, area code, area name, region,
-    index, monthly change, annual change and rental price."""
+    index, monthly change, annual change and rental price, then prices by number of bedrooms."""
     book = Workbook()
     cover = book.active
     assert cover is not None
@@ -145,6 +145,10 @@ def rents_file(tmp_path: Path, rows: list[tuple]) -> Path:
             "Monthly change",
             "Annual change",
             "Rental price",
+            "Index one bed",
+            "Rental price one bed",
+            "Rental price two bed",
+            "Rental price three bed",
         ]
     )
     for row in rows:
@@ -168,6 +172,17 @@ class TestRents:
         )
         rents = ons_rents.read_rents(path)
         assert rents == {"E09000002": 1700.0, "E09000007": 2900.0, "K02000001": 1400.0}
+
+    def test_reads_the_rent_of_a_size_from_the_column_that_names_it(self, tmp_path):
+        row = ("E09000007", "Camden", "London", 100, 1, 2, 2900, 101, 2100, 2800, 3600)
+        path = rents_file(tmp_path, [(datetime.datetime(2026, 9, 1), *row)])
+        found = [ons_rents.read_rents(path, size)["E09000007"] for size in ons_rents.SIZES]
+        assert found == [2100, 2800, 3600]
+        assert ons_rents.read_rents(path) == {"E09000007": 2900}
+
+    def test_a_workbook_without_a_size_stops_the_build(self):
+        with pytest.raises(RuntimeError, match="no price for two bedrooms"):
+            ons_rents.price_column(["Time period", "Rental price", "Rental price one bed"], "two")
 
     def test_an_area_whose_latest_month_has_no_price_takes_its_last_price(self, tmp_path):
         d = datetime.datetime

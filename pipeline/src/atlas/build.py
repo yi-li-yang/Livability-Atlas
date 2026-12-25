@@ -99,6 +99,9 @@ BUILT_FROM = {
     "pm25": ("laei",),
     "buying-cost": ("hm-land-registry-price-paid", "epc-domestic"),
     "renting-cost": ("hm-land-registry-price-paid", "epc-domestic"),
+    "rent-one-bedroom": ("hm-land-registry-price-paid", "epc-domestic"),
+    "rent-two-bedroom": ("hm-land-registry-price-paid", "epc-domestic"),
+    "rent-three-bedroom": ("hm-land-registry-price-paid", "epc-domestic"),
 }
 
 
@@ -316,18 +319,33 @@ def _council_tax_columns(
     return {"council-tax": _floats(housing.by_borough(tax, owner, cells))}
 
 
+# The indicators of rent by number of bedrooms: how the ONS's two releases name each size.
+RENTS_BY_SIZE = {
+    f"rent-{size}-bedroom": (size, named)
+    for size, named in zip(ons_rents.SIZES, ons_london_rents.SIZES, strict=True)
+}
+
+
 def _rent_columns(
     ctx: families.Context, buying_cost: Sequence[float | None]
 ) -> dict[str, Sequence[Any]]:
     """Renting cost: the ONS's average monthly private rent for the borough, moved within it by
     the price per square metre of each cell and by the rents of its postcode district
-    (`atlas.indicators.rents`)."""
+    (`atlas.indicators.rents`). The rents by number of bedrooms start from the ONS's average for
+    that size, and move as the renting cost does."""
     boundaries = ons_local_authorities.fetch(ctx.data_dir, ctx.region_id)
     codes = ons_local_authorities.codes(boundaries)
     boroughs, districts = ons_london_rents.read_rents(ons_london_rents.fetch(ctx.data_dir))
     boroughs = boroughs.assign(area=[codes[name] for name in boroughs["area"]])
-    everywhere = ons_rents.read_rents(ons_rents.fetch(ctx.data_dir))
-    averages = {code: everywhere[code] for code in codes.values() if code in everywhere}
+    workbook = ons_rents.fetch(ctx.data_dir)
+
+    def averages_of(size: str | None, sample: pd.DataFrame) -> dict[str, float]:
+        everywhere = ons_rents.read_rents(workbook, size)
+        known = {code: everywhere[code] for code in codes.values() if code in everywhere}
+        return rents.complete_averages(known, sample)
+
+    averages = averages_of(None, boroughs)
+    owner = ons_local_authorities.borough_of(boundaries, ctx.cells)
     homes = pd.DataFrame(
         {
             "cell": ctx.homes["cell"],
@@ -336,15 +354,19 @@ def _rent_columns(
         }
     )
     estimate = rents.local_rents(
-        rents.complete_averages(averages, boroughs),
+        averages,
         boroughs,
         districts,
         homes,
         pd.Series(buying_cost, index=ctx.cells, dtype=float),
-        ons_local_authorities.borough_of(boundaries, ctx.cells),
+        owner,
         ctx.cells,
     )
-    return {"renting-cost": _floats(estimate)}
+    columns: dict[str, Sequence[Any]] = {"renting-cost": _floats(estimate)}
+    for indicator, (size, named) in RENTS_BY_SIZE.items():
+        of_size = averages_of(size, pd.DataFrame(boroughs[boroughs["bedrooms"] == named]))
+        columns[indicator] = _floats(rents.by_size(estimate, averages, of_size, owner))
+    return columns
 
 
 def _travel(

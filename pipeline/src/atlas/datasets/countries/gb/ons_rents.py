@@ -1,6 +1,6 @@
 """The ONS's Price Index of Private Rents (dataset `ons-private-rents`): the average monthly
-private rent in pounds for the UK, its countries, regions and local authorities. Open Government
-Licence v3.0.
+private rent in pounds for the UK, its countries, regions and local authorities, for all homes and
+by number of bedrooms. Open Government Licence v3.0.
 
 Each month's file has its own address, whose name does not follow a rule (`...statistics10.xlsx`
 in November 2026), so a fetch takes the newest that the dataset's page links. The file is kept in
@@ -9,6 +9,7 @@ in November 2026), so a fetch takes the newest that the dataset's page links. Th
 
 import datetime
 import re
+from collections.abc import Sequence
 from pathlib import Path
 
 from openpyxl import load_workbook
@@ -20,6 +21,7 @@ PAGE = f"https://www.ons.gov.uk/economy/inflationandpriceindices/datasets/{NAME}
 # A link to one month's file: the day of its release, as "16december2026", and the file's name.
 LINKED = re.compile(rf"/datasets/{NAME}/(\d{{1,2}}[a-z]+\d{{4}})/([\w.-]+\.xlsx)")
 SHEET = "Table 1"
+SIZES = ("one", "two", "three")  # bedrooms, as the headers of the prices by size name them
 
 
 def newest_file() -> str:
@@ -40,17 +42,32 @@ def fetch(data_dir: Path) -> Path:
     return target
 
 
-def read_rents(path: Path) -> dict[str, float]:
+def price_column(headers: Sequence[object], size: str | None) -> int:
+    """Where a row holds the rent in pounds: of all homes, or of those with `size` bedrooms."""
+    words = [str(h or "").lower().split() for h in headers]
+    for i, name in enumerate(words):
+        if name[:2] != ["rental", "price"]:
+            continue
+        rest = name[2:]
+        if (size is None and not rest) or (
+            size is not None and rest[:1] == [size] and rest[1:2] and rest[1].startswith("bed")
+        ):
+            return i
+    raise RuntimeError(f"The ONS's rents have no price for {size or 'all'} bedrooms: {headers}")
+
+
+def read_rents(path: Path, size: str | None = None) -> dict[str, float]:
     """The average monthly rent (pounds) of each area, by ONS code, in its latest month that has
-    a price."""
+    a price: of all homes, or of those with one, two or three bedrooms (`SIZES`)."""
     book = load_workbook(path, read_only=True, data_only=True)
     latest: dict[str, tuple[datetime.datetime, float]] = {}
-    header_seen = False
+    column: int | None = None
     for row in book[SHEET].iter_rows(values_only=True):
-        if not header_seen:
-            header_seen = row[0] == "Time period"
+        if column is None:
+            if row[0] == "Time period":
+                column = price_column(row, size)
             continue
-        month, code, price = row[0], row[1], row[7]
+        month, code, price = row[0], row[1], row[column]
         if not isinstance(month, datetime.datetime) or not isinstance(price, int | float):
             continue
         if not isinstance(code, str):
