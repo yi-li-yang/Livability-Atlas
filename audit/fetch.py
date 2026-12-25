@@ -15,13 +15,12 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import duckdb
-import h3
 import numpy as np
 import pandas as pd
 import pyarrow as pa
 import pyarrow.csv as pacsv
 
-from common import BOX, DEGREES, RAW, get, load_bundle, sample, save, say, FROM_BNG
+from common import BOX, DEGREES, RAW, get, load_bundle, sample, save, say
 
 TMP = RAW.parent / "tmp"
 NOMIS = "https://www.nomisweb.co.uk"
@@ -367,23 +366,52 @@ def stationdata():
     keep(f[["ATCOCode", "CommonName", "StopType", "Easting", "Northing", "Status"]], "naptan")
 
 
-def flood():
-    """Each sampled hex cell's box from the Environment Agency's map, at 5 m a pixel."""
+def flood_fine():
+    """Each sampled hex cell's box from the Environment Agency's map, at the map's own 2 m a pixel,
+    and at the 10 m a pixel (on the same grid) that the pipeline draws."""
     _, cells = load_bundle()
     out = {}
     from PIL import Image
+    west, north = cells["x"].min() - 500, cells["y"].max() + 500
     for c in sample(cells):
         x, y = cells.at[c, "x"], cells.at[c, "y"]
-        box = (round(x) - 240, round(y) - 240, round(x) + 240, round(y) + 240)
+        x0, y1 = west + 10 * np.floor((x - 250 - west) / 10), north - 10 * np.floor((north - y - 250) / 10)
         for service, layer in (("nafra2-risk-of-flooding-from-rivers-and-sea", "rofrs_4band"), ("nafra2-risk-of-flooding-from-surface-water", "rofsw")):
-            r = get(f"https://environment.data.gov.uk/spatialdata/{service}/wms", params={
-                "service": "WMS", "version": "1.3.0", "request": "GetMap", "layers": layer, "styles": "", "crs": "EPSG:27700",
-                "bbox": ",".join(map(str, box)), "width": 96, "height": 96, "format": "image/png", "transparent": "true"})
-            out[f"{c}|{layer}"] = np.asarray(Image.open(io.BytesIO(r.content)).convert("RGBA"))
-            time.sleep(0.2)
-    np.savez_compressed(RAW / "flood.npz", **out)
-    for layer in ("nafra2-risk-of-flooding-from-rivers-and-sea",):
-        pass
+            for step in (2, 10):
+                n = 500 // step
+                box = (x0, y1 - 500, x0 + 500, y1)
+                r = get(f"https://environment.data.gov.uk/spatialdata/{service}/wms", params={
+                    "service": "WMS", "version": "1.3.0", "request": "GetMap", "layers": layer, "styles": "", "crs": "EPSG:27700",
+                    "bbox": ",".join(str(round(v, 3)) for v in box), "width": n, "height": n, "format": "image/png", "transparent": "true"})
+                out[f"{c}|{layer}|{step}"] = np.asarray(Image.open(io.BytesIO(r.content)).convert("RGBA"))
+                out[f"{c}|{layer}|{step}|box"] = np.array([x0, y1, step])
+                time.sleep(0.1)
+    np.savez_compressed(RAW / "flood-fine.npz", **out)
+
+
+def bres_date():
+    """When Nomis last changed the jobs table."""
+    d = get(f"{NOMIS}/api/v01/dataset/NM_189_1.overview.json").json().get("overview", {})
+    keep_ = {k: v for k, v in d.items() if re.search("date|updat|release|status|name|revis|notice", k, re.I)}
+    (RAW / "bres-date.json").write_text(json.dumps(keep_ or d)[:3000])
+
+
+def tfl_bus_lines():
+    """For the ten sampled hex cells with the most bus routes, the lines found in a wider search,
+    and each of those lines' own list of stops, which is what the pipeline reads: the search round
+    a place may leave out the stops that belong to a larger interchange."""
+    _, cells = load_bundle()
+    busiest = cells.loc[sample(cells), "bus_routes_nearby"].sort_values(ascending=False).index[:10]
+    lines, rows = set(), []
+    for c in busiest:
+        body = tfl(f"StopPoint?lat={cells.at[c, 'lat']:.6f}&lon={cells.at[c, 'lng']:.6f}&radius=1200&stopTypes=NaptanPublicBusCoachTram")
+        lines |= {l["id"] for p in body.get("stopPoints", []) if "bus" in p.get("modes", []) for l in p.get("lines", [])}
+    known = set(pd.read_parquet(RAW / "tfl-buses.parquet")["line"])
+    for l in sorted(lines & known):
+        if not re.fullmatch(r"n\d+", l.lower()):
+            rows += [(l.lower(), p["id"], p["lat"], p["lon"]) for p in tfl(f"Line/{l}/StopPoints")]
+    keep(pd.DataFrame(rows, columns=["line", "stop", "lat", "lng"]), "tfl-bus-lines")
+    (RAW / "tfl-bus-busiest.json").write_text(json.dumps(list(busiest)))
 
 
 class Ranged(io.RawIOBase):
@@ -508,8 +536,8 @@ def ofcom():
 
 FIRST = [codepoint]
 TASKS = [boundaries, census, bres, ptal, council_tax, prices, rents, ons_small, voa, schools, ofsted, nhs, ae, ae_waits, collisions,
-         elections, planning, worldcover, overture, osm, greenspace, fsa, tfl_rail, stationdata, flood, police, ofcom, completions, schemes]
-AFTER = [tfl_sample, journeys]
+         elections, planning, worldcover, overture, osm, greenspace, fsa, tfl_rail, stationdata, flood_fine, bres_date, police, ofcom, completions, schemes]
+AFTER = [tfl_sample, tfl_bus_lines, journeys]
 
 
 def sampled() -> str:
@@ -522,7 +550,7 @@ def before() -> dict[str, str]:
     path = RAW / "status.json"
     old = json.loads(path.read_text()) if path.exists() else {}
     if old.pop("sample", "") != sampled():
-        for name in ("flood", "tfl_sample", "journeys"):
+        for name in ("flood_fine", "tfl_sample", "tfl_bus_lines", "journeys"):
             old.pop(name, None)
     return {k: v for k, v in old.items() if v == "ok"}
 

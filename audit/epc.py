@@ -20,7 +20,7 @@ import pyarrow.csv as pacsv
 import requests
 
 import compare as c
-from common import FROM_BNG, OUT, RAW, ROOT, clean, save, say
+from common import FROM_BNG, OUT, RAW, ROOT, save, say
 
 URL = "https://api.get-energy-performance-data.communities.gov.uk/api/files/domestic/csv"
 COLUMNS = ["address1", "address2", "address3", "postcode", "current_energy_efficiency", "construction_age_band",

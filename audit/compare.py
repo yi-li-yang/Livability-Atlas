@@ -5,7 +5,6 @@ difference beyond the tolerance is a mismatch: it says that the two calculations
 yet which one is wrong. README.md says how to read the results.
 """
 
-import io
 import json
 import re
 import sys
@@ -72,7 +71,7 @@ class Bundle:
         return np.bincount(at[ok], weights=None if weights is None else np.asarray(weights, float)[ok], minlength=len(self.ids)).astype(float)
 
 
-def compare(b: Bundle, layer: str, expected, how: str, *, absolute=0.0, relative=0.0, column=None, only=None, expect_missing=True, name=None):
+def compare(b: Bundle, layer: str, expected, how: str, *, absolute=0.0, relative=0.0, column=None, only=None, expect_missing=True, name=None, skip=None):
     """Compares a column with the audit's own values (one for each hex cell, or for the positions `only`)."""
     column = column or (b.layers[layer]["column"] if layer in b.layers else layer)
     name = name or layer
@@ -84,6 +83,8 @@ def compare(b: Bundle, layer: str, expected, how: str, *, absolute=0.0, relative
     expected = np.asarray(expected, float)
     if only is not None and len(expected) == len(b.ids) != len(where):
         expected = expected[where]
+    if skip is not None:  # hex cells that no fair comparison can be made for
+        expected = np.where(np.asarray(skip)[where], published, expected)
     both = np.isfinite(published) & np.isfinite(expected)
     gap = np.abs(published - expected)
     allowed = np.maximum(absolute, relative * np.abs(expected))
@@ -101,7 +102,7 @@ def compare(b: Bundle, layer: str, expected, how: str, *, absolute=0.0, relative
         "median signed": round(float(np.median((published - expected)[both])), 4) if both.any() else None,
         "only source": int(lost.sum()) if expect_missing else None, "only bundle": int(extra.sum()) if expect_missing else None,
         "correlation": round(float(np.corrcoef(published[both], expected[both])[0, 1]), 4) if both.sum() > 2 and np.ptp(published[both]) > 0 and np.ptp(expected[both]) > 0 else None,
-        "status": "ok" if both.any() and not bad.any() else ("differs" if both.any() else "nothing compared"),
+        "status": "ok" if both.any() and not bad.any() and not (expect_missing and (lost.any() or extra.any())) else ("differs" if both.any() else "nothing compared"),
     })
     worst = np.argsort(-np.where(both, gap - allowed, -np.inf))[:15]
     chosen = sorted(set(np.flatnonzero(in_sample)) | {int(i) for i in worst if bad[i]} | set(np.flatnonzero(lost)[:5]) | set(np.flatnonzero(extra)[:5]))
@@ -210,6 +211,9 @@ def crime(b):
         base = residents + work if with_work else residents
         two = q[q["kind"].isin(names) & (q["force"] != "btp")]
         compare(b, layer, pooled_rate(b, b.count(two["at"]), base), f"police.uk, Met and City, 12 months to {window[-1]}", absolute=0.05, relative=0.02)
+        if with_work and "jobs moved" in AREA:
+            again = pooled_rate(b, b.count(two["at"]), residents + AREA["jobs moved"])
+            note(f"{layer}: with the bundle's own jobs, {int((np.abs(again - b.cells[b.layers[layer]['column']].to_numpy(float)) > np.maximum(0.05, 0.02 * again)).sum())} hex cells differ.")
         rail = q[q["kind"].isin(names) & (q["force"] == "btp") & (q["at"] >= 0)]
         inside = int((two["at"] >= 0).sum())
         note(f"{layer}: British Transport Police records in London's hex cells, which the bundle does not count: {len(rail):,} beside {inside:,} ({len(rail) / max(inside, 1):.1%}).")
@@ -220,6 +224,9 @@ def collisions(b):
     f = f[pd.to_numeric(f["collision_severity"]).isin([1, 2])]
     at = b.locate(pd.to_numeric(f["longitude"], errors="coerce"), pd.to_numeric(f["latitude"], errors="coerce"))
     compare(b, "road-collisions", pooled_rate(b, b.count(at), people(b) + jobs(b), 3.0), "STATS19 2022-2024, fatal and serious", absolute=0.005, relative=0.02)
+    if "jobs moved" in AREA:
+        again = pooled_rate(b, b.count(at), people(b) + AREA["jobs moved"], 3.0)
+        note(f"road-collisions: with the bundle's own jobs, {int((np.abs(again - b.cells['road_collisions'].to_numpy(float)) > np.maximum(0.005, 0.02 * again)).sum())} hex cells differ.")
 
 
 def census(b):
@@ -239,7 +246,7 @@ def census(b):
         return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
 
     t = table("ts021")
-    detail = [c for c in t.columns if c.count(":") == 2]
+    detail = [c for c in t.columns if c.count(":") == 2 and "Total" not in c]  # not the row of all residents
     note("Ethnic groups in the table:", len(detail))
     counts = {c: m @ t[c].to_numpy(float) for c in detail}
     total = sum(counts.values())
@@ -288,9 +295,48 @@ def work(b):
     ring = b.rings[2]
     count = np.asarray(ring.sum(1)).ravel()
     compare(b, "job-density", (ring @ (jobs(b) / km2)) / count, "Nomis BRES 2024 by LSOA, mean over two steps", absolute=5, relative=0.02)
+    revised(b)
     for c in [c for c in b.cells.columns if c.startswith("your_industry__")]:
         letter = c[-1].upper()
         compare(b, "your-industry", (ring @ (jobs(b, letter) / km2)) / count, "Nomis BRES 2024 by LSOA and section", absolute=5, relative=0.02, column=c, name=f"your-industry: {letter}")
+
+
+def revised(b):
+    """The areas whose number of jobs the bundle and today's file do not share, found from the
+    bundle's job density alone: the few areas that explain the gaps, one after the other, the best
+    first. If they explain every gap, the two calculations are the same and the file has changed."""
+    if (RAW / "bres-date.json").exists():
+        note("Nomis on the jobs table:", (RAW / "bres-date.json").read_text()[:700])
+    m, codes = shares(b, "LSOA21CD")
+    ring = b.rings[2]
+    km2 = np.array([h3.cell_area(c, "km^2") for c in b.ids])
+    published = pd.to_numeric(b.cells["job_density"], errors="coerce").to_numpy(float)
+    area = ring @ km2
+    base = jobs(b)
+    gap = np.nan_to_num(published * area - ring @ base)
+    a = (ring @ m).tocsc()
+    size = np.sqrt(np.asarray(a.multiply(a).sum(0)).ravel())
+    t = raw("bres-total").groupby("GEOGRAPHY_CODE")["OBS_VALUE"].sum()
+    names = dict(zip(codes, codes))
+    chosen: list[int] = []
+    left = gap.copy()
+    for _ in range(60):
+        if np.abs(left).max() < 60:
+            break
+        score = np.abs(a.T @ left) / np.maximum(size, 1e-9)
+        score[chosen] = 0
+        chosen.append(int(score.argmax()))
+        part = a[:, chosen].toarray()
+        found, *_ = np.linalg.lstsq(part, gap, rcond=None)
+        left = gap - part @ found
+    if chosen:
+        out = sorted(zip(chosen, found), key=lambda q: -abs(q[1]))
+        out = [q for q in out if abs(q[1]) > 12]
+        note(f"Jobs: {len(out)} areas explain the gaps in job density, with {np.abs(left / area).max():.1f} a km2 left at most; "
+             + "; ".join(f"{names[codes[k]]} {d:+.0f} jobs in the bundle beside {t.get(codes[k], 0):.0f} today" for k, d in out[:40]))
+        AREA["jobs moved"] = base + m[:, [k for k, _ in out]] @ np.array([d for _, d in out])
+        dens = (ring @ AREA["jobs moved"]) / area
+        note(f"Jobs: with those areas' figures put back, {int((np.abs(dens - published) > np.maximum(5, 0.02 * dens)).sum())} hex cells differ in job density.")
 
 
 def broadband(b):
@@ -313,11 +359,20 @@ def borough_codes(b):
     return AREA["lad"]
 
 
+def on_the_border(b, name, metres=2.0):
+    """Which hex cells' centres are on the border of two areas, where the outlines' rounding decides."""
+    edges = shapely.union_all(shapely.boundary(np.asarray(geo(name).geometry)))
+    return shapely.distance(shapely.points(b.xy), edges) <= metres
+
+
 def by_borough(b):
     owner = borough_codes(b)
+    edge = on_the_border(b, "lads")
+    note(f"Hex cells within 2 m of a borough's border, left out of the layers by borough: {[(b.ids[i], b.cells['area'].iloc[i]) for i in np.flatnonzero(edge)]}")
+
     look = lambda d: np.array([d.get(o, np.nan) for o in owner], float)
     f = raw("ofcom-mobile")
-    compare(b, "5g-coverage", look(dict(zip(f["laua"], f["5G_high_confidence_prem_out_4"].fillna(0)))), "Ofcom mobile, premises outdoors, all four networks", absolute=0.01)
+    compare(b, "5g-coverage", look(dict(zip(f["laua"], f["5G_high_confidence_prem_out_4"].fillna(0)))), "Ofcom mobile, premises outdoors, all four networks", absolute=0.01, skip=edge)
 
     w = pd.read_csv(RAW / "wellbeing.csv", dtype=str, keep_default_na=False)
     say("wellbeing", list(w.columns), w.iloc[0].to_dict())
@@ -327,14 +382,14 @@ def by_borough(b):
     years = sorted(q["yyyy-yy"].unique())[-3:]
     q = q[q["yyyy-yy"].isin(years)].assign(v=pd.to_numeric(q[value], errors="coerce"))
     say("wellbeing years", years)
-    compare(b, "life-satisfaction", look(q.groupby(geoc)["v"].mean().to_dict()), f"ONS well-being, mean of {years}", absolute=0.006)
+    compare(b, "life-satisfaction", look(q.groupby(geoc)["v"].mean().to_dict()), f"ONS well-being, mean of {years}", absolute=0.006, skip=edge)
 
     tax = band_d()
     note("Council tax: sheets and Band D columns read:", str({k: v[1] for k, v in tax.items()})[:600])
     published = b.cells["council_tax"].to_numpy(float)
     options = {k: look(v[0]) for k, v in tax.items()}
     k = min(options, key=lambda k: np.nanmedian(np.abs(options[k] - published)) if np.isfinite(options[k]).any() else np.inf)
-    compare(b, "council-tax", options[k], f"MHCLG council tax levels, sheet and column {k}", absolute=0.51)
+    compare(b, "council-tax", options[k], f"MHCLG council tax levels, sheet and column {k}", absolute=0.51, skip=edge)
 
 
 def ods_sheets(path):
@@ -403,28 +458,41 @@ def turnout(b):
     wards = geo("wards")
     norm = lambda s: re.sub(r"[^a-z]+", "", re.sub(r"\bst\.?\s", "saint ", s.lower().replace("&", " and ").replace("’", "").replace("'", "")))
     boroughs = {norm(n): n for n in wards["LAD22NM"].unique()}
-    borough, got = None, {}
-    pattern = re.compile(r"^\s*(\S.*?)\s{2,}([123])\s+([\d,]+)\s+([\d,]+)\s+([\d.]+)%")
-    lines = [ln for t in text[start:] for ln in t.splitlines()]
-    for i, ln in enumerate(lines):
-        if norm(ln) in boroughs:
-            borough = boroughs[norm(ln)]
-        f = pattern.match(ln)
-        if f and borough:
-            n, e, bal = f.group(1).strip(), int(f.group(3).replace(",", "")), int(f.group(4).replace(",", ""))
-            got[(borough, norm(n))] = 100 * bal / e
-            nxt = lines[i + 1].strip() if i + 1 < len(lines) else ""
-            if nxt and not re.search(r"\d", nxt):
-                got.setdefault((borough, norm(n + " " + nxt)), 100 * bal / e)
+    borough, table = None, []
+    pattern = re.compile(r"^\s*(\S.*?)\s{2,}([123])\s+([\d,]+)\s+([\d,]+)\s+([\d.]+)%\s+([\d,]+)\s+([\d,]+)")
+    number = lambda v: int(v.replace(",", ""))
+    for page in text[start:]:
+        open_row = False
+        for ln in page.splitlines():
+            f = pattern.match(ln)
+            if norm(ln) in boroughs:
+                borough, open_row = boroughs[norm(ln)], False
+            elif f and borough:
+                table.append([borough, f.group(1).strip(), *(number(f.group(k)) for k in (3, 4, 6, 7)), float(f.group(5))])
+                open_row = True
+            else:
+                if open_row and ln.strip() and not re.search(r"\d", ln):  # the end of a long name
+                    table[-1][1] += " " + ln.strip()
+                open_row = False
+    t = pd.DataFrame(table, columns=["borough", "ward", "electors", "ballots", "polling", "post", "said"])
+    t["share"] = 100 * t["ballots"] / t["electors"]
+    off = t[(t["share"] - t["said"]).abs() > 0.1]
+    note(f"Turnout: {len(t)} rows; the report's own percentage is another than ballots over electors in {len(off)}: {off[['borough', 'ward', 'share', 'said']].head(8).to_dict('records')}")
+    twice = t.duplicated(["borough", "ballots", "polling", "post"], keep=False)
+    note("Turnout: wards of one borough with the same counts, left out as the method says:", t.loc[twice, ["borough", "ward", "electors", "ballots", "said"]].to_dict("records"))
+    t = t[~twice]
+    got = {(b_, norm(w)): v for b_, w, v in zip(t["borough"], t["ward"], t["share"])}
     owner = np.full(len(b.ids), -1)
     tree = shapely.STRtree(np.asarray(wards.geometry))
     p, a = tree.query(shapely.points(b.xy), predicate="within")
     owner[p] = a
     keys = [(bo, norm(w)) for bo, w in zip(wards["LAD22NM"], wards["WD22NM"])]
     expected = np.array([got.get(keys[o], np.nan) if o >= 0 else np.nan for o in owner])
+    edge = on_the_border(b, "wards", 0.5)
+    note(f"Turnout: {int(edge.sum())} hex cells whose centre is within half a metre of a ward's border are not compared.")
     unmatched = sorted({keys[o] for o in set(owner) if o >= 0 and keys[o] not in got and keys[o][0] != "City of London"})
     note(f"Turnout: {len(got)} ward names read; wards on the map with no row found: {unmatched[:12]}")
-    compare(b, "election-turnout", expected, "GLA report 2022, ballots over electorate, by ward", absolute=0.01)
+    compare(b, "election-turnout", expected, "GLA report 2022, ballots over electorate, by ward", absolute=0.01, skip=edge)
 
 
 def landcover(b):
@@ -434,12 +502,12 @@ def landcover(b):
     n, trees, water = (np.zeros(len(b.ids)) for _ in range(3))
     for tile in ("N51W003", "N51E000"):
         z = np.load(RAW / f"worldcover-{tile}.npz")
-        data = z["data"][::2, ::2]
-        lat = float(z["north"]) - (np.arange(z["data"].shape[0])[::2] + 0.5) * float(z["step"])
-        lng = float(z["west"]) + (np.arange(z["data"].shape[1])[::2] + 0.5) * float(z["step"])
+        data = z["data"]
+        lat = float(z["north"]) - (np.arange(z["data"].shape[0]) + 0.5) * float(z["step"])
+        lng = float(z["west"]) + (np.arange(z["data"].shape[1]) + 0.5) * float(z["step"])
         for i in range(0, len(lat), 200):
             gy, gx = np.meshgrid(lat[i:i + 200], lng, indexing="ij")
-            d, at = tree.query(np.column_stack([gy.ravel(), gx.ravel() * shrink]), distance_upper_bound=0.0021)
+            d, at = tree.query(np.column_stack([gy.ravel(), gx.ravel() * shrink]), distance_upper_bound=0.0021, workers=-1)
             ok = at < len(b.ids)
             v = data[i:i + 200].ravel()
             n += np.bincount(at[ok], minlength=len(b.ids))
@@ -448,7 +516,10 @@ def landcover(b):
     for layer, k, x in (("tree-canopy", 1, trees), ("water-nearby", 3, water)):
         share = 100 * x / np.maximum(n, 1)
         ring = b.rings[k]
-        compare(b, layer, (ring @ share) / np.asarray(ring.sum(1)).ravel(), f"ESA WorldCover 2021, every second pixel, {k} steps", absolute=1.0)
+        compare(b, layer, (ring @ share) / np.asarray(ring.sum(1)).ravel(), f"ESA WorldCover 2021, every pixel, {k} steps", absolute=1.0)
+        third = b.cells[b.layers[layer]["column"]].to_numpy(float)
+        gap = np.abs(third - (ring @ share) / np.asarray(ring.sum(1)).ravel())
+        note(f"{layer}: gaps by size: over 1 point {int((gap > 1).sum())}, over 2 {int((gap > 2).sum())}, over 3 {int((gap > 3).sum())}, over 5 {int((gap > 5).sum())}; the largest {gap.max():.2f}, signed mean {np.mean(third - (ring @ share) / np.asarray(ring.sum(1)).ravel()):.3f}")
 
 
 def noise(b):
@@ -489,26 +560,45 @@ def noise(b):
 
 
 def flood(b):
-    z = np.load(RAW / "flood.npz")
+    """The share at risk from the map drawn at its own 2 m a pixel, and beside it the product's
+    method again (49 points of a map at 10 m a pixel), to tell the source from the method."""
+    z = np.load(RAW / "flood-fine.npz")
     polys = polygons(b)
-    seen = defaultdict(int)
+    bands = {"high": (85, 91, 157), "medium": (154, 159, 222), "low": (195, 224, 255), "very low": (200, 247, 255)}
+
+    def classes(img):
+        img = img.astype(int)
+        out = np.full(img.shape[:2], -1)  # an outline or a soft edge: no band
+        out[img[..., 3] == 0] = 0
+        for i, colour in enumerate(bands.values()):
+            out[(np.abs(img[..., :3] - colour).max(-1) <= 3) & (img[..., 3] == 255)] = 4 - i
+        return out
+
     for layer, kind in (("river-and-sea-flooding", "rofrs_4band"), ("surface-water-flooding", "rofsw")):
-        e = []
+        fine, again, lost, blind = [], [], [], []
         for i in b.at:
-            img = z[f"{b.ids[i]}|{kind}"].astype(int)
-            x, y = round(b.xy[i, 0]) - 240, round(b.xy[i, 1]) + 240
-            gx, gy = np.meshgrid(x + (np.arange(96) + 0.5) * 5, y - (np.arange(96) + 0.5) * 5)
-            ok = shapely.contains_xy(polys[i], gx.ravel(), gy.ravel())
-            px = img.reshape(-1, 4)[ok]
-            opaque = px[px[:, 3] > 200]
-            for colour, n in zip(*np.unique(opaque[:, :3], axis=0, return_counts=True)):
-                seen[(kind, *map(int, colour))] += int(n)
-            high = np.zeros(len(px), bool)
-            for colour in ((85, 91, 157), (154, 159, 222)):
-                high |= (np.abs(px[:, :3] - colour).max(1) <= 3) & (px[:, 3] > 0)
-            e.append(100 * high.mean())
-        compare(b, layer, e, "Environment Agency map at 5 m a pixel, medium and high bands", absolute=6.0, only=b.at)
-    note("Flood map colours by pixels:", dict(sorted(seen.items(), key=lambda kv: -kv[1])[:14]))
+            x, y, step = z[f"{b.ids[i]}|{kind}|2|box"]
+            c = classes(z[f"{b.ids[i]}|{kind}|2"])
+            gx, gy = np.meshgrid(x + (np.arange(c.shape[1]) + 0.5) * step, y - (np.arange(c.shape[0]) + 0.5) * step)
+            v = c.ravel()[shapely.contains_xy(polys[i], gx.ravel(), gy.ravel())]
+            blind.append((v < 0).mean())
+            fine.append(100 * (v >= 3).sum() / max((v >= 0).sum(), 1))
+            x, y, step = z[f"{b.ids[i]}|{kind}|10|box"]
+            c = classes(z[f"{b.ids[i]}|{kind}|10"])
+            q = np.array([h3.cell_to_latlng(k) for k in h3.cell_to_children(b.ids[i], RES + 2)])
+            px, py = TO_BNG.transform(q[:, 1], q[:, 0])
+            col, row = np.floor((px - x) / step).astype(int), np.floor((y - py) / step).astype(int)
+            v = c[np.clip(row, 0, c.shape[0] - 1), np.clip(col, 0, c.shape[1] - 1)]
+            lost.append((v < 0).mean())
+            again.append(100 * (v >= 3).sum() / max((v >= 0).sum(), 1))
+        fine, again, lost, blind = (np.array(v) for v in (fine, again, lost, blind))
+        pub = b.cells[b.layers[layer]["column"]].to_numpy(float)[b.at]
+        compare(b, layer, fine, "Environment Agency map at 2 m a pixel, medium and high bands", absolute=5.0, only=b.at)
+        gap = pub - fine
+        note(f"{layer}: the product's method again gives the published share within 1 point in {int((np.abs(again - pub) <= 1).sum())} of {len(pub)}; pixels of no band at 2 m {blind.mean():.1%} (most {blind.max():.0%}), points of no band at 10 m {lost.mean():.1%} (most {lost.max():.0%}).")
+        note(f"{layer}: published less the 2 m map: mean {gap.mean():+.2f}, mean absolute {np.abs(gap).mean():.2f}, over 5 points {int((np.abs(gap) > 5).sum())}, over 10 {int((np.abs(gap) > 10).sum())}; where the 2 m map has 2% or more: published 0 in {int(((pub == 0) & (fine >= 2)).sum())} of {int((fine >= 2).sum())}; means {pub.mean():.2f} published, {fine.mean():.2f} at 2 m.")
+        for k in np.argsort(-np.abs(gap))[:8]:
+            note(f"{layer} {b.ids[b.at[k]]} {b.cells['area'].iloc[b.at[k]]}: published {pub[k]:.1f}, the method again {again[k]:.1f} ({lost[k]:.0%} of points of no band), the 2 m map {fine[k]:.1f} ({blind[k]:.0%} of no band)")
 
 
 # ---------------------------------------------------------------- walks
@@ -595,6 +685,16 @@ def stations(b):
     _, at = KDTree(z[["x", "y"]]).query(b.xy)
     compare(b, "travel-cost", z["low"].to_numpy()[at], "TfL's zone of the nearest station in a straight line")
     AREA["stations"] = table, m, s
+    p = b.cells["travel_cost"].astype(str)
+    d2, at2 = KDTree(z[["x", "y"]]).query(b.xy, k=6)
+    off = np.flatnonzero(pd.to_numeric(p, errors="coerce").to_numpy(float) != z["low"].to_numpy()[at])
+    for i in off[:8]:
+        note(f"travel-cost {b.ids[i]} {b.cells['area'].iloc[i]}: bundle {p.iloc[i]}; nearest", [(z["name"].iloc[k], z["zone"].iloc[k], z["stop"].iloc[k], int(q)) for q, k in zip(d2[i], at2[i])])
+    raw("tfl-lines").set_index("line")["mode"]
+    for k, i in enumerate(b.at):
+        if e[k] != b.cells["rail_lines_nearby"].iloc[i]:
+            near = [(s[s["stop"] == q]["name"].iloc[0], int(r), sorted(of[q])) for q, r in zip(table["place"], m[k]) if r <= 1200]
+            note(f"rail-lines-nearby {b.ids[i]} {b.cells['area'].iloc[i]}: bundle {b.cells['rail_lines_nearby'].iloc[i]}, audit {e[k]}:", near[:8])
 
 
 def entrances(s):
@@ -634,6 +734,20 @@ def buses(b):
         day.append(len({g for g in got - is_night if "Regular" in kinds.get(g, "")}))
         night.append(is_night)
     ok = np.array([b.ids[i] in asked for i in b.at])
+    if (RAW / "tfl-bus-lines.parquet").exists():
+        q = raw("tfl-bus-lines")
+        at_ = q.drop_duplicates("stop").reset_index(drop=True)
+        x, y = TO_BNG.transform(at_["lng"].to_numpy(), at_["lat"].to_numpy())
+        mm = metres_to(b, np.column_stack([x, y]))
+        own_ = q.groupby("stop")["line"].apply(set).to_dict()
+        by_line = [set().union(*[own_[t] for t in at_["stop"].to_numpy()[r <= 640]]) if (r <= 640).any() else set() for r in mm]
+        by_line = [{g for g in v if not re.fullmatch(r"n\d+", g) and kinds.get(g, "Regular") != "Night"} for v in by_line]
+        full, busiest = set(q["line"]), json.loads((RAW / "tfl-bus-busiest.json").read_text())
+        for k, i in enumerate(b.at):
+            want = b.cells["bus_routes_nearby"].iloc[i]
+            if b.ids[i] in busiest:
+                note(f"bus routes {b.ids[i]} {b.cells['area'].iloc[i]}: bundle {want}, the search round the hex cell {day[k]}, the lines' own lists of stops {len(by_line[k])} (over {len(full)} lines asked)")
+                day[k] = max(day[k], len(by_line[k]))
     compare(b, "bus-routes-nearby", np.where(ok, day, np.nan), "TfL's stops within 640 m on foot, day routes", only=b.at, absolute=1.0)
     table, mm, s = AREA["stations"]
     named = raw("tfl-lines")
@@ -683,9 +797,11 @@ def step_free(b):
             good.append(st)
     s = rail_stops()
     note(f"Step-free: {len(good)} stations by TfL's data, of {stops.loc[kind == 0, 'parent_station'].nunique()}.")
-    hubs = s[s["hub"] != ""]
+    s[s["hub"] != ""]
     own = {st: st for st in good}
-    points = [(r.x, r.y) for r in s.itertuples() if r.stop in own or r.hub in own]
+    table = AREA["stations"][0]
+    new = "naptan" in b.used["step-free-access"]
+    at_place = stops[stops["location_type"].astype(int) == 1].set_index("stop_id")
     known = {*stops.loc[kind == 1, "stop_id"]}
     tfl_xy = s.loc[s["stop"].isin(known) | s["hub"].isin(known), ["x", "y"]].drop_duplicates().to_numpy()
     place = stops.set_index("stop_id")
@@ -694,6 +810,15 @@ def step_free(b):
         for a, c, ok in ((r.from_stop_id, r.to_stop_id, True), (r.to_stop_id, r.from_stop_id, r.is_bidirectional.strip() == "1")):
             if ok and a.endswith("-Outside") and a.removesuffix("-Outside") in own and place.at[c, "stop_lat"]:
                 doors.add(c)
+    with_door = {place.at[d, "parent_station"] for d in doors}
+    if new:  # a station with no door on record is entered by any way in
+        hub_of = s.drop_duplicates("stop").set_index("stop")["hub"]
+        open_ = [p in own and p not in with_door or hub_of.get(p, "") in own and hub_of.get(p, "") not in with_door for p in table["place"]]
+        points = table.loc[open_, ["x", "y"]].to_numpy(float)
+    else:  # the older method: the station's own place
+        q = at_place.loc[[g for g in good if at_place.at[g, "stop_lat"]]]
+        points = np.column_stack(TO_BNG.transform(q["stop_lon"].astype(float).to_numpy(), q["stop_lat"].astype(float).to_numpy()))
+        doors = set()
     if doors:
         lat, lng = place.loc[list(doors), "stop_lat"].astype(float), place.loc[list(doors), "stop_lon"].astype(float)
         x, y = TO_BNG.transform(lng.to_numpy(), lat.to_numpy())
@@ -701,9 +826,13 @@ def step_free(b):
     else:
         door_xy = np.empty((0, 2))
     o = AREA["osm"]
-    rail = o[(o["key"] == "railway") & o["value"].isin(["station", "halt"]) & (o["extra"] == "yes")]
+    rail = o[(o["key"] == "railway") & (o["value"] == "station") & (o["extra"] == "yes")]
     d, _ = KDTree(tfl_xy).query(rail[["x", "y"]])
     extra = rail.loc[d > 300, ["x", "y"]].to_numpy()
+    if new:  # OpenStreetMap says which station; the walk ends at any way into it
+        one = s.drop_duplicates("stop")
+        gap, k = KDTree(one[["x", "y"]]).query(extra)
+        extra = table.loc[table["place"].isin(one["stop"].to_numpy()[k[gap <= 300]]), ["x", "y"]].to_numpy()
     note(f"Step-free: {len(points)} stop points, {len(door_xy)} doors, {len(extra)} National Rail stations by OpenStreetMap.")
     nearest_layer(b, "step-free-access", np.vstack([np.array(points), door_xy, extra]), "TfL's topology, all platforms, and OpenStreetMap's wheelchair=yes", absolute=2.0, relative=0.15)
 
@@ -711,19 +840,27 @@ def step_free(b):
 FOOD = {"cafes": (["cafe", "coffee_shop", "tea_room"], ["cafe"]), "restaurant-choice": (None, ["restaurant"])}
 
 
-def merged(*tables, metres=50.0):
-    """Places of two sources, a pair within 50 m with nearly the same name counted once."""
-    import difflib
-    a, c = tables
+def merged(a, c, metres=50.0):
+    """Places of two sources. One of the second within 50 m of one of the first that shares at least
+    half of the shorter name's words is the same place: it counts once, as the first, which takes
+    the second's cuisine where it has none, and its name and brand beside its own."""
     a, c = a.reset_index(drop=True), c.reset_index(drop=True)
-    norm = lambda s: re.sub(r"[^a-z0-9]+", "", str(s).lower())
-    keep = np.ones(len(c), bool)
-    if len(a) and len(c):
-        for j, hits in enumerate(KDTree(a[["x", "y"]]).query_ball_point(c[["x", "y"]], metres)):
-            n = norm(c.at[j, "name"])
-            if any(n and (n in norm(a.at[h, "name"]) or norm(a.at[h, "name"]) in n or difflib.SequenceMatcher(None, n, norm(a.at[h, "name"])).ratio() > 0.75) for h in hits if norm(a.at[h, "name"])):
-                keep[j] = False
-    return pd.concat([a[["x", "y", "name"]], c.loc[keep, ["x", "y", "name"]]], ignore_index=True)
+    idle = {"the", "and", "ltd", "limited", "restaurant", "cafe", "bar", "pub", "london", "uk", "co", "of"}
+    split = lambda v: {w for w in re.findall(r"[a-z0-9]+", str(v).lower()) if w not in idle} if isinstance(v, str) else set()
+    one, two = [split(v) for v in a["name"]], [split(v) for v in c["name"]]
+    keep, other, taken = np.ones(len(c), bool), [""] * len(a), {}
+    for j, hits in enumerate(KDTree(a[["x", "y"]]).query_ball_point(c[["x", "y"]], metres)):
+        same = [h for h in hits if one[h] and two[j] and len(one[h] & two[j]) * 2 >= min(len(one[h]), len(two[j]))]
+        if same:
+            keep[j] = False
+            h = min(same)
+            other[h] = f"{c.at[j, 'name']} {c.at[j, 'brand'] if 'brand' in c else ''}"
+            taken[h] = c.at[j, "cuisine"] if "cuisine" in c else None
+    a = a.assign(other=other)
+    if "cuisine" in a:
+        a["cuisine"] = [v if isinstance(v, str) else taken.get(i) for i, v in enumerate(a["cuisine"])]
+    cols = [k for k in ("x", "y", "name", "kind", "brand", "cuisine", "other") if k in a]
+    return pd.concat([a[cols], c.loc[keep].reindex(columns=cols)], ignore_index=True)
 
 
 def amenities(b):
@@ -733,9 +870,9 @@ def amenities(b):
     tag = lambda key, *v: osm[(osm["key"] == key) & osm["value"].isin(v)]
     say("overture categories", {k: int(v) for k, v in cat[cat.str.contains("supermarket|grocer|convenience|pharm|gym|fitness|library|cafe|coffee|veter|pet_|cowork|office_space|community_c|gay|lgbt|museum|theat|gallery|cinema|music_v|comedy|opera|planet|cultural|perform|pub|bar|club|lounge|karaoke|beer|night")].value_counts().head(150).items()})
     sets = {
-        "pharmacies": (o[cat.isin(["pharmacy", "drugstore"])], pd.concat([tag("amenity", "pharmacy"), tag("healthcare", "pharmacy")])),
-        "gyms": (o[cat.isin(["gym", "fitness_center", "gym_or_fitness_center"])], tag("leisure", "fitness_centre")),
-        "libraries": (o[cat.isin(["library", "public_library"])], tag("amenity", "library")),
+        "pharmacies": (o[cat.isin(["pharmacy", "drugstore"])], tag("amenity", "pharmacy")),
+        "gyms": (o[cat.isin(["gym", "boxing_gym", "rock_climbing_gym"])], tag("leisure", "fitness_centre")),
+        "libraries": (o[cat == "library"], tag("amenity", "library")),
     }
     for layer, (x, y) in sets.items():
         note(f"{layer}: Overture {len(x)}, OpenStreetMap {len(y)}")
@@ -744,16 +881,23 @@ def amenities(b):
         x = o[cat.isin(cats)]
         note(f"{layer}: Overture {len(x)}")
         nearest_layer(b, layer, x[["x", "y"]], f"Overture {', '.join(cats)}")
-    small = re.compile(r"express|local\b|metro\b|little |co-?op|m&s simply|simply food|spar\b|nisa|londis|costcutter|convenience|petrol|bp\b|shell|esso", re.I)
-    sup = pd.concat([o[cat == "supermarket"], tag("shop", "supermarket")])
-    sup = sup[~sup["name"].fillna("").str.contains(small)]
-    nearest_layer(b, "supermarket-walk", sup[["x", "y"]], "supermarkets of both sources without the small formats named", absolute=3.0, relative=0.25)
+    shops = o[cat.isin(["supermarket", "grocery_store", "convenience_store", "greengrocer"]) | cat.str.endswith("_grocery_store")].assign(kind=cat, brand="")
+    ours = tag("shop", "supermarket", "convenience", "greengrocer").assign(kind=lambda f: f["value"], brand=lambda f: f["extra"])
+    grocer = merged(shops, ours)
+    plain = lambda *v: " ".join(re.findall(r"[a-z0-9]+", " ".join(str(x) for x in v if isinstance(x, str)).lower().replace("'", "").replace("’", "")))
+    words = [plain(*v) for v in grocer[["name", "brand", "other"]].itertuples(index=False)]
+    big = re.compile(r"\b(lidl|aldi|iceland|sainsburys?|waitrose|tesco|asda|morrisons|m s|marks (and )?spencer|farmfoods|food warehouse|costco|booths|whole foods|makro|amazon fresh)\b")
+    small = re.compile(r"\b(express|local|daily|little waitrose|co ?op|co ?operative|spar|londis|nisa|costcutter|one stop|premier|budgens|mace|best ?one|simply fresh|go local|day today|convenience|mini ?market|food (and )?wine|off licence|simply food|to go|atm|cash machine)\b")
+    wide = re.compile(r"\b(extra|superstore|supercentre|hypermarket|foodhall|aldi local)\b")
+    is_big = [bool(big.search(w)) and (bool(wide.search(w)) or not small.search(w)) or (k == "supermarket" and not small.search(w)) for w, k in zip(words, grocer["kind"])]
+    note(f"supermarkets: {sum(is_big)} of {len(grocer)} grocery shops")
+    nearest_layer(b, "supermarket-walk", grocer.loc[is_big, ["x", "y"]], "large grocery shops of both sources by category, chain and format", absolute=2.0, relative=0.15)
 
     def counts(layer, places, metres, how, **kw):
         m = metres_to(b, places[["x", "y"]].to_numpy())
         compare(b, layer, (m <= metres).sum(1), how, only=b.at, **kw)
 
-    culture = r"^(art_gallery|.*museum.*|theat(er|re)|performing_arts_venue|music_venue|jazz_and_blues_venue|comedy_club|opera_and_ballet|cinema|movie_theater|planetarium|cultural_center|theatre_venue)$"
+    culture = r"^(art_gallery|.*museum.*|theat(er|re)|performing_arts_venue|music_venue|jazz_and_blues_venue|comedy_club|opera_and_ballet|cinema|movie_theater|planetarium|cultural_center|theatre_venue|dinner_theater)$"
     counts("cultural-venues-nearby", o[cat.str.contains(culture)], 1200, "Overture's venue categories within 1,200 m on foot", absolute=1.0, relative=0.05)
     counts("nightlife", o[cat.str.contains(r"^(pub|bar|.*_bar|lounge|dance_club|nightclub|karaoke_venue|karaoke|beer_garden|nightlife_venue|bar_and_nightlife)$") & ~cat.str.contains(r"^(juice_bar|smoothie_juice_bar|sushi_bar|salad_bar|snack_bar|coffee_bar|tapas_bar|milk_bar|oxygen_bar|brow_bar|blow_dry.*)$")], 800, "Overture's pubs, bars and clubs within 800 m on foot", absolute=1.0, relative=0.10)
     counts("coworking", o[cat.isin(["coworking_space", "shared_office_space"])], 1200, "Overture within 1,200 m on foot", absolute=1.0)
@@ -766,22 +910,31 @@ def amenities(b):
         full = net.around(b.xy[i], 2400.0)
         e.append(int((full[node] + gap <= 2400).sum()))
     compare(b, "lgbtq-friendly-venues", e, "Overture's two categories within 2,400 m on foot", only=b.at, absolute=1.0)
-    grocer = merged(o[cat.isin(["supermarket", "grocery_store", "convenience_store", "greengrocer", "fruits_and_vegetables", "specialty_grocery_store", "fruit_and_vegetable_store"])], tag("shop", "supermarket", "convenience", "greengrocer", "grocery"))
     counts("grocery-choice", grocer, 800, "grocery categories of both sources within 800 m, pairs once", absolute=3.0, relative=0.20)
-    cafe = merged(o[cat.isin(["cafe", "coffee_shop", "tea_room"])], tag("amenity", "cafe"))
+    cafe = merged(o[cat.isin(["cafe", "coffee_shop", "tea_room", "bubble_tea_shop"])], tag("amenity", "cafe"))
     counts("cafes", cafe, 800, "cafés of both sources within 800 m, pairs once", absolute=3.0, relative=0.20)
-    eat = merged(o[cat.str.contains("restaurant") & ~cat.str.contains("fast_food")], tag("amenity", "restaurant"))
-    counts("restaurant-choice", eat, 800, "restaurants of both sources within 800 m, pairs once", absolute=3.0, relative=0.20)
-    AREA["eat"] = o[cat.str.contains("restaurant")].assign(cuisine=cat[cat.str.contains("restaurant")].str.replace("_restaurant", "")), tag("amenity", "restaurant")
-    ov, os_ = AREA["eat"]
-    m1, m2 = metres_to(b, ov[["x", "y"]].to_numpy()) <= 800, metres_to(b, os_[["x", "y"]].to_numpy()) <= 800
-    kinds = [len({k for k in ov["cuisine"].to_numpy()[r] if k != "restaurant"}) for r in m1]
-    compare(b, "cuisine-variety", kinds, "Overture's cuisine categories alone within 800 m (a lower bound)", only=b.at, absolute=3.0, relative=0.35)
-    for c in ("indian", "italian", "chinese", "turkish", "caribbean", "japanese", "thai", "portuguese"):
-        col = f"your_cuisines__{c}"
-        if col in b.cells:
-            p = np.vstack([ov.loc[ov["cuisine"] == c, ["x", "y"]], osm.loc[(osm["key"] == "amenity") & (osm["value"] == "restaurant") & osm["extra"].str.contains(rf"(^|;)\s*{c}"), ["x", "y"]]])
-            nearest_layer(b, "your-cuisines", p, "both sources' restaurants of the cuisine", column=col, name=f"your-cuisines: {c}", absolute=2.0, relative=0.15)
+    meals = o[(cat == "restaurant") | cat.str.endswith("_restaurant")].assign(kind=cat)
+    meals["cuisine"] = [None if k in ("restaurant", "fast_food_restaurant") else k.removesuffix("_restaurant") for k in meals["kind"]]
+    theirs = tag("amenity", "restaurant", "fast_food").assign(kind=lambda f: f["value"])
+    theirs["cuisine"] = [str(v).split(";")[0].strip().lower().replace(" ", "_") or None for v in theirs["extra"]]
+    eat = merged(meals, theirs)
+    counts("restaurant-choice", eat, 800, "restaurants and takeaways of both sources within 800 m, pairs once", absolute=3.0, relative=0.20)
+    sit = metres_to(b, eat.loc[~eat["kind"].isin(["fast_food", "fast_food_restaurant"]), ["x", "y"]].to_numpy()) <= 800
+    pub = b.cells["restaurant_choice"].to_numpy(float)[b.at]
+    note(f"restaurant-choice: without the places that the sources call fast food, the audit counts {sit.sum(1).sum() / pub.sum():.0%} of what the bundle does over the sample.")
+    near = metres_to(b, eat[["x", "y"]].to_numpy()) <= 800
+    kinds = [len({k for k in eat["cuisine"].to_numpy()[r] if isinstance(k, str)}) for r in near]
+    compare(b, "cuisine-variety", kinds, "cuisines of both sources within 800 m", only=b.at, absolute=3.0, relative=0.20)
+    told = theirs[theirs["extra"].str.contains("portuguese")]
+    note(f"portuguese: {int((meals['cuisine'] == 'portuguese').sum())} by Overture; {len(told)} in OpenStreetMap, {int(told['cuisine'].eq('portuguese').sum())} with it first; the commonest tags and names:", told["extra"].value_counts().head(5).to_dict(), told["name"].value_counts().head(5).to_dict())
+    note("portuguese after the pairs are joined:", int((eat["cuisine"] == "portuguese").sum()), "; Overture's kinds of the same names:", meals.loc[meals["name"].isin(told["name"].value_counts().head(2).index), "kind"].value_counts().head(6).to_dict())
+    for col in [c for c in b.cells.columns if c.startswith("your_cuisines__")]:
+        c = col.removeprefix("your_cuisines__")
+        p = eat[eat["cuisine"] == c]
+        if len(p):
+            nearest_layer(b, "your-cuisines", p[["x", "y"]], f"both sources' places by their first cuisine, {len(p)}", column=col, name=f"your-cuisines: {c}", absolute=2.0, relative=0.15)
+        else:
+            note("your-cuisines: no place of", c)
     faith = osm[(osm["key"] == "amenity") & (osm["value"] == "place_of_worship")]
     for c in [c for c in b.cells.columns if c.startswith("faith__")]:
         p = faith[faith["extra"].str.contains(rf"(?:^|;)\s*{c[7:]}")]
@@ -849,14 +1002,18 @@ def emergency(b):
     xy = bng_of(f["postcode"])
     f["x"], f["y"] = xy[:, 0], xy[:, 1]
     note(f"A&E: {len(f)} departments listed, {int(f['always'].sum())} open 24 hours, {int((f['always'] & f['x'].isna()).sum())} of them outside the box or with no postcode found.")
+    listed = [(r.name, r.postcode) for r in f[~f["always"] & f["x"].notna()].itertuples(index=False)]
     f = f[f["always"] & f["x"].notna()].reset_index(drop=True)
     d, at = KDTree(f[["x", "y"]]).query(b.xy)
+    far = np.flatnonzero(np.abs(d / 1000 - b.cells["ae_distance"].to_numpy(float)) > 0.1)
+    note("A&E: the audit's nearest department in the hex cells that differ:", pd.Series([f"{f['name'].iloc[k]} {f['postcode'].iloc[k]} {f['code'].iloc[k]}" for k in at[far]]).value_counts().to_dict())
+    note("A&E: departments with other hours than 'open 24 hours' in the box:", listed)
     compare(b, "ae-distance", d / 1000, "NHS website's 24-hour departments, straight line", absolute=0.1)
     t = pd.concat([pd.read_csv(p, dtype=str, keep_default_na=False) for p in sorted(RAW.glob("aewaits-*.csv"))])
     num = lambda c: pd.to_numeric(t[c].str.replace(",", ""), errors="coerce").fillna(0)
     s = pd.DataFrame({"code": t["Org Code"], "n": num("A&E attendances Type 1"), "over": num("Attendances over 4hrs Type 1")}).groupby("code").sum()
     within = (100 * (1 - s["over"] / s["n"].where(s["n"] > 0))).dropna()
-    trust = f["code"].str[:3]
+    trust = f["code"].str[:3].replace("AXA", "R1H")  # the Royal London, run by Barts Health
     has = trust.isin(within.index).to_numpy()
     note("A&E departments whose trust has no type 1 figures:", list(f.loc[~has, "name"]))
     g = f[has]
@@ -914,6 +1071,12 @@ def schools(b):
     note(f"Schools: {int(g['primary'].sum())} primary and {int(g['secondary'].sum())} secondary in the box, register of {g['register'].iloc[0]}.")
     nearest_layer(b, "primary-schools", g.loc[g["primary"], ["x", "y"]], "GIAS, open state-funded primary")
     nearest_layer(b, "secondary-schools", g.loc[g["secondary"], ["x", "y"]], "GIAS, open state-funded secondary")
+    for phase, col in (("primary", "primary_schools"), ("secondary", "secondary_schools")):
+        q = g[g[phase]]
+        v = network(b).nearest(q[["x", "y"]].to_numpy(float), b.xy)
+        off = np.flatnonzero(np.abs(v - b.cells[col].to_numpy(float)) > np.maximum(1, 0.1 * v))
+        _, k = KDTree(q[["x", "y"]]).query(b.xy[off])
+        note(f"{phase} schools nearest to the {len(off)} hex cells that differ:", {f"{n} ({u}, opened {o or '?'})": int(c) for (n, u, o), c in q.iloc[k][["EstablishmentName", "URN", "OpenDate"]].value_counts().head(6).items()})
     g["ks2"], g["n2"], g["ks4"], g["n4"] = results_of(g)
     AREA["schools"] = g
     pri, sec = g[g["primary"]].reset_index(drop=True), g[g["secondary"]].reset_index(drop=True)
@@ -933,8 +1096,9 @@ def schools(b):
     if "gla-schools-atlas" in b.used["school-league-tables"]:
         compare(b, "school-league-tables", mean(sec_v, sec["n4"].to_numpy(float), w2), "DfE key stage 4, Attainment 8, weighted by pupils and distance", only=b.at, absolute=0.3)
     else:
-        e = [np.nanmean(np.where(r <= 3, sec_v, np.nan)) if (np.isfinite(sec_v) & (r <= 3)).any() else np.nan for r in line_km]
-        compare(b, "school-league-tables", e, "the older method: DfE key stage 4, plain mean of the schools within 3 km", only=b.at, absolute=1.0)
+        w = np.where(line_km <= 3, 1.0, 0.0)
+        e = np.where((np.isfinite(sec_v) & (line_km <= 3)).sum(1) >= 3, mean(sec_v, sec["n4"].to_numpy(float), w), np.nan)
+        compare(b, "school-league-tables", e, "the older method: DfE key stage 4, mean by pupils of the schools within 3 km", only=b.at, absolute=1.0)
     level = inspection()
     pl, sl = (x["URN"].map(level).to_numpy(float) for x in (pri, sec))
     if "inspection-levels" in b.layers:
@@ -1132,10 +1296,10 @@ def planning(b):
     tree = shapely.STRtree(parts)
     e = []
     for i in b.at:
-        disc = shapely.buffer(shapely.Point(b.xy[i]), 800, quad_segs=32)
+        disc = shapely.buffer(polys[i], 800, quad_segs=32)
         hit = parts[tree.query(disc, predicate="intersects")]
         e.append(100 * shapely.area(shapely.intersection(shapely.union_all(hit), disc)) / disc.area if len(hit) else 0.0)
-    compare(b, "nature-sites", e, "four kinds of protected site within 800 m of the centre", only=b.at, absolute=2.0)
+    compare(b, "nature-sites", e, "four kinds of protected site within 800 m of the hex cell", only=b.at, absolute=2.0)
 
 
 def green(b):
@@ -1145,21 +1309,32 @@ def green(b):
     files = sorted(RAW.glob("green-*.parquet"))
     site = next(gpd.read_parquet(p) for p in files if "site" in p.name)
     points = next(gpd.read_parquet(p) for p in files if "access" in p.name)
-    parks = site[site["function"] == "Public Park Or Garden"]
+    layer = "nearest-green-space" if "nearest-green-space" in b.layers else "walk-to-green-space"
+    old = layer == "walk-to-green-space"
+    # The older method took parks and playing fields, by their mapped gates alone.
+    parks = site[site["function"].isin(["Public Park Or Garden", "Playing Field"] if old else ["Public Park Or Garden"]) & (site.geometry.area >= 20_000)]
     ids = next(c for c in points.columns if "site" in c.lower() and "ref" in c.lower())
     own = next(c for c in site.columns if c.lower() == "id")
+    kind = next((c for c in points.columns if "access" in c.lower() and "type" in c.lower()), None)
+    if kind:
+        points = points[points[kind].str.contains("Pedestrian", na=False)]
     gates = points[points[ids].isin(parks[own])]
     shapes = np.asarray(parks.geometry)
     tree = shapely.STRtree(shapes)
     node, _ = tree.query(shapely.points(net.xy), predicate="within")
-    xy = np.vstack([np.column_stack([gates.geometry.x, gates.geometry.y]), net.xy[np.unique(node)]])
+    xy = np.column_stack([gates.geometry.x, gates.geometry.y])
+    if not old:
+        xy = np.vstack([xy, net.xy[np.unique(node)]])
     v = net.nearest(xy, b.xy)
-    layer = "nearest-green-space" if "nearest-green-space" in b.layers else "walk-to-green-space"
-    compare(b, layer, v, "OS public parks alone: the bundle, with more sources, should be no further", absolute=2.0, relative=0.15)
+    if old:
+        compare(b, layer, v, "the older method: gates of OS parks and playing fields of 2 ha", absolute=1.0, relative=0.10)
+    else:
+        p = b.cells[b.layers[layer]["column"]].to_numpy(float)
+        note(f"{layer}: the bundle's walk is shorter than to an OS park of 2 ha by over 1 minute in {int((p < v - 1).sum()):,} hex cells (its other sources), longer in {int((p > v + 1).sum()):,}.")
     col = b.layers[layer]["column"]
     pub = b.cells[col].to_numpy(float)
     far = np.isfinite(pub) & (pub > v + 2) & (pub > 1.15 * v)
-    results.append({"layer": f"{layer}: never further than an OS public park", "how": "one-sided", "compared": int(np.isfinite(pub).sum()), "mismatches": int(far.sum()), "sample mismatches": int(far[b.at].sum()), "tolerance": "+2 min or 15%", "status": "ok" if not far.any() else "differs"})
+    results.append({"layer": f"{layer}: never further than an OS park of 2 ha", "how": "one-sided", "compared": int(np.isfinite(pub).sum()), "mismatches": int(far.sum()), "sample mismatches": int(far[b.at].sum()), "tolerance": "+2 min or 15%", "status": "ok" if not far.any() else "differs"})
     for i in np.flatnonzero(far)[:12]:
         note(f"green space further than an OS park: {b.ids[i]} {b.cells['area'].iloc[i]} bundle {pub[i]:.1f}, OS park {v[i]:.1f}")
     if "large-park-walk" in b.layers:
@@ -1287,6 +1462,10 @@ def reach(b):
         times[i] = total
         a.append(work[total <= 45].sum()); c.append(venues[total <= 30].sum())
     compare(b, "jobs-within-reach", a, "BRES jobs through the bundle's own station tables, 45 min", only=b.at, absolute=500, relative=0.05)
+    if "jobs moved" in AREA:
+        again = np.array([AREA["jobs moved"][times[i] <= 45].sum() for i in b.at])
+        p = b.cells["jobs_within_reach"].to_numpy(float)[b.at]
+        note(f"jobs-within-reach: with the bundle's own jobs, {int((np.abs(again - p) > np.maximum(500, 0.05 * again)).sum())} of the sample differ.")
     compare(b, "cultural-venues-in-reach", c, "Overture's venues through the bundle's own station tables, 30 min", only=b.at, absolute=3, relative=0.10)
     j = raw("tfl-journeys")
     j = j.pivot(index="cell", columns="place", values="minutes").dropna()
@@ -1350,8 +1529,10 @@ def small_tables(b):
     r = rail_stops().drop_duplicates("stop").set_index("stop").reindex(s["stop"])
     metres = np.hypot((r["lat"].to_numpy() - s["lat"].to_numpy()) * 111_320, (r["lng"].to_numpy() - s["lng"].to_numpy()) * 69_300)
     both = np.isfinite(metres)
+    for k in np.flatnonzero(both & (metres > 20))[:12]:
+        note(f"station {s['stop'].iloc[k]} {r['name'].iloc[k]}: {metres[k]:.0f} m apart; TfL's places for it:", rail_stops()[lambda f: f["stop"] == s["stop"].iloc[k]][["line", "lat", "lng"]].drop_duplicates(["lat", "lng"]).values.tolist())
     results.append({"layer": "stations", "how": "TfL's place of each station", "compared": int(both.sum()), "mismatches": int((metres[both] > 20).sum()), "tolerance": "20 m", "only bundle": int((~both).sum()), "status": "ok" if (metres[both] <= 20).all() else "differs"})
-    names = [n["area"] for n in b.manifest["neighbourhoods"]]
+    [n["area"] for n in b.manifest["neighbourhoods"]]
     owner = borough_codes(b)
     same = [AREA["lad names"].get(o) == a for o, a in zip(owner, b.cells["area"]) if o and a]
     note(f"The borough of each cell's neighbourhood is the borough of its centre in {sum(same):,} of {len(same):,} cells.")
