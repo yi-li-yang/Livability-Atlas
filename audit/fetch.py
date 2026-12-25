@@ -279,10 +279,20 @@ def worldcover_third():
             np.savez_compressed(RAW / f"worldcover-third-{tile}.npz", data=data, west=t.c, north=t.f, step_x=t.a * w.width / cols, step_y=-t.e * w.height / rows)
 
 
+def pinned_release() -> str:
+    """The release of Overture that the pipeline on main reads, or this branch's copy of it."""
+    path = "pipeline/src/atlas/datasets/world/overture.py"
+    try:
+        text = get(f"https://raw.githubusercontent.com/yi-li-yang/livability-atlas/main/{path}", tries=2).text
+    except Exception:
+        text = (Path(__file__).parents[1] / path).read_text(encoding="utf-8")
+    return re.search(r'RELEASE = "([^"]+)"', text).group(1)
+
+
 def overture():
     """The pinned release, or the first later one that Overture still serves: it removes a release
     after about two months."""
-    pinned = re.search(r'RELEASE = "([^"]+)"', (Path(__file__).parents[1] / "pipeline/src/atlas/datasets/world/overture.py").read_text(encoding="utf-8")).group(1)
+    pinned = pinned_release()
     listing = get("https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/?list-type=2&prefix=release/&delimiter=/").text
     releases = sorted(re.findall(r"<Prefix>release/([^/<]+)/</Prefix>", listing))
     release = pinned if pinned in releases else next(iter([r for r in releases if r > pinned] or releases[-1:]))
@@ -568,6 +578,14 @@ TASKS = [boundaries, census, bres, ptal, council_tax, prices, rents, ons_small, 
 AFTER = [tfl_sample, tfl_bus_lines, journeys]
 
 
+# The sources that change by the day, and the files that a task would otherwise find and keep.
+DAILY = {
+    "osm": ["london.osm.pbf"], "overture": [], "tfl_rail": [], "tfl_sample": [], "tfl_bus_lines": [], "journeys": [], "stationdata": ["stationdata-gtfs.zip"],
+    "schools": [], "ae": [], "nhs": ["epraccur.csv", "ebranchs.csv", "egdpprac.csv"], "fsa": [], "planning": [], "completions": [], "schemes": [], "greenspace": [],
+    "bres": [], "bres_date": [], "police": [], "prices": [], "flood_fine": [],
+}
+
+
 def sampled() -> str:
     return ",".join(sample(load_bundle()[1]))
 
@@ -577,6 +595,15 @@ def before() -> dict[str, str]:
     sample of hex cells that has changed."""
     path = RAW / "status.json"
     old = json.loads(path.read_text()) if path.exists() else {}
+    if old.pop("bundle", "") not in ("", load_bundle()[0]["version"]):
+        # A new bundle was built from newer files: read again the sources that change by the day.
+        for name, files in DAILY.items():
+            old.pop(name, None)
+            for pattern in files:
+                for path_ in RAW.glob(pattern):
+                    path_.unlink()
+    if (RAW / "overture.json").exists() and json.loads((RAW / "overture.json").read_text())["pinned"] != pinned_release():
+        old.pop("overture", None)
     if old.pop("sample", "") != sampled():
         for name in ("flood_fine", "tfl_sample", "tfl_bus_lines", "journeys"):
             old.pop(name, None)
@@ -615,4 +642,4 @@ if __name__ == "__main__":
         if not only or task.__name__ in only:
             status.update([run(task)])
     from common import clean
-    (RAW / "status.json").write_text(json.dumps({k: clean(v) for k, v in status.items()} | {"sample": sampled()}, indent=1))
+    (RAW / "status.json").write_text(json.dumps({k: clean(v) for k, v in status.items()} | {"sample": sampled(), "bundle": load_bundle()[0]["version"]}, indent=1))

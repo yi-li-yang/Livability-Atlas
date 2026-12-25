@@ -513,23 +513,29 @@ def turnout(b):
     compare(b, "election-turnout", expected, "GLA report 2022, ballots over electorate, by ward", absolute=0.01, skip=edge)
 
 
-def cover(b, tables):
+def cover(b, tables, reach=None):
     """The share of trees and of water in each hex cell, from grids of the land cover's classes
-    (data, latitude and longitude of the rows and columns). A pixel is the nearest hex cell's."""
+    (data, latitude and longitude of the rows and columns). A pixel is the nearest hex cell's, and
+    the hex cells just outside the region take their own. With a `reach` (degrees) there are only
+    the region's, as in the pipeline: one at the edge then takes pixels a little beyond it."""
     centres = b.cells[["lat", "lng"]].to_numpy()
+    if reach is None:
+        b.near(1)
+        centres = np.array([h3.cell_to_latlng(c) for c in b.beyond])
     shrink = np.cos(np.radians(centres[:, 0].mean()))
     tree = KDTree(np.column_stack([centres[:, 0], centres[:, 1] * shrink]))
-    n, trees, water = (np.zeros(len(b.ids)) for _ in range(3))
+    size = len(centres)
+    n, trees, water = (np.zeros(size) for _ in range(3))
     for data, lat, lng in tables:
         for i in range(0, len(lat), 200):
             gy, gx = np.meshgrid(lat[i:i + 200], lng, indexing="ij")
-            d, at = tree.query(np.column_stack([gy.ravel(), gx.ravel() * shrink]), distance_upper_bound=0.0021, workers=-1)
-            ok = at < len(b.ids)
+            d, at = tree.query(np.column_stack([gy.ravel(), gx.ravel() * shrink]), distance_upper_bound=reach or 0.0021, workers=-1)
+            ok = at < size
             v = data[i:i + 200].ravel()
-            n += np.bincount(at[ok], minlength=len(b.ids))
-            trees += np.bincount(at[ok], weights=v[ok] == 10, minlength=len(b.ids))
-            water += np.bincount(at[ok], weights=v[ok] == 80, minlength=len(b.ids))
-    return 100 * trees / np.maximum(n, 1), 100 * water / np.maximum(n, 1)
+            n += np.bincount(at[ok], minlength=size)
+            trees += np.bincount(at[ok], weights=v[ok] == 10, minlength=size)
+            water += np.bincount(at[ok], weights=v[ok] == 80, minlength=size)
+    return tuple((100 * x / np.maximum(n, 1))[: len(b.ids)] for x in (trees, water))
 
 
 def landcover(b):
@@ -544,7 +550,7 @@ def landcover(b):
         third.append((data[1::3, 1::3], lat[1::3], lng[1::3]))
         z = np.load(RAW / f"worldcover-third-{tile}.npz")
         small.append((z["data"], float(z["north"]) - (np.arange(z["data"].shape[0]) + 0.5) * float(z["step_y"]), float(z["west"]) + (np.arange(z["data"].shape[1]) + 0.5) * float(z["step_x"])))
-    full, every, asked = cover(b, whole), cover(b, third), cover(b, small)
+    full, every, asked = cover(b, whole), cover(b, third), cover(b, small, h3.average_hexagon_edge_length(RES, unit="m") / 111_320.0)
     for layer, k, j in (("tree-canopy", 1, 0), ("water-nearby", 3, 1)):
         ring = b.rings[k]
         pool = lambda v: (ring @ v) / np.asarray(ring.sum(1)).ravel()
@@ -1064,7 +1070,7 @@ def emergency(b):
             item = next((i for i in re.split(r'id="result_item_\d+"', page)[1:] if word in i), None)
             if item:
                 hours = re.search(r'id="opening_times_list_\d+_\d+"[^>]*>(.*?)</ul>', item, re.S)
-                note(f"A&E page on {word}: code {(re.search(r'id=.item_id_[0-9]+.[^>]*>([^<]+)<', item) or [0, None])[1]}, hours {strip(hours.group(1)) if hours else None!r}, address {strip((re.search(r'id=.address_[0-9]+.[^>]*>(.*?)</p>', item, re.S) or [0, ''])[1])!r}")
+                note(f"A&E page on {word}: code {(re.search(r'id=.item_id_[0-9]+.[^>]*>([^<]+)<', item) or [0, None])[1]}, hours {strip(hours.group(1)) if hours else None!r}, the item in full {strip(item)[:900]!r}, address {strip((re.search(r'id=.address_[0-9]+.[^>]*>(.*?)</p>', item, re.S) or [0, ''])[1])!r}")
                 break
     less = b.cells["ae_distance"].to_numpy(float)[far] < d[far] / 1000
     note(f"A&E: the bundle is nearer in {int(less.sum())} of the {len(far)} hex cells that differ and further in {int((~less).sum())}; by borough", b.cells["area"].iloc[far].value_counts().head(5).to_dict())
@@ -1661,13 +1667,15 @@ def run(b, tasks):
 
 def summary(b, name="summary.md"):
     status = json.loads((RAW / "status.json").read_text()) if (RAW / "status.json").exists() else {}
+    if (RAW / "overture.json").exists():
+        note("Overture:", (RAW / "overture.json").read_text())
     known = {r["layer"].split(":")[0].split(" (")[0] for r in results}
     lines = [f"# Audit of bundle {b.manifest['version']}", "", f"{len(b.sample)} sampled hex cells in {b.cells.loc[b.sample, 'area'].nunique()} areas; layers worked out for every cell where that is cheap.", "",
              "| Layer | Source and method | Compared | Mismatches | In sample | Tolerance | Median gap | 95% gap | Only source | Only bundle | Status |", "|---|---|---|---|---|---|---|---|---|---|---|"]
     f = lambda v: "" if v is None or v != v else str(v)
     lines += ["| " + " | ".join(f(r.get(k)) for k in ("layer", "how", "compared", "mismatches", "sample mismatches", "tolerance", "median gap", "95% gap", "only source", "only bundle", "status")) + " |" for r in results]
     lines += ["", "Layers in the bundle that this run did not reach: " + ", ".join(sorted(set(b.layers) - known)), "", "## Notes", ""] + [f"- {n}" for n in notes]
-    lines += ["", "## Downloads", ""] + [f"- {k}: {v}" for k, v in status.items() if v != "ok" and k != "sample"]
+    lines += ["", "## Downloads", ""] + [f"- {k}: {v}" for k, v in status.items() if v != "ok" and k not in ("sample", "bundle")]
     (OUT / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
     for line in lines:
         print(line)

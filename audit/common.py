@@ -75,7 +75,7 @@ def clean(text: object) -> str:
         if value:
             words = words.replace(value, "***")
     words = re.sub(r"(app_key|Signature|X-Amz-[A-Za-z-]+|Expires|Key-Pair-Id)=[^&\s'\"]+", r"\1=***", words)
-    return words[:400]
+    return words[:2500]
 
 
 def get(url: str, tries: int = 4, **kw) -> requests.Response:
