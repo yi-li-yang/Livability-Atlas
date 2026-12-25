@@ -81,17 +81,13 @@ def class_shares(
                 continue
             window = from_bounds(west, south, east, north, transform=tile.transform)
             window = window.round_offsets().round_lengths()
-            rows, cols = max(int(window.height) // stride, 1), max(int(window.width) // stride, 1)
-            data = tile.read(1, window=window, out_shape=(rows, cols))
-            scale_x, scale_y = window.width / cols, window.height / rows
-            xs = (
-                tile.transform.c
-                + (window.col_off + (np.arange(cols) + 0.5) * scale_x) * tile.transform.a
-            )
-            ys = (
-                tile.transform.f
-                + (window.row_off + (np.arange(rows) + 0.5) * scale_y) * tile.transform.e
-            )
+            # Read whole, then thinned: asked for fewer pixels, the file answers from its own
+            # smaller copy, whose classes are not those of the pixels.
+            every = tile.read(1, window=window)
+            rows, cols = (np.arange(stride // 2, n, stride) for n in every.shape)
+            data = every[np.ix_(rows, cols)]
+            xs = tile.transform.c + (window.col_off + cols + 0.5) * tile.transform.a
+            ys = tile.transform.f + (window.row_off + rows + 0.5) * tile.transform.e
         lng, lat = np.meshgrid(xs, ys)
         distance, owner = tree.query(np.column_stack([lat.ravel(), (lng * shrink).ravel()]))
         near = distance <= reach

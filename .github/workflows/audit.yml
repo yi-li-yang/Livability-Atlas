@@ -123,4 +123,4 @@ jobs:
             audit-data/tmp/schemes.parquet
           key: audit-sources-1-${{ github.run_id }}
           restore-keys: audit-sources-1-
-      - run: pipeline/.venv/bin/python audit/trace.py
+      - run: pipeline/.venv/bin/python audit/trace_parks.py
