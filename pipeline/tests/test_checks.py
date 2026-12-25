@@ -74,6 +74,22 @@ def test_a_sub_factor_off_the_default_gives_its_reason():
     assert found == ["no2: a default_weight other than 3 needs a weight_reason."]
 
 
+def test_a_start_weight_is_for_a_factor_that_counts_at_the_start():
+    essential = {**INDICATOR, "starts_counted": True}
+    assert problems([top(start_weight=5, children=[essential])]) == []
+    assert problems([top(start_weight=5, starts_counted=True)]) == []
+    [found] = problems([top(start_weight=5)])
+    assert found.startswith("environment: it has a start_weight, but")
+
+
+def test_a_start_weight_is_not_0_and_gives_its_reason():
+    essential = {**INDICATOR, "starts_counted": True}
+    [zero] = problems([top(start_weight=0, children=[essential])])
+    assert "cannot be 0" in zero
+    [reason] = problems([top(children=[{**essential, "start_weight": 5}])])
+    assert reason == "no2: a start_weight needs a weight_reason."
+
+
 def test_a_top_level_factor_lists_its_scales():
     assert "environment: a top-level factor must list its scales." in problems([top(scales=None)])
 

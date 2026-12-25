@@ -175,6 +175,9 @@ class Factor(_Strict):
     # One of the few essentials that count when a user starts (D14), with everything inside it.
     # Every other factor starts at "Not counted", one action from counting.
     starts_counted: StrictBool | None = None
+    # Its weight at the start, where that is not `default_weight` (D14). Only on a factor that is
+    # an essential or holds one, as every other factor starts at 0.
+    start_weight: Weight | None = None
     children: list["Factor"] | None = None
     # Measured indicators only.
     unit: Text | None = None

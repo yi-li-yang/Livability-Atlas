@@ -1,6 +1,6 @@
 # What moves the starting score, and what could change it
 
-Evidence for a decision of the owner (D14). Nothing here is built. Numbers are from the bundle `c9f93fc7afd9`, over the 12,300 hex cells with homes.
+Evidence for a decision of the owner (D14). On 2026-12-25 the owner chose the recommended weights for the essentials: rent 4, safety 5, the others 3. They are the catalogue's `start_weight`, so they hold at the start only, and "Everything, equally" stays as it is. Numbers are from the bundle `c9f93fc7afd9`, over the 12,300 hex cells with homes.
 
 ## The essentials
 

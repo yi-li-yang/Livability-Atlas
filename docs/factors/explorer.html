@@ -282,6 +282,8 @@ button, input { font: inherit; color: inherit; }
 #   separates it, 1 for the two supporting factors, and 0 for choice
 #   factors and community composition.
 #   A default_weight other than 3 needs a weight_reason.
+# - A start_weight is a factor's weight among the few essentials that count
+#   when a user starts, where that is not its default_weight (D14).
 # - A sub-factor inherits its parent's scales, or lists a subset of them.
 # - A measured indicator's status is idea unless stated, and its status
 #   decides which fields it needs. A factor with sub-factors has no status of
@@ -296,7 +298,8 @@ factors:
     name: Housing and cost
     description: What it costs to buy or rent a home, and to live in the area.
     default_weight: 3
-    weight_reason: "Every factor starts equal, at the middle of the scale (the owner's choice, 2026-10-30). The evidence behind D14 is in the default-weights spec."
+    start_weight: 4
+    weight_reason: "3 like every factor (the owner's choice, 2026-10-30), and 4 among the few essentials at the start, so that rent moves the score about as much as the others do (the owner's choice, 2026-12-25). The evidence is in the balance-of-the-start spec."
     scales: [within-city, across-cities]
     children:
       - id: buying-cost
@@ -1595,8 +1598,9 @@ factors:
     name: Safety
     description: Crime and road danger.
     default_weight: 3
+    start_weight: 5
     starts_counted: true
-    weight_reason: "Every factor starts equal, at the middle of the scale (the owner's choice, 2026-10-30). The evidence behind D14 is in the default-weights spec."
+    weight_reason: "3 like every factor (the owner's choice, 2026-10-30), and 5 among the few essentials at the start, so that safety moves the score about as much as the others do (the owner's choice, 2026-12-25). The evidence is in the balance-of-the-start spec."
     scales: [within-city, across-cities]
     children:
       - id: crime

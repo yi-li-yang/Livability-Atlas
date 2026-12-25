@@ -22,6 +22,7 @@ Every factor has these fields:
 | `default_weight` | yes | A whole number from 0 to 5 |
 | `weight_reason` | on every top-level factor, and elsewhere when the weight is not 3 | Why the default weight is what it is. A top-level factor's reason names how many of D14's five sources weigh it ([spec](../docs/specs/2026-10-28-default-weights.md)) |
 | `starts_counted` | no | `true` on one of the few essentials that count when a user starts (D14), with everything inside it. Every other factor starts at "Not counted", and takes its `default_weight` once the user counts it. Never on a choice |
+| `start_weight` | no | Its weight at the start, where that is not its `default_weight` (D14): Housing and cost starts at 4 and Safety at 5. Only on a factor that is an essential or holds one, from 1 to 5, with its reason in `weight_reason`. "Everything, equally" does not use it |
 | `description` | no | One sentence |
 | `scales` | on top-level factors | `within-city`, `across-cities`, or both. A sub-factor inherits its parent's scales, or lists a subset of them |
 | `children` | no | The sub-factors |

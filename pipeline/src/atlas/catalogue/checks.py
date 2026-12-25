@@ -49,6 +49,18 @@ def check_factors(factors: FactorsFile, datasets: DatasetsFile) -> list[str]:
             problems.append(
                 f"{node.id}: a default_weight other than {DEFAULT_WEIGHT} needs a weight_reason."
             )
+        if node.start_weight is not None:
+            if not _holds_essential(node):
+                problems.append(
+                    f"{node.id}: it has a start_weight, but it neither is one of the essentials "
+                    "that count at the start nor holds one (D14)."
+                )
+            elif node.start_weight == 0:
+                problems.append(
+                    f"{node.id}: it counts at the start, so its start_weight cannot be 0 (D14)."
+                )
+            if node.weight_reason is None:
+                problems.append(f"{node.id}: a start_weight needs a weight_reason.")
 
         scales: Sequence[str] = parent_scales or SCALES
         if node.scales is None:
@@ -97,9 +109,12 @@ def _holds_essential(node: Factor) -> bool:
 
 
 def _start_weight(node: Factor, path: list[Factor]) -> int:
-    """A factor's weight at the start (D14), on its path from the top: its default where it holds
-    an essential or is inside one, or where its parent starts at 0 (inside a branch that starts
-    at 0, each factor keeps its default); 0 at the top of a branch that holds no essential."""
+    """A factor's weight at the start (D14), on its path from the top: its own start weight where
+    the catalogue gives one; its default where it holds an essential or is inside one, or where
+    its parent starts at 0 (inside a branch that starts at 0, each factor keeps its default); 0 at
+    the top of a branch that holds no essential."""
+    if node.start_weight is not None:
+        return node.start_weight
     position = path.index(node)
     above = path[:position]
     if any(f.starts_counted for f in above) or _holds_essential(node):

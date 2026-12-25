@@ -173,9 +173,9 @@ export function withChoice(
 
 /**
  * The profile with a factor counted, from "Not counted": the weights set inside it are cleared, so
- * that what is inside it takes its start weights, and the factor itself takes its default weight,
- * or that of a first pick where its default is 0. A choice picked inside it keeps counting, with
- * the factors that lead to it.
+ * that what is inside it takes its start weights, and the factor itself takes the weight it starts
+ * at (D14), its default weight where it starts at 0, or that of a first pick where both are 0. A
+ * choice picked inside it keeps counting, with the factors that lead to it.
  */
 export function countFactor(profile: Profile, factor: ManifestFactor): Profile {
   const weights = { ...profile.weights };
@@ -189,12 +189,9 @@ export function countFactor(profile: Profile, factor: ManifestFactor): Profile {
   // A weight the user set on the factor itself stays: it was not counted only because all that is
   // inside it was at 0.
   const own = profile.weights[factor.id] ?? 0;
+  const start = weightIn({ ...profile, weights: {} }, factor);
   weights[factor.id] =
-    own > 0
-      ? own
-      : factor.default_weight > 0
-        ? factor.default_weight
-        : CHOSEN_WEIGHT;
+    [own, start, factor.default_weight].find((w) => w > 0) ?? CHOSEN_WEIGHT;
   for (const path of paths) {
     for (const f of path) {
       if (weightIn({ ...profile, weights }, f) > 0) continue;

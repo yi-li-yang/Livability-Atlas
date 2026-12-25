@@ -434,6 +434,10 @@ describe("the weight a factor starts at (D14)", () => {
     expect(weightIn({ weights: {} }, essential)).toBe(3);
     expect(weightIn({ weights: {} }, other)).toBe(0);
     expect(weightIn({ weights: { education: 4 } }, other)).toBe(4);
+    // An essential may start above the weight that "Everything, equally" gives it.
+    const heavier = { ...essential, start_weight: 5 };
+    expect(weightIn({ weights: {} }, heavier)).toBe(5);
+    expect(weightIn({ weights: {}, everything: true }, heavier)).toBe(3);
   });
 
   it("is its default weight where the profile counts everything", () => {

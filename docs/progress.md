@@ -24,13 +24,13 @@ What would change a choice of home most, first things first. Status: `building`,
 
 | # | Piece | Status |
 | --- | --- | --- |
-| 1 | What is going to be built nearby: planning applications of every borough, one entry per site, checked against the energy certificates of new homes ([spec](specs/2026-12-23-planned-sites.md), in its own pull request) | building |
-| 2 | The walk to a station from its real entrances, and a check that the bundle's two views of stations agree | in review |
-| 3 | Rent finer than the borough, as a labelled estimate if it beats the borough's average, and a value for the City | in review |
-| 4 | Green space that tells a large park from a small field | in review |
-| 5 | Schools a family can choose from: primary results (key stage 2) and the nearest schools by name | in review |
-| 6 | The homes themselves: houses or flats, size, and what a typical one costs, from the energy certificates and sales already on disk | in review |
-| 7 | The balance of the essentials: weigh by influence, so that safety moves the map. After 3 and 4, on the new bundle, since both change it. Changes D14 | owner: the evidence is ready |
+| 1 | What is going to be built nearby: planning applications of every borough, one entry per site, checked against the energy certificates of new homes ([spec](specs/2026-12-23-planned-sites.md), in its own pull request) | merged 2026-12-25 |
+| 2 | The walk to a station from its real entrances, and a check that the bundle's two views of stations agree | merged 2026-12-25 |
+| 3 | Rent finer than the borough, as a labelled estimate if it beats the borough's average, and a value for the City | merged 2026-12-25 |
+| 4 | Green space that tells a large park from a small field | merged 2026-12-25 |
+| 5 | Schools a family can choose from: primary results (key stage 2) and the nearest schools by name | merged 2026-12-25 |
+| 6 | The homes themselves: houses or flats, size, and what a typical one costs, from the energy certificates and sales already on disk | merged 2026-12-25 |
+| 7 | The balance of the essentials: weigh by influence, so that safety moves the map: rent 4, safety 5, the others 3 at the start (D14) | done, on the live site after the next data refresh |
 | 8 | Measures that say the same thing share their weight, so that "Everything, equally" is not a map of centrality | owner: the evidence is ready |
 
 **Where each piece stands (2026-12-24, 07:00).** Each has its own draft pull request, which explains it. They touch the same files, so merging them one by one would conflict: the owner gets one joint pull request, from the branch that was built and looked at as a whole.
@@ -53,14 +53,14 @@ What it does to the start's score, against `main` (`0d8d411123a7`): 636 of the t
 
 **The build with the schools by name**, `28accd232d31`, passed: 106 checks, 1 warning, 0 failed, and no known fact failed. Against `c9f93fc7afd9` only the homes to come nearby changed, by the last two small fixes to the planned sites, which that build did not have.
 
-**Pieces 7 and 8:** the evidence is in one [note](specs/2026-12-24-balance-of-the-start.md). 7: rent at 4 and safety at 5 would give the five essentials about the same influence; now groceries has 41% and safety 1%. 8: no change is recommended.
+**Pieces 7 and 8:** the evidence is in one [note](specs/2026-12-24-balance-of-the-start.md). 7: with equal weights groceries had 41% of the influence and safety 1%; the owner chose rent at 4 and safety at 5, which gives the five essentials about the same. 8: no change is recommended.
+
+**Decided by the owner on 2026-12-25:** #181 and #180 are merged, and the starting weights are rent 4, safety 5, the others 3.
 
 **For the owner: the decisions that only they can make.** Each has a recommendation. Everything else was settled by tests and data.
 
-1. **Merge [#180](https://github.com/yi-li-yang/Livability-Atlas/pull/180)?** Recommended: yes. It holds seven pieces, and a piece that is not wanted can come out. One of them changes a rule: a hard limit ranks only places known to meet it. The cost: with "a house at most £600,000", 56 of the first 100 places in "Everything, equally" drop out, because nobody sold enough houses there to know a price. Merge [#181](https://github.com/yi-li-yang/Livability-Atlas/pull/181), the nearest schools by name, first: it goes into the branch of #180, so that one merge then brings everything to `main`. After both, run Actions → Data refresh (it should pass without "accept_changes"), or wait for the refresh of 1 January.
-2. **Change the starting weights?** Recommended: rent 4 and safety 5, the others 3. Now groceries makes 41% of the differences in the starting score and safety 1%; then each of the five makes 16% to 26%. The cost: the start is no longer "all equal" ([evidence](specs/2026-12-24-balance-of-the-start.md), D14).
-3. **Ask the GLA about its planning records?** Recommended: yes, by one e-mail from the owner. No licence is stated, so the public map shows only a total of homes to come, not the building sites. If the GLA allows it, one line of the catalogue publishes the list. The same e-mail can ask its air quality team about the LAEI, and Defra needs one for its background maps; then NO₂ and PM2.5 can return.
-4. **Report three errors in other people's open data?** Optional. The station entrances at Borough, Angel and Wembley Central are in the wrong place in NaPTAN, and three grounds (Kempton, Ruxley, London Wetland Centre) are drawn as open parks in OpenStreetMap. These are public edits in the owner's name.
+1. **Ask the GLA about its planning records?** Recommended: yes, by one e-mail from the owner. No licence is stated, so the public map shows only a total of homes to come, not the building sites. If the GLA allows it, one line of the catalogue publishes the list. The same e-mail can ask its air quality team about the LAEI, and Defra needs one for its background maps; then NO₂ and PM2.5 can return.
+2. **Report three errors in other people's open data?** Optional. The station entrances at Borough, Angel and Wembley Central are in the wrong place in NaPTAN, and three grounds (Kempton, Ruxley, London Wetland Centre) are drawn as open parks in OpenStreetMap. These are public edits in the owner's name.
 
 Older and optional: add the site to Google Search Console (the spec of #141 has the steps), and ask TfL's WebCAT team for newer PTAL data (the open release is from 2015).
 
@@ -107,6 +107,11 @@ Status: `todo`, `in progress`, `PR open`, `merged`, `deferred`. **Order of work 
 | 5 | Across-cities scale: global-tier baseline, Governance and rights, country adapters | not planned (London only, D27) | |
 
 ## Log
+
+### 2026-12-25
+
+- **#181 and #180 are merged,** in that order, with the owner's yes: the nearest schools by name, and the seven pieces of the joint branch.
+- **The start weighs rent 4 and safety 5, the others 3** (D14, the owner's choice, [evidence](specs/2026-12-24-balance-of-the-start.md)). The catalogue has a `start_weight` for it, which only the start uses, so "Everything, equally" stays equal. The weights travel in the bundle's manifest, so the live site has them from the next data refresh.
 
 ### 2026-12-24
 
