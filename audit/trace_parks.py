@@ -1,5 +1,6 @@
 """Where the map's walk to a park is longer than the audit's: what stands at the audit's way in."""
 
+import hashlib
 import os
 import shutil
 from collections import Counter
@@ -24,6 +25,7 @@ b = c.Bundle()
 kept = data / "raw" / "osm" / "greater-london.osm.pbf"  # the audit's own copy of the extract
 kept.parent.mkdir(parents=True, exist_ok=True)
 shutil.copy(RAW / "london.osm.pbf", kept)
+kept.with_name(kept.name + ".sha256").write_text(hashlib.sha256(kept.read_bytes()).hexdigest(), encoding="utf-8")
 osm = openstreetmap.fetch(data, "london")
 net = walking.Network.from_ways(walking.read_ways(osm))
 ctx = SimpleNamespace(cells=b.ids, data_dir=data, region_id="london", network=net)
