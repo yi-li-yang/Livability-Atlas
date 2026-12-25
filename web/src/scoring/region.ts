@@ -12,7 +12,7 @@ import {
   WEAK_FLOOR,
 } from "./engine";
 
-/** What the user has chosen. A weight that is absent is the factor's default weight. */
+/** What the user has chosen. A weight that is absent is the factor's start weight (`weightIn`). */
 export interface Profile {
   /** Weights from 0 to 5, keyed by the id of a factor or measured indicator. */
   weights: Record<string, number>;

@@ -714,11 +714,28 @@ def test_only_the_essentials_count_at_the_start(catalogue, tmp_path):
     nodes = _factors_by_id(manifest)
     # Renting cost is an essential, so Housing and cost counts, with only it inside.
     assert nodes["renting-cost"].starts_counted is True
-    assert nodes["housing-and-cost"].start_weight is None
+    # It starts heavier than its default, as safety does, so that the essentials move the score
+    # about as much as each other.
+    assert (nodes["housing-and-cost"].default_weight, nodes["housing-and-cost"].start_weight) == (
+        3,
+        4,
+    )
+    assert nodes["renting-cost"].start_weight is None
     assert nodes["buying-cost"].start_weight == 0
     # Safety is an essential as a whole: everything in it counts.
     assert nodes["safety"].starts_counted is True
+    assert (nodes["safety"].default_weight, nodes["safety"].start_weight) == (3, 5)
     assert nodes["burglary"].start_weight is None
+    # Without its rent, Housing and cost holds no essential: its start weight does not count it.
+    without_rent = write_bundle(
+        catalogue,
+        region_id="london",
+        cells=CELLS,
+        columns={"buying-cost": [5000.0, 9000.0, 7000.0], "burglary": [3.0, 9.0, 5.0]},
+        out_dir=tmp_path / "without-rent",
+    )
+    text = (without_rent / "manifest.json").read_text(encoding="utf-8")
+    assert _factors_by_id(Manifest.model_validate_json(text))["housing-and-cost"].start_weight == 0
     # Daily amenities holds no essential in this bundle (no groceries), so it starts at 0, and
     # what is inside it keeps its own weight for when the user counts it.
     assert nodes["daily-amenities"].start_weight == 0

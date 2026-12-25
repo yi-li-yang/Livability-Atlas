@@ -61,7 +61,7 @@ Features to add, grouped by target phase. Each item has a status: idea, planned,
 | Report to NaPTAN the misplaced entrances at Borough, Angel and Wembley Central, which make the walks there wrong by a few minutes | idea, needs the owner |
 | Mark Kempton, Ruxley and the London Wetland Centre as closed or ticketed in OpenStreetMap, then empty `closed_grounds.py` | idea, needs the owner |
 | Planned sites: a second reader for the sample of 40, sites that may count twice (Aylesbury 2B), and records with no type and no FUL or OUT in the reference | idea |
-| The balance of the starting weights ([evidence](specs/2026-12-24-balance-of-the-start.md), D14) | waits for the owner |
+| The balance of the starting weights ([evidence](specs/2026-12-24-balance-of-the-start.md), D14) | shipped 2026-12-25: rent 4, safety 5, the others 3 |
 
 ## Phase 3: more places (not planned)
 

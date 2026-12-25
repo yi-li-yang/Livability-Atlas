@@ -96,6 +96,20 @@
           "default": null,
           "title": "Starts Counted"
         },
+        "start_weight": {
+          "anyOf": [
+            {
+              "maximum": 5,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start Weight"
+        },
         "children": {
           "anyOf": [
             {

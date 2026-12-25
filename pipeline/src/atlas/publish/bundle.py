@@ -180,16 +180,20 @@ def _prune(node: Factor, wanted: set[str]) -> ManifestFactor | None:
             name=node.name,
             default_weight=node.default_weight,
             starts_counted=node.starts_counted or None,
+            start_weight=node.start_weight,
             indicator=node.id,
         )
     kept = [child for c in node.children if (child := _prune(c, wanted)) is not None]
     if not kept:
         return None
+    # A start weight is for the essentials (D14): without them in the bundle there is none.
+    essential = node.starts_counted or any(_holds_essential(c) for c in kept)
     return ManifestFactor(
         id=node.id,
         name=node.name,
         default_weight=node.default_weight,
         starts_counted=node.starts_counted or None,
+        start_weight=node.start_weight if essential else None,
         children=kept,
     )
 
@@ -200,8 +204,9 @@ def _holds_essential(node: ManifestFactor) -> bool:
 
 def _with_start(factors: list[ManifestFactor]) -> list[ManifestFactor]:
     """The tree with the start (D14): the essentials count, with everything inside them and the
-    factors that lead to them, and the top factor of every other branch starts at weight 0. A
-    bundle that holds no essential counts everything at the start."""
+    factors that lead to them, each at the start weight the catalogue gives it or else at its
+    default, and the top factor of every other branch starts at weight 0. A bundle that holds no
+    essential counts everything at the start."""
     if not any(_holds_essential(f) for f in factors):
         return factors
 
@@ -211,7 +216,7 @@ def _with_start(factors: list[ManifestFactor]) -> list[ManifestFactor]:
         # Inside a branch that starts at 0, each factor keeps its default weight, so that the
         # whole branch counts once the user counts its top.
         kids = [mark(c, within) if counted else c for c in node.children] if node.children else None
-        start = None if counted or node.default_weight == 0 else 0
+        start = node.start_weight if counted else (0 if node.default_weight else None)
         return node.model_copy(update={"children": kids, "start_weight": start})
 
     return [mark(f, False) for f in factors]

@@ -16,7 +16,7 @@ No study compares the two starts in a place finder, so this is a judgement from 
 
 ## The essentials
 
-Each counts at weight 3, so each of the five top-level factors is a fifth of the score.
+Each counts at weight 3, so each of the five top-level factors is a fifth of the score. (Changed on 2026-12-25: Housing and cost starts at 4 and Safety at 5, because equal weights gave them almost no influence: [evidence](2026-12-24-balance-of-the-start.md).)
 
 | Top-level factor | What counts inside it |
 | --- | --- |

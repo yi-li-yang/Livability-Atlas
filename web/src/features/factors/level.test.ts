@@ -180,6 +180,16 @@ describe("countFactor", () => {
     ]);
   });
 
+  it("brings a factor that starts above its default back at the weight it starts at", () => {
+    const safety = { ...leaf("safety", 3), start_weight: 5 };
+    const off = withWeight(NONE, "safety", 0);
+    expect(countFactor(off, safety).weights).toEqual({ safety: 5 });
+    // "Everything, equally" counts every factor at its default weight.
+    expect(countFactor({ ...off, everything: true }, safety).weights).toEqual({
+      safety: 3,
+    });
+  });
+
   it("leaves the weights set elsewhere alone", () => {
     const profile = withWeight(withWeight(NONE, "safety", 0), "comfort", 5);
     expect(countFactor(profile, FACTORS[0]).weights).toEqual({
