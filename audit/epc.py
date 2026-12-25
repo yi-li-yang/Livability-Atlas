@@ -74,9 +74,9 @@ def year(text):
     n = [int(x) for x in re.findall(r"\d{4}", t)]
     if not n:
         return np.nan
-    if "before" in t:
+    if "before" in t or t.startswith("pre-"):
         return n[0] - 20.0
-    if "onward" in t:
+    if "onward" in t or t.startswith("post-"):
         return n[0] + 3.0
     return float(np.mean(n[:2]))
 
@@ -131,6 +131,10 @@ def layers(b):
     c.compare(b, "building-age", c.pooled_median(b, latest["at"].to_numpy()[ok], built[ok], 30, 1), "energy certificates, median year within one step", absolute=2.0)
     mine = c.pooled_median(b, latest["at"].to_numpy()[ok], built[ok], 30, 1)
     gap = b.cells["building_age"].to_numpy(float) - mine
+    odd = bands.str.lower().str.match(r"(pre|post)-").to_numpy()
+    less = c.pooled_median(b, latest["at"].to_numpy()[ok & ~odd], built[ok & ~odd], 30, 1)
+    p = b.cells["building_age"].to_numpy(float)
+    c.note(f"building-age: {int((ok & odd).sum())} homes have the band 'Pre-1900' or 'Post-2006'. With them {int((np.abs(p - mine) > 2).sum())} hex cells differ and {int((np.isfinite(mine) & ~np.isfinite(p)).sum())} have a value only here; without them {int((np.abs(p - less) > 2).sum())} and {int((np.isfinite(less) & ~np.isfinite(p)).sum())}.")
     c.note("building-age: gaps of the hex cells that differ, bundle less audit:", pd.Series(gap[np.abs(gap) > 2]).round(1).value_counts().head(8).to_dict())
     c.write()
 
