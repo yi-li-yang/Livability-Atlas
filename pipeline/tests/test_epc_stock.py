@@ -88,6 +88,13 @@ def test_a_construction_age_band_is_a_year(text, year):
     assert epc.built_year(text) == pytest.approx(year, nan_ok=True)
 
 
+def test_an_age_band_in_new_words_stops_the_build_once_enough_homes_have_it():
+    known = ["1900-1929", "NO DATA!", None] * 400
+    assert len(epc.built_years([*known, "1900s"])) == 1201  # one odd entry
+    with pytest.raises(RuntimeError, match=r"3 homes .* 'Built 1900s' \(3\)"):
+        epc.built_years([*known, *["Built 1900s"] * 3])
+
+
 @pytest.mark.parametrize(
     ("text", "tenure"),
     [

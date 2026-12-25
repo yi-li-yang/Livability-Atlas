@@ -12,8 +12,10 @@ itself stays in `data/raw/`, which git ignores.
 """
 
 import io
+import math
 import zipfile
-from collections.abc import Iterator
+from collections import Counter
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import IO
 
@@ -183,6 +185,27 @@ def built_year(text: object) -> float:
     return float("nan")
 
 
+# The share of homes whose age band may be in words that `built_year` does not know. In December
+# 2026, "Pre-1900" and "Post-2006" were 0.3% of London's homes, and were read as undated.
+UNREAD = 0.001
+
+
+def built_years(bands: Iterable[object]) -> list[float]:
+    """The year of each home's age band. It stops the build when too many bands hold a number and
+    still give no year: the register has then begun to write its bands in a new way."""
+    texts = [str(band) for band in bands]
+    years = [built_year(text) for text in texts]
+    unread = Counter(
+        text
+        for text, year in zip(texts, years, strict=True)
+        if math.isnan(year) and any(c.isdigit() for c in text)
+    )
+    if unread.total() > UNREAD * len(texts):
+        named = ", ".join(f"{text!r} ({n:,})" for text, n in unread.most_common(5))
+        raise RuntimeError(f"{unread.total():,} homes have an age band that is not read: {named}")
+    return years
+
+
 TENURES = {"owner-occupied": "owner", "rented (social)": "social", "rented (private)": "private"}
 
 
@@ -247,7 +270,7 @@ def read_stock(path: Path, postcodes: set[str]) -> pd.DataFrame:
         {
             "postcode": latest["postcode"].to_numpy(),
             "efficiency": efficiency,
-            "built": [built_year(t) for t in latest["construction_age_band"]],
+            "built": built_years(latest["construction_age_band"]),
             "tenure": [tenure_of(t) for t in latest["tenure"]],
             "property_type": latest["property_type"].to_numpy(),
         }

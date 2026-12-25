@@ -62,6 +62,7 @@ PLACES = {
     "Becontree": (51.5480, 0.1290),  # the council's estate of cottages from the 1920s
     "Greenwich Peninsula": (51.4995, 0.0049),
     "Convoys Wharf": (51.4868, -0.0283),
+    "Northwood": (51.6110, -0.4240),
 }
 
 FACTS = Facts()
@@ -1179,6 +1180,9 @@ def accident_and_emergency(cells: Cells) -> str:
     expect(
         cells.at("Biggin Hill", column) > 5.0, "Biggin Hill is 5 km or less away"
     )  # the green edge
+    # Watford General, 4.5 km away and outside London. It went missing when its hours came in a new
+    # form (2026-12-25), and the next department is 9.8 km away.
+    expect(cells.at("Northwood", column) < 6.0, "Northwood is 6 km or more away")
     soho, edge = cells.at("Soho", column), cells.at("Biggin Hill", column)
     return f"median {middle:.1f} km, Soho {soho:.1f}, Biggin Hill {edge:.1f}"
 
