@@ -1387,8 +1387,18 @@ def summary(b, name="summary.md"):
     f = lambda v: "" if v is None or v != v else str(v)
     lines += ["| " + " | ".join(f(r.get(k)) for k in ("layer", "how", "compared", "mismatches", "sample mismatches", "tolerance", "median gap", "95% gap", "only source", "only bundle", "status")) + " |" for r in results]
     lines += ["", "Layers in the bundle that this run did not reach: " + ", ".join(sorted(set(b.layers) - known)), "", "## Notes", ""] + [f"- {n}" for n in notes]
-    lines += ["", "## Downloads", ""] + [f"- {k}: {v}" for k, v in status.items() if v != "ok"]
+    lines += ["", "## Downloads", ""] + [f"- {k}: {v}" for k, v in status.items() if v != "ok" and k != "sample"]
     (OUT / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    for line in lines:
+        print(line)
+    print("VALUES that differ, the largest first")
+    v = pd.DataFrame(rows)
+    v = v[v["mismatch"].astype(bool)]
+    for layer, g in v.groupby("layer", sort=False):
+        g = g.reindex(g["gap"].abs().sort_values(ascending=False).index) if "gap" in g else g
+        for r in g.head(9).itertuples():
+            f = lambda x: f"{x:.3f}" if isinstance(x, float) else str(x)[:150]
+            print("V|", layer, "|", r.cell, "|", r.borough, "|", f(r.published), "|", f(r.source))
 
 
 if __name__ == "__main__":

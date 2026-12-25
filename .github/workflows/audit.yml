@@ -37,16 +37,19 @@ jobs:
             gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$tag.tar.gz" --dir "$RUNNER_TEMP"
             tar -xzf "$RUNNER_TEMP/$tag.tar.gz" --no-same-owner -C "$folder"
           done
+      - name: What an earlier run downloaded
+        uses: actions/cache@v5
+        with:
+          path: |
+            audit-data/raw
+            audit-data/tmp/completions.parquet
+            audit-data/tmp/schemes.parquet
+          key: audit-sources-1-${{ github.run_id }}
+          restore-keys: audit-sources-1-
       - name: Download the sources
         env:
           TFL_APP_KEY: ${{ secrets.TFL_APP_KEY }}
         run: pipeline/.venv/bin/python audit/fetch.py
-      - name: The sources, as read
-        uses: actions/upload-artifact@v7
-        with:
-          name: audit-raw
-          path: audit-data/raw
-          retention-days: 1
       - name: Compare
         if: always()
         run: pipeline/.venv/bin/python audit/compare.py

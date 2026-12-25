@@ -253,10 +253,18 @@ def worldcover():
 
 
 def overture():
+    """The pinned release, or the first later one that Overture still serves: it removes a release
+    after about two months."""
+    pinned = re.search(r'RELEASE = "([^"]+)"', (Path(__file__).parents[1] / "pipeline/src/atlas/datasets/world/overture.py").read_text(encoding="utf-8")).group(1)
+    listing = get("https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/?list-type=2&prefix=release/&delimiter=/").text
+    releases = sorted(re.findall(r"<Prefix>release/([^/<]+)/</Prefix>", listing))
+    release = pinned if pinned in releases else next(iter([r for r in releases if r > pinned] or releases[-1:]))
+    say("overture: pinned", pinned, "served now", releases, "read", release)
+    (RAW / "overture.json").write_text(json.dumps({"pinned": pinned, "served": releases, "read": release}))
     con = duckdb.connect()
     con.sql("SET enable_progress_bar=false; INSTALL httpfs; LOAD httpfs; SET s3_region='us-west-2';")
     con.sql(f"""COPY (SELECT id, bbox.xmin AS lng, bbox.ymin AS lat, names.primary AS name, taxonomy.primary AS category,
-        operating_status AS status, confidence FROM read_parquet('s3://overturemaps-us-west-2/release/2026-10-21.0/theme=places/type=place/*', hive_partitioning=1)
+        operating_status AS status, confidence FROM read_parquet('s3://overturemaps-us-west-2/release/{release}/theme=places/type=place/*', hive_partitioning=1)
         WHERE bbox.xmin BETWEEN {DEGREES[0]} AND {DEGREES[2]} AND bbox.ymin BETWEEN {DEGREES[1]} AND {DEGREES[3]})
         TO '{(RAW / 'overture.parquet').as_posix()}' (FORMAT parquet)""")
 
@@ -504,8 +512,28 @@ TASKS = [boundaries, census, bres, ptal, council_tax, prices, rents, ons_small, 
 AFTER = [tfl_sample, journeys]
 
 
+def sampled() -> str:
+    return ",".join(sample(load_bundle()[1]))
+
+
+def before() -> dict[str, str]:
+    """What an earlier run kept: its sources are not downloaded again, except the answers for a
+    sample of hex cells that has changed."""
+    path = RAW / "status.json"
+    old = json.loads(path.read_text()) if path.exists() else {}
+    if old.pop("sample", "") != sampled():
+        for name in ("flood", "tfl_sample", "journeys"):
+            old.pop(name, None)
+    return {k: v for k, v in old.items() if v == "ok"}
+
+
+DONE: dict[str, str] = {}
+
+
 def run(task) -> tuple[str, str]:
     start = time.time()
+    if DONE.get(task.__name__) == "ok":
+        return task.__name__, "ok"
     try:
         task()
         result = "ok"
@@ -519,7 +547,9 @@ if __name__ == "__main__":
     RAW.mkdir(parents=True, exist_ok=True)
     TMP.mkdir(parents=True, exist_ok=True)
     only = set(sys.argv[1:])
-    status = {}
+    DONE.update(before())
+    say("kept from an earlier run:", sorted(DONE))
+    status: dict[str, str] = dict(DONE)
     for task in FIRST:
         if not only or task.__name__ in only:
             status.update([run(task)])
@@ -529,4 +559,4 @@ if __name__ == "__main__":
         if not only or task.__name__ in only:
             status.update([run(task)])
     from common import clean
-    (RAW / "status.json").write_text(json.dumps({k: clean(v) for k, v in status.items()}, indent=1))
+    (RAW / "status.json").write_text(json.dumps({k: clean(v) for k, v in status.items()} | {"sample": sampled()}, indent=1))
