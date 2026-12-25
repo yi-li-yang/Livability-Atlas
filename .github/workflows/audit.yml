@@ -16,6 +16,7 @@ env:
 
 jobs:
   compare:
+    if: ${{ !contains(github.event.head_commit.message, '[epc-only]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -53,6 +54,35 @@ jobs:
         if: always()
         with:
           name: audit-results
+          path: audit-data/out
+          retention-days: 30
+          if-no-files-found: ignore
+
+  certificates:
+    if: contains(github.event.head_commit.message, '[epc')
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+          path: live-site
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --frozen
+        working-directory: pipeline
+      - name: Free disk space for the register
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Download the sources
+        run: pipeline/.venv/bin/python audit/fetch.py codepoint boundaries census prices rents voa
+      - name: Compare
+        env:
+          EPC_TOKEN: ${{ secrets.EPC_TOKEN }}
+        run: pipeline/.venv/bin/python audit/epc.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: audit-results-epc
           path: audit-data/out
           retention-days: 30
           if-no-files-found: ignore

@@ -426,6 +426,66 @@ def police():
     keep(f, "police")
 
 
+def completions():
+    """The homes completed in London from April 2020 to March 2025. The Datahub's licence is not
+    stated, so the records stay in tmp/, which is never uploaded."""
+    import requests
+    base = "https://planningdata.london.gov.uk/api-guest/"
+    head = {"X-API-AllowRequest": "be2rmRnt&", "Content-Type": "application/json"}  # from the public API guide
+    unit = "application_details.residential_details.residential_units"
+    window = {"gte": "01/04/2020", "lte": "31/03/2025", "format": "dd/MM/yyyy"}
+    query = {"size": 2000, "sort": ["_doc"], "_source": ["id", "actual_completion_date", "centroid_easting", "centroid_northing", f"{unit}.change_type", f"{unit}.actual_completion_date"],
+             "query": {"bool": {"minimum_should_match": 1, "should": [{"range": {"actual_completion_date": window}}, {"nested": {"path": unit, "query": {"range": {f"{unit}.actual_completion_date": window}}}}]}}}
+    r = requests.post(base + "applications/_search", params={"scroll": "2m"}, headers=head, data=json.dumps(query), timeout=180)
+    r.raise_for_status()
+    body, rows = r.json(), []
+    start, end = pd.Timestamp("2020-04-01"), pd.Timestamp("2025-03-31")
+    day = lambda t: pd.to_datetime(t, format="%d/%m/%Y", errors="coerce") if t else pd.NaT
+    while body["hits"]["hits"]:
+        for h in body["hits"]["hits"]:
+            s = h["_source"]
+            own = day(s.get("actual_completion_date"))
+            units = ((s.get("application_details") or {}).get("residential_details") or {}).get("residential_units") or []
+            gained = 0
+            for u in units:
+                when = day(u.get("actual_completion_date"))
+                when = own if pd.isna(when) else when
+                gained += str(u.get("change_type")).strip().lower() == "gain" and pd.notna(when) and start <= when <= end
+            rows.append((s.get("centroid_easting"), s.get("centroid_northing"), gained))
+        r = requests.post(base + "_search/scroll", headers=head, data=json.dumps({"scroll": "2m", "scroll_id": body["_scroll_id"]}), timeout=180)
+        r.raise_for_status()
+        body = r.json()
+    f = pd.DataFrame(rows, columns=["x", "y", "gained"])
+    say("completions", len(f), "schemes,", int(f["gained"].sum()), "homes gained,", int(pd.to_numeric(f["x"], errors="coerce").isna().sum()), "without a place")
+    f.astype({"x": float, "y": float}).to_parquet(TMP / "completions.parquet")
+
+
+def schemes():
+    """The larger applications for homes with permission that are not finished. Kept in tmp/ only,
+    as the completions are."""
+    import requests
+    base = "https://planningdata.london.gov.uk/api-guest/"
+    head = {"X-API-AllowRequest": "be2rmRnt&", "Content-Type": "application/json"}
+    homes = "application_details.residential_details.total_no_proposed_residential_units"
+    query = {"size": 1000, "sort": ["_doc"], "_source": ["lpa_name", "lpa_app_no", "status", "decision", "application_type", "application_type_full", "decision_date", "lapsed_date", "actual_commencement_date", "actual_completion_date", "centroid_easting", "centroid_northing", homes],
+             "query": {"bool": {"filter": [{"range": {homes: {"gte": 10}}}, {"range": {"decision_date": {"gte": "01/01/2014", "format": "dd/MM/yyyy"}}}]}}}
+    r = requests.post(base + "applications/_search", params={"scroll": "2m"}, headers=head, data=json.dumps(query), timeout=180)
+    r.raise_for_status()
+    body, rows = r.json(), []
+    while body["hits"]["hits"]:
+        for h in body["hits"]["hits"]:
+            s = h["_source"]
+            n = ((s.get("application_details") or {}).get("residential_details") or {}).get("total_no_proposed_residential_units")
+            rows.append({k: str(s.get(k) or "") for k in query["_source"][:-1]} | {"homes": float(n or 0)})
+        time.sleep(0.3)
+        r = requests.post(base + "_search/scroll", headers=head, data=json.dumps({"scroll": "2m", "scroll_id": body["_scroll_id"]}), timeout=180)
+        r.raise_for_status()
+        body = r.json()
+    f = pd.DataFrame(rows)
+    say("schemes", len(f), f["status"].value_counts().head(12).to_dict())
+    f.to_parquet(TMP / "schemes.parquet")
+
+
 def ofcom():
     folder = RAW / "ofcom"  # restored from the repository's release by the workflow
     with zipfile.ZipFile(folder / "fixed.zip") as z:
@@ -440,7 +500,7 @@ def ofcom():
 
 FIRST = [codepoint]
 TASKS = [boundaries, census, bres, ptal, council_tax, prices, rents, ons_small, voa, schools, ofsted, nhs, ae, ae_waits, collisions,
-         elections, planning, worldcover, overture, osm, greenspace, fsa, tfl_rail, stationdata, flood, police, ofcom]
+         elections, planning, worldcover, overture, osm, greenspace, fsa, tfl_rail, stationdata, flood, police, ofcom, completions, schemes]
 AFTER = [tfl_sample, journeys]
 
 
