@@ -45,8 +45,11 @@ def fetch(data_dir: Path) -> tuple[Path, Path]:
 def read_results(results: Path, schools: Path) -> pd.DataFrame:
     """The percentage of each school's year 6 pupils who reached the expected standard in all of
     reading, writing and maths (`expected`), over the latest three years together: each year counts
-    by its pupils, and `pupils` is their number. A year with no figure (suppressed, or before the
-    school opened) is left out, and so is a school with none. Indexed by URN, with `LAESTAB`."""
+    by its pupils, and `pupils` is their number. The Department publishes the same figure as the
+    school's three-year average. A year with no figure (suppressed, or before the school opened) is
+    left out, and so is a school with none. `years` holds the years that have a figure, oldest first
+    (202526 for 2025/26), and `latest` is the figure of the last of them. Indexed by URN, with
+    `LAESTAB`."""
     known = _read(schools, ["time_period", "school_urn", "school_laestab", *PUPILS])
     table = _read(
         results,
@@ -58,6 +61,8 @@ def read_results(results: Path, schools: Path) -> pd.DataFrame:
         raise ValueError(f"the schools' information is not for {years[0]}, the results' last year")
     urn = pd.Index(known["school_urn"].astype(int), name="URN")
     reached, pupils = np.zeros(len(known)), np.zeros(len(known))
+    latest = np.full(len(known), np.nan)
+    with_figure: list[tuple[int, ...]] = [()] * len(known)
     for year, column in zip(years, PUPILS, strict=False):
         rows = table.loc[table["time_period"] == year]
         share = pd.Series(
@@ -67,11 +72,17 @@ def read_results(results: Path, schools: Path) -> pd.DataFrame:
         given = share.notna().to_numpy() & (count > 0)
         reached[given] += share.to_numpy()[given] * count[given]
         pupils[given] += count[given]
+        newest = given & np.isnan(latest)  # the years run backwards from the latest
+        latest[newest] = share.to_numpy()[newest]
+        for i in np.flatnonzero(given):
+            with_figure[i] = (int(year), *with_figure[i])
     found = pd.DataFrame(
         {
             "LAESTAB": numbers(known["school_laestab"].to_numpy()),
             "expected": reached / np.where(pupils > 0, pupils, np.nan),
             "pupils": pupils,
+            "years": pd.Series(with_figure, index=urn, dtype=object),
+            "latest": latest,
         },
         index=urn,
     )

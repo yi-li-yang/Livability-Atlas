@@ -70,6 +70,46 @@ class TestReadSchools:
         assert gias.read_schools(register(tmp_path, row))["LAESTAB"].tolist() == [2022000]
 
 
+class TestReadDetails:
+    HEADER = (
+        "URN,EstablishmentName,StatutoryLowAge,StatutoryHighAge,Gender (name),"
+        "ReligiousCharacter (name),AdmissionsPolicy (name),OpenDate,"
+        "EstablishmentStatus (name),CloseDate\n"
+    )
+
+    def details(self, tmp_path, *rows):
+        path = tmp_path / "register.csv"
+        path.write_text(self.HEADER + "\n".join(rows) + "\n", encoding="cp1252")
+        return gias.read_details(path)
+
+    def test_says_whom_a_school_is_for(self, tmp_path):
+        row = "101,St Mary’s Grammar ,11,18,Girls,Roman Catholic,Selective,01-09-2024,Open,"
+        assert self.details(tmp_path, row).loc[101].to_dict() == {
+            "name": "St Mary’s Grammar",
+            "low_age": 11,
+            "high_age": 18,
+            "sex": "girls",
+            "faith": "Roman Catholic",
+            "selective": True,
+            "since": "2024-09",
+            "closes": None,
+        }
+
+    @pytest.mark.parametrize("faith", ["Does not apply", "None", ""])
+    def test_says_nothing_where_a_school_is_for_anyone_or_the_register_is_silent(
+        self, tmp_path, faith
+    ):
+        found = self.details(
+            tmp_path, f"101,Park Primary,,,Mixed,{faith},Not applicable,,Open,"
+        ).loc[101]
+        assert (found["sex"], found["faith"], found["since"]) == (None, None, None)
+        assert not found["selective"] and np.isnan(found["high_age"])
+
+    def test_gives_the_day_that_a_school_is_proposed_to_close(self, tmp_path):
+        row = '101,Park Juniors,7,11,Mixed,,,,"Open, but proposed to close",31-12-2026'
+        assert self.details(tmp_path, row).loc[101, "closes"] == "2026-12-31"
+
+
 class TestMatched:
     """The results of the schools of the register, whose numbers may be newer than the results'."""
 
@@ -206,3 +246,36 @@ def test_each_phase_counts_for_half_and_one_phase_alone_stands():
     found = education.both_phases(primary, secondary)
     assert found[:3].tolist() == [60.0, 50.0, 70.0]
     assert np.isnan(found[3])
+
+
+class TestNearestSchools:
+    """Schools along one straight street through the cell's centre, 80 metres to a minute."""
+
+    CELL = h3.latlng_to_cell(51.5136, -0.1337, 9)
+
+    def named(self, *metres_east, **reach):
+        x, y = cell_centres_bng([self.CELL])[0]
+        street = [(i, x - 400 + SPEED * i, y) for i in range(101)]
+        schools = pd.DataFrame(
+            {"Easting": [x + m for m in metres_east], "Northing": [y] * len(metres_east)}
+        )
+        network = Network.from_ways([street])
+        found = education.nearest_schools(network, schools, [self.CELL], **reach)
+        assert {cell for cell, _, _ in found} <= {0}
+        return [(school, round(minutes)) for _, school, minutes in found]
+
+    def test_the_nearest_come_first_with_their_walks(self):
+        assert self.named(800, 80, 400) == [(1, 1), (2, 5), (0, 10)]
+
+    def test_no_more_than_six_are_named(self):
+        assert [s for s, _ in self.named(*(80 * i for i in range(8)))] == [0, 1, 2, 3, 4, 5]
+
+    def test_only_those_that_the_measures_read(self):
+        assert self.named(400, 2400, walk=25) == [(0, 5)]
+        assert self.named(400, 2400, line=2000) == [(0, 5)]
+
+    def test_the_nearest_is_named_where_none_is_that_near(self):
+        assert self.named(4000, 2400, walk=25) == [(1, 30)]
+
+    def test_a_cell_beyond_the_longest_walk_has_none(self):
+        assert self.named(80 * 95) == []

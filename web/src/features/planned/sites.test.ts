@@ -3,8 +3,8 @@ import { fileURLToPath } from "node:url";
 import { gridDisk, gridRing } from "h3-js";
 import { describe, expect, it } from "vitest";
 import { type Bundle, loadBundle } from "../../data/bundle";
+import { dayText } from "../../data/dates";
 import {
-  dayText,
   drawn,
   loadSites,
   oldRecordsNear,

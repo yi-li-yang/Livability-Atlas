@@ -79,6 +79,12 @@ import {
   undoPreset,
 } from "./features/presets/presets";
 import { reportUrl } from "./features/report/report";
+import { NearestSchoolsList } from "./features/schools/NearestSchoolsList";
+import {
+  loadSchools,
+  type NearestSchools,
+  schoolsNear,
+} from "./features/schools/schools";
 import { CopyLink } from "./features/share/CopyLink";
 import { decodeSeen, linkText } from "./features/share/link";
 import { comparison } from "./features/shortlist/compare";
@@ -98,6 +104,7 @@ import {
 } from "./profile/storage";
 import {
   explainCell,
+  hasLine,
   rankableScores,
   rankOf,
   sortedScores,
@@ -264,6 +271,8 @@ export function App() {
   const [sites, setSites] = useState<readonly PlannedSite[] | null>(null);
   const sitesDrawn = useMemo(() => drawn(sites ?? NO_SITES), [sites]);
   const [showSites, setShowSites] = useState(false);
+  // The schools nearest to each hex cell, which load once a hex cell is open and schools count.
+  const [schools, setSchools] = useState<NearestSchools | null>(null);
   const [focus, setFocus] = useState<{
     lng: number;
     lat: number;
@@ -668,6 +677,22 @@ export function App() {
   const hovered =
     hover && hover.index !== selected ? explained(hover.index) : null;
   const chosen = explained(selected);
+  // The factors that hold a list of schools here, by phase: only the ones that the user counts.
+  const schoolFactors = Object.entries(
+    base?.manifest.schools?.factors ?? {},
+  ).filter(([, id]) => chosen && hasLine(chosen.explanation.factors, id));
+  const wantsSchools = schoolFactors.length > 0;
+  useEffect(() => {
+    if (!base || !wantsSchools || schools) return;
+    let current = true;
+    loadSchools(base).then(
+      (found) => current && setSchools(found),
+      (error) => console.error(error),
+    );
+    return () => {
+      current = false;
+    };
+  }, [base, wantsSchools, schools]);
   const plannedFile = bundle?.manifest.planned_sites;
   const chosenCell = selected === null ? undefined : bundle?.cells[selected];
   let plannedNearby = null;
@@ -1028,6 +1053,20 @@ export function App() {
                 : undefined
             }
             planned={plannedNearby}
+            inside={
+              schools && selected !== null
+                ? Object.fromEntries(
+                    schoolFactors.map(([phase, id]) => [
+                      id,
+                      <NearestSchoolsList
+                        key={`${phase} ${selected}`}
+                        phase={phase}
+                        near={schoolsNear(schools, selected, phase)}
+                      />,
+                    ]),
+                  )
+                : undefined
+            }
             phone={phone}
             onClose={() => setSelected(null)}
           />

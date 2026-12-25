@@ -168,6 +168,28 @@ class ManifestPlannedSites(_Model):
     old_records: dict[str, str] = {}
 
 
+class ManifestSchools(_Model):
+    """The files of the state schools nearest to each cell, beside `cells.parquet`, for the reasons:
+    the schools behind the walks and the results. The web app reads them only when a user who counts
+    schools opens a hex cell."""
+
+    # Each school in one phase: `urn` (its number in the register), `phase`, `name`, `low_age` and
+    # `high_age`, `sex` ("girls" or "boys", null where mixed), `faith` (null where none),
+    # `selective` (it chooses pupils by ability), `result` (primary: the percentage of pupils who
+    # reached the expected standard; secondary: the Attainment 8 score; null where the Department
+    # has no final one), `years` (["2023/24", "2025/26"]: those that the result covers, and where it
+    # is null, those that were looked at), `latest` (the result of the last of `years` alone, null
+    # where the result is of one year), `since` ("2024-09", when a school without a result opened in
+    # its present form), `closes` ("2026-12-31", the day it is proposed to close, null where there
+    # is no proposal) and `walk_estimated` (the pipeline holds no streets near the school, as for
+    # one outside the region, so the end of the walk is a straight line).
+    file: str
+    # `cell` (position in cells.parquet), `school` (position in `file`) and walking `minutes`: up to
+    # six of each phase, nearest first, in the order of the cells.
+    nearest: str
+    factors: dict[str, str]  # for each phase, the id of the factor that its schools count in
+
+
 class ManifestHomes(_Model):
     """Where people live (D22). A score describes the homes in a cell, so a cell with fewer than
     `minimum` homes, such as a park, an airport or an industrial estate, has no score."""
@@ -201,3 +223,5 @@ class Manifest(_Model):
     travel: ManifestTravel | None = None
     # The sites where something is going to be built, where the build may hold them.
     planned_sites: ManifestPlannedSites | None = None
+    # The state schools nearest to each cell, by name.
+    schools: ManifestSchools | None = None

@@ -1,12 +1,6 @@
 import { useState } from "react";
-import {
-  dayText,
-  monthText,
-  type PlannedSite,
-  sitesNear,
-  stageText,
-  whatIsComing,
-} from "./sites";
+import { dayText, monthText } from "../../data/dates";
+import { type PlannedSite, sitesNear, stageText, whatIsComing } from "./sites";
 
 /** How many sites the reasons show before the user asks for the rest. */
 const AT_FIRST = 4;

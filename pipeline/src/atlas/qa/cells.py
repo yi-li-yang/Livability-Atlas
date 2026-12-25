@@ -21,7 +21,8 @@ NOT_VALUES = ("cell", "neighbourhood", "homes")
 
 
 class OutsideBundle(KeyError):
-    """A named place is not in any of the bundle's cells (the bundle covers part of the region)."""
+    """What a fact asks about is not in the bundle: a named place where the bundle covers part of
+    the region, or a file that the bundle does not have."""
 
 
 @dataclass(frozen=True)

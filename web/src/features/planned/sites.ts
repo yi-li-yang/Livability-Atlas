@@ -1,6 +1,7 @@
 import { gridDisk } from "h3-js";
-import { parquetReadObjects } from "hyparquet";
 import { type Bundle, type Fetcher, neighbourhoodAt } from "../../data/bundle";
+import { monthText } from "../../data/dates";
+import { loadRows, numberOrNull, textOrNull } from "../../data/rows";
 
 /**
  * How far a site has come: being built, with permission and not started, asked for, or with a
@@ -34,20 +35,14 @@ export interface PlannedSite {
   since: string | null;
 }
 
-const number = (value: unknown): number | null =>
-  value === null || value === undefined ? null : Number(value);
-
 /** Loads the sites, or none where the bundle's manifest names no file of them. */
 export async function loadSites(
   bundle: Bundle,
-  fetcher: Fetcher = (url) => fetch(url),
+  fetcher?: Fetcher,
 ): Promise<PlannedSite[]> {
   const planned = bundle.manifest.planned_sites;
   if (!planned || !bundle.folder) return [];
-  const url = `${bundle.folder}/${planned.file}`;
-  const reply = await fetcher(url);
-  if (!reply.ok) throw new Error(`Could not load ${url} (${reply.status})`);
-  const rows = await parquetReadObjects({ file: await reply.arrayBuffer() });
+  const rows = await loadRows(bundle, planned.file, fetcher);
   return rows.map((row) => ({
     name: String(row.name ?? ""),
     borough: String(row.borough ?? ""),
@@ -55,14 +50,14 @@ export async function loadSites(
     stage: row.stage as Stage,
     lat: Number(row.lat),
     lng: Number(row.lng),
-    homes: number(row.homes),
-    left: number(row.left),
+    homes: numberOrNull(row.homes),
+    left: numberOrNull(row.left),
     rooms: Number(row.rooms),
     rooms_left: Number(row.rooms_left),
     counted: Number(row.counted),
-    floorspace: number(row.floorspace),
-    storeys: number(row.storeys),
-    since: row.since === null ? null : String(row.since),
+    floorspace: numberOrNull(row.floorspace),
+    storeys: numberOrNull(row.storeys),
+    since: textOrNull(row.since),
   }));
 }
 
@@ -168,17 +163,6 @@ export function whatIsComing(site: PlannedSite): string {
   return parts.join(", ");
 }
 
-const MONTHS =
-  "January February March April May June July August September October November December".split(
-    " ",
-  );
-
-/** A month such as 2024-06 as "June 2024", or nothing where there is none. */
-export function monthText(month: string | null): string {
-  const [year, number] = (month ?? "").split("-");
-  return year && number ? `${MONTHS[Number(number) - 1]} ${year}` : "";
-}
-
 /** "Being built, permission in June 2024": the stage, and since when. */
 export function stageText(site: PlannedSite): string {
   const when = monthText(site.since);
@@ -189,12 +173,6 @@ export function stageText(site: PlannedSite): string {
   return site.stage === "building"
     ? `${name}, permission in ${when}`
     : `${name} since ${when}`;
-}
-
-/** The day the records were taken, as "23 December 2026". */
-export function dayText(day: string): string {
-  const [year, month, date] = day.split("-").map(Number);
-  return `${date} ${MONTHS[month - 1]} ${year}`;
 }
 
 /**

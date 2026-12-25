@@ -208,6 +208,10 @@ export function explainCell(
   };
 }
 
+/** Whether a factor is among the lines or inside one of them: whether the user counts it. */
+export const hasLine = (lines: readonly FactorLine[], id: string): boolean =>
+  lines.some((line) => line.id === id || hasLine(line.children, id));
+
 /**
  * The rank of a score among the region's scored cells: 1 for the best. Ties share the best rank.
  * `ascending` holds every finite score of the region, sorted from lowest to highest.

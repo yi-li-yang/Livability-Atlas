@@ -42,11 +42,11 @@ test("the factors are drawn as boxes first, and a switch draws them as rings", a
   await rings(page).click();
   await expect(rings(page)).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("factor-rings")).toBeVisible();
-  // Every factor starts at weight 3, so the four that count have a quarter each.
-  await expect(page.getByTestId("factor-tile")).toHaveCount(4);
-  // An arc with room for it says its share, which is a quarter.
+  // Every factor starts at weight 3, so the five that count have a fifth each.
+  await expect(page.getByTestId("factor-tile")).toHaveCount(5);
+  // An arc with room for it says its share, which is a fifth.
   await expect(
-    page.getByTestId("factor-rings").getByText("25%", { exact: true }).first(),
+    page.getByTestId("factor-rings").getByText("20%", { exact: true }).first(),
   ).toBeVisible();
   expect([
     await share(page, "transport"),
@@ -55,7 +55,7 @@ test("the factors are drawn as boxes first, and a switch draws them as rings", a
 
   await boxes(page).click();
   await expect(page.getByTestId("factor-rings")).toHaveCount(0);
-  expect(await share(page, "transport")).toBeCloseTo(1 / 4, 3);
+  expect(await share(page, "transport")).toBeCloseTo(1 / 5, 3);
 });
 
 test("a slider resizes an arc at once, and a factor at weight 0 leaves the rings", async ({
@@ -66,9 +66,9 @@ test("a slider resizes an arc at once, and a factor at weight 0 leaves the rings
   await page.getByRole("slider", { name: "Weight of Transport" }).fill("5");
   await expect
     .poll(() => share(page, "transport"))
-    .toBeGreaterThan(1 / 4 + 0.01);
-  expect(await share(page, "transport")).toBeCloseTo(5 / 14, 3);
-  expect(await share(page, "environment")).toBeCloseTo(3 / 14, 3);
+    .toBeGreaterThan(1 / 5 + 0.01);
+  expect(await share(page, "transport")).toBeCloseTo(5 / 17, 3);
+  expect(await share(page, "environment")).toBeCloseTo(3 / 17, 3);
 
   const slider = page.getByRole("slider", { name: "Weight of Transport" });
   await slider.fill("0");
@@ -189,7 +189,7 @@ test("pointing at an arc names it below the rings", async ({ page }) => {
   await rings(page).click();
   await tile(page, "transport").dispatchEvent("mouseover");
   await expect(page.getByTestId("factor-rings").locator("..")).toContainText(
-    "Transport: 25%",
+    "Transport: 20%",
   );
 });
 
@@ -200,10 +200,10 @@ test("what the pointer named is forgotten when the level changes", async ({
   await rings(page).click();
   const caption = page.getByTestId("factor-rings").locator("..");
   await tile(page, "transport").dispatchEvent("mouseover");
-  await expect(caption).toContainText("Transport: 25%");
+  await expect(caption).toContainText("Transport: 20%");
   await click(tile(page, "transport"));
   await expect(tile(page, "getting-around")).toHaveCount(1);
-  await expect(caption).not.toContainText("Transport: 25%");
+  await expect(caption).not.toContainText("Transport: 20%");
 });
 
 test("the layout is remembered for the next visit, and no link carries it", async ({

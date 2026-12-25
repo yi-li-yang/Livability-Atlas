@@ -175,10 +175,10 @@ def build_region(
     `data_dir` defaults to `ATLAS_DATA_DIR`, or `data/` in the repository. The build is
     non-commercial and public: it leaves out the indicators from datasets that may not be
     published (`public: false`), unless `public` is false, for a build that stays on this
-    computer; the file of the planned sites follows the same rule. A `commercial` build also
-    leaves out the indicators from datasets without a licence for commercial use (D07). With
-    `publish` false the bundle is written but not published, for the QA report to check it first
-    (the command does this).
+    computer; a family's listing, such as the planned sites, follows the same rule. A `commercial`
+    build also leaves out the indicators from datasets without a licence for commercial use (D07).
+    With `publish` false the bundle is written but not published, for the QA report to check it
+    first (the command does this).
     """
     data_dir = data_dir or default_data_dir()
     catalogue = load_catalogue(catalogue_dir)
@@ -244,7 +244,7 @@ def build_region(
         choices.pop(indicator, None)
     allowed = {d.id for d in catalogue.datasets.datasets if d.commercial_use}
     may_hold = {d.id for d in catalogue.datasets.datasets if d.public or not public}
-    planned = families.planned_sites(found, ctx, may_hold & allowed if commercial else may_hold)
+    listings = families.listings(found, ctx, may_hold & allowed if commercial else may_hold)
     counted = None if commercial and not set(HOMES_FROM) <= allowed else _homes(ctx)
 
     return write_bundle(
@@ -256,7 +256,7 @@ def build_region(
         neighbourhoods=_neighbourhoods(cells, data_dir),
         homes=counted,
         travel=travel,
-        planned=planned,
+        listings=listings,
         out_dir=data_dir / "published",
         publish=publish,
     )

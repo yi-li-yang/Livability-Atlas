@@ -5,6 +5,7 @@ import { type Bundle, loadBundle } from "../data/bundle";
 import {
   explainCell,
   type FactorLine,
+  hasLine,
   rankableScores,
   rankOf,
   sortedScores,
@@ -304,5 +305,23 @@ describe("rankableScores", () => {
     );
     expect(Array.from(ranked)).toEqual([10, 50]);
     expect(rankOf(ranked, 50)).toBe(1);
+  });
+});
+
+describe("hasLine", () => {
+  const line = (id: string, children: FactorLine[] = []): FactorLine => ({
+    id,
+    name: id,
+    score: 0.5,
+    contribution: 1,
+    share: 1,
+    children,
+    evidence: null,
+  });
+
+  it("finds a factor at any depth, and none that the user does not count", () => {
+    const lines = [line("safety"), line("education", [line("primary")])];
+    expect(hasLine(lines, "primary")).toBe(true);
+    expect(hasLine(lines, "secondary")).toBe(false);
   });
 });

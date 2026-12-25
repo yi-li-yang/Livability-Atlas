@@ -1,6 +1,6 @@
 {
   "format_version": 2,
-  "version": "bee77a73958d",
+  "version": "cfe4e367259e",
   "region": {
     "id": "london",
     "name": "London"
@@ -141,6 +141,33 @@
       ]
     },
     {
+      "id": "education",
+      "name": "Education",
+      "default_weight": 3,
+      "start_weight": 0,
+      "children": [
+        {
+          "id": "primary-education",
+          "name": "Primary school",
+          "default_weight": 3,
+          "children": [
+            {
+              "id": "primary-schools",
+              "name": "Walk to a primary school",
+              "default_weight": 3,
+              "indicator": "primary-schools"
+            },
+            {
+              "id": "primary-school-results",
+              "name": "Primary school results",
+              "default_weight": 3,
+              "indicator": "primary-school-results"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "community-and-people",
       "name": "Community and people",
       "default_weight": 3,
@@ -239,8 +266,8 @@
       "preference_type": "fixed",
       "curve": {
         "shape": "ramp",
-        "t0": 51.83390678876084,
-        "t1": 5.574307139041994,
+        "t0": 50.18287952756184,
+        "t1": 5.501528288463085,
         "log": true,
         "from_region": true
       },
@@ -259,8 +286,8 @@
       "preference_type": "fixed",
       "curve": {
         "shape": "ramp",
-        "t0": 27.15931495971898,
-        "t1": 1.9029926943257276,
+        "t0": 22.657008006887416,
+        "t1": 1.8748281896455807,
         "log": true,
         "from_region": true
       },
@@ -281,8 +308,8 @@
       "preference_type": "fixed",
       "curve": {
         "shape": "ramp",
-        "t0": 73.12585315120985,
-        "t1": 2.9920446655256443,
+        "t0": 44.74589958009228,
+        "t1": 2.9835755052144886,
         "log": true,
         "from_region": true
       },
@@ -303,8 +330,8 @@
       "preference_type": "fixed",
       "curve": {
         "shape": "ramp",
-        "t0": 63.463880566662,
-        "t1": 3.974940516470779,
+        "t0": 61.45225846633005,
+        "t1": 3.9331222431267383,
         "log": true,
         "from_region": true
       },
@@ -323,8 +350,8 @@
       "preference_type": "fixed",
       "curve": {
         "shape": "ramp",
-        "t0": 25.969211321405947,
-        "t1": 0.5422121312782042,
+        "t0": 19.783713910117125,
+        "t1": 0.5381482267633466,
         "log": true,
         "from_region": true
       },
@@ -369,6 +396,40 @@
         "t1": 5.0
       },
       "datasets": ["nhs-ods", "os-code-point-open", "openstreetmap"]
+    },
+    {
+      "id": "primary-schools",
+      "name": "Walk to a primary school",
+      "column": "primary_schools",
+      "unit": "minutes on foot",
+      "evidence_type": "direct",
+      "preference_type": "fixed",
+      "curve": {
+        "shape": "ramp",
+        "t0": 25.0,
+        "t1": 6.0
+      },
+      "datasets": ["dfe-gias", "openstreetmap"]
+    },
+    {
+      "id": "primary-school-results",
+      "name": "Primary school results",
+      "column": "primary_school_results",
+      "unit": "% of pupils",
+      "evidence_type": "indirect",
+      "preference_type": "fixed",
+      "curve": {
+        "shape": "ramp",
+        "t0": 60.0,
+        "t1": 79.0,
+        "from_region": true
+      },
+      "datasets": [
+        "dfe-ks2-performance",
+        "dfe-gias",
+        "gla-schools-atlas",
+        "openstreetmap"
+      ]
     },
     {
       "id": "your-community",
@@ -448,6 +509,24 @@
       "date": "2024"
     },
     {
+      "id": "dfe-gias",
+      "name": "Get Information About Schools (DfE)",
+      "publisher": "Department for Education (DfE)",
+      "url": "https://get-information-schools.service.gov.uk/Downloads",
+      "licence": "OGL-UK-3.0",
+      "attribution": "Contains public sector information licensed under the Open Government Licence v3.0.",
+      "date": "updated daily"
+    },
+    {
+      "id": "dfe-ks2-performance",
+      "name": "Key stage 2 attainment, school level (Department for Education)",
+      "publisher": "Department for Education",
+      "url": "https://explore-education-statistics.service.gov.uk/find-statistics/key-stage-2-attainment",
+      "licence": "OGL-UK-3.0",
+      "attribution": "Contains public sector information licensed under the Open Government Licence v3.0.",
+      "date": "school years 2023/24 to 2025/26 (2025/26 revised)"
+    },
+    {
       "id": "epc-domestic",
       "name": "Energy performance certificates for homes, England and Wales",
       "publisher": "Ministry of Housing, Communities and Local Government (MHCLG)",
@@ -464,6 +543,15 @@
       "licence": "unknown",
       "attribution": "Greater London Authority, Planning London Datahub.",
       "date": "updated daily; decided since 2014, or received in the last three years"
+    },
+    {
+      "id": "gla-schools-atlas",
+      "name": "London Schools Atlas, pupils from each area to each school (GLA)",
+      "publisher": "Greater London Authority",
+      "url": "https://data.london.gov.uk/dataset/london-schools-atlas-29j4y",
+      "licence": "OGL-UK-2.0",
+      "attribution": "Contains public sector information licensed under the Open Government Licence v2.0. London Schools Atlas, Greater London Authority.",
+      "date": "January 2016"
     },
     {
       "id": "hoc-msoa-names",
@@ -779,6 +867,10 @@
       "name": "Family with children",
       "description": "Good schools and nurseries, safe streets, clean air and green space. Nightlife and the trip to the centre count less.",
       "weights": {
+        "education": 5,
+        "primary-education": 5,
+        "primary-schools": 3,
+        "primary-school-results": 5,
         "safety": 5,
         "health-care": 4,
         "environment": 4,
@@ -793,7 +885,8 @@
       "weights": {
         "transport": 5,
         "travel-time-to-places": 5,
-        "safety": 4
+        "safety": 4,
+        "education": 1
       }
     },
     {
@@ -807,7 +900,8 @@
         "environment": 4,
         "green-space": 5,
         "community-and-people": 4,
-        "transport": 4
+        "transport": 4,
+        "education": 0
       }
     },
     {
@@ -818,6 +912,7 @@
         "transport": 5,
         "safety": 4,
         "community-and-people": 4,
+        "education": 0,
         "health-care": 2
       }
     }
@@ -827,7 +922,7 @@
     "stations": "stations.parquet",
     "cell_stations": "cell-stations.parquet",
     "matrix": "station-matrix.parquet",
-    "station_count": 91,
+    "station_count": 90,
     "unreachable": 65535,
     "reach_minutes": 40.0,
     "walk_metres_a_minute": 80.0,
@@ -841,6 +936,13 @@
     "as_of": "2026-12-23",
     "old_records": {
       "City of London": "2025-07"
+    }
+  },
+  "schools": {
+    "file": "schools.parquet",
+    "nearest": "cell-schools.parquet",
+    "factors": {
+      "primary": "primary-education"
     }
   }
 }

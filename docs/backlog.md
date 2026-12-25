@@ -54,7 +54,7 @@ Features to add, grouped by target phase. Each item has a status: idea, planned,
 | Walks measured from each hex cell's homes, not its centre. On the London bundle of 2026-11-22 the homes at a park's edge were a median of 48 m from their hex cell's centre, so the gain is small (D22) | idea |
 | A source of homes for a commercial edition, since the energy certificates' licence is not for commercial use: OS Open UPRN with a way to tell homes apart, or AddressBase (D22) | idea |
 | Measures that say the same thing share their weight (scoring.md, section 10). About 30% of the default weight measures what is within a walk, over 9 top-level factors, against about 7% for parks and nature, so a home beside a large park gains little. Changes every score and D14: for the owner to decide after seeing the map without the parks' scores | idea |
-| The nearest schools by name, in the reasons, for a family | idea |
+| The nearest schools by name, in the reasons, for a family | shipped ([spec](specs/2026-12-24-nearest-schools.md)) |
 | Rent by number of bedrooms | idea |
 | A travel score of 0, not "no data", for a place that public transport cannot reach: a limit on travel time already fails it (2026-12-24) | idea |
 | The size of an estimate's error beside its value, such as the rent of a hex cell. It needs one new field in the manifest | idea |

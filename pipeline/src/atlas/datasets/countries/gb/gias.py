@@ -19,7 +19,8 @@ URL = (
 )
 DAYS_BACK = 7  # today's file may not be made yet
 
-OPEN = {"Open", "Open, but proposed to close"}
+CLOSING = "Open, but proposed to close"
+OPEN = {"Open", CLOSING}
 # The groups of state-funded schools. Independent schools, universities and colleges are not.
 STATE_FUNDED = {"Local authority maintained schools", "Academies", "Free Schools"}
 # Types of state-funded establishment that are not mainstream schools for a child to walk to.
@@ -37,6 +38,21 @@ COLUMNS = [
     "Easting",
     "Northing",
 ]
+
+# What the register says of a school and of whom it is for (`read_details`).
+DETAILS = [
+    "EstablishmentName",
+    "StatutoryLowAge",
+    "StatutoryHighAge",
+    "Gender (name)",
+    "ReligiousCharacter (name)",
+    "AdmissionsPolicy (name)",
+    "OpenDate",
+    "EstablishmentStatus (name)",
+    "CloseDate",
+]
+ONE_SEX = {"Girls": "girls", "Boys": "boys"}
+NO_FAITH = {"Does not apply", "None", "Not applicable"}
 
 
 def fetch(data_dir: Path, today: date | None = None) -> Path:
@@ -85,6 +101,39 @@ def read_schools(path: Path) -> pd.DataFrame:
     return schools.loc[schools["primary"] | schools["secondary"]].reset_index(drop=True)[
         ["URN", "LAESTAB", "Easting", "Northing", "primary", "secondary"]
     ]
+
+
+def read_details(path: Path) -> pd.DataFrame:
+    """Each school's `name`, its `low_age` and `high_age` (NaN where not given), its `sex` ("girls"
+    or "boys", None where mixed or not given), its `faith` as the register calls it (None where it
+    has none), whether it is `selective` (it chooses its pupils by ability), `since` when it is open
+    in its present form ("2024-09", None where not given): a school that became an academy opened
+    again then, and the day it is proposed to close (`closes`, "2026-12-31", None where there is no
+    such proposal). Indexed by URN."""
+    frame = pd.read_csv(path, encoding="cp1252", usecols=["URN", *DETAILS], low_memory=False)
+    opened = pd.to_datetime(frame["OpenDate"], format="%d-%m-%Y", errors="coerce")
+    closing = pd.to_datetime(frame["CloseDate"], format="%d-%m-%Y", errors="coerce").where(
+        frame["EstablishmentStatus (name)"] == CLOSING
+    )
+    faiths = [
+        None if pd.isna(f) or f in NO_FAITH else f for f in frame["ReligiousCharacter (name)"]
+    ]
+    return pd.DataFrame(
+        {
+            "name": [str(name).strip() for name in frame["EstablishmentName"]],
+            "low_age": frame["StatutoryLowAge"].to_numpy(dtype=float),
+            "high_age": frame["StatutoryHighAge"].to_numpy(dtype=float),
+            "sex": pd.Series([ONE_SEX.get(s) for s in frame["Gender (name)"]], dtype=object),
+            "faith": pd.Series(faiths, dtype=object),
+            "selective": (frame["AdmissionsPolicy (name)"] == "Selective").to_numpy(),
+            "since": pd.Series(
+                [None if pd.isna(d) else f"{d:%Y-%m}" for d in opened], dtype=object
+            ),
+            "closes": pd.Series(
+                [None if pd.isna(d) else f"{d:%Y-%m-%d}" for d in closing], dtype=object
+            ),
+        }
+    ).set_index(pd.Index(frame["URN"], name="URN"))
 
 
 def matched(schools: pd.DataFrame, results: pd.DataFrame) -> pd.DataFrame:
