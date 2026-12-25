@@ -1,0 +1,58 @@
+name: Audit of the live map
+
+# Compares the published bundle with its original sources. It publishes nothing and changes
+# nothing. It runs on a push to its own branch only, and takes the bundle that latest.json names.
+on:
+  push:
+    branches: [audit/live-map]
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+  AUDIT_DIR: ${{ github.workspace }}/audit-data
+  AUDIT_BUNDLES: ${{ github.workspace }}/live-site/bundles/london
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+          path: live-site
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --frozen
+        working-directory: pipeline
+      - name: Defra noise and Ofcom, from the repository's releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for entry in noise-london-r4:noise ofcom-connected-nations-2026:ofcom; do
+            tag="${entry%%:*}"; folder="$AUDIT_DIR/raw/${entry#*:}"; mkdir -p "$folder"
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$tag.tar.gz" --dir "$RUNNER_TEMP"
+            tar -xzf "$RUNNER_TEMP/$tag.tar.gz" --no-same-owner -C "$folder"
+          done
+      - name: Download the sources
+        env:
+          TFL_APP_KEY: ${{ secrets.TFL_APP_KEY }}
+        run: pipeline/.venv/bin/python audit/fetch.py
+      - name: The sources, as read
+        uses: actions/upload-artifact@v7
+        with:
+          name: audit-raw
+          path: audit-data/raw
+          retention-days: 1
+      - name: Compare
+        if: always()
+        run: pipeline/.venv/bin/python audit/compare.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: audit-results
+          path: audit-data/out
+          retention-days: 30
+          if-no-files-found: ignore
