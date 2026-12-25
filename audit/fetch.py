@@ -286,7 +286,8 @@ def pinned_release() -> str:
         text = get(f"https://raw.githubusercontent.com/yi-li-yang/livability-atlas/main/{path}", tries=2).text
     except Exception:
         text = (Path(__file__).parents[1] / path).read_text(encoding="utf-8")
-    return re.search(r'RELEASE = "([^"]+)"', text).group(1)
+    named = re.search(r'^RELEASE = "([^"]+)"', text, re.M)
+    return named.group(1) if named else "newest"  # since pull request 183 it takes the newest
 
 
 def overture():
@@ -295,7 +296,7 @@ def overture():
     pinned = pinned_release()
     listing = get("https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/?list-type=2&prefix=release/&delimiter=/").text
     releases = sorted(re.findall(r"<Prefix>release/([^/<]+)/</Prefix>", listing))
-    release = pinned if pinned in releases else next(iter([r for r in releases if r > pinned] or releases[-1:]))
+    release = pinned if pinned in releases else next(iter([r for r in releases if r > pinned] or releases[-1:]))  # "newest" sorts after every date
     say("overture: pinned", pinned, "served now", releases, "read", release)
     (RAW / "overture.json").write_text(json.dumps({"pinned": pinned, "served": releases, "read": release}))
     con = duckdb.connect()
