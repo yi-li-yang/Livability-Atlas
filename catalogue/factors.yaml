@@ -47,8 +47,9 @@ factors:
           (D25): the dearest scores 0 and the cheapest 1. In between, the score
           follows the price on a log scale, so each step of the same percentage
           counts the same, in any currency. A rank would follow how many hex
-          cells share a price, not the amount. A user's budget belongs in a hard
-          limit, not in the curve.
+          cells share a price, not the amount. The highest price or cost of an area
+          that a user accepts is a hard limit, not part of the curve. It is not
+          a budget: homes in an area cost less and more than its figure.
         evidence_type: direct
         comparable_across_regions: false
         method: >-
@@ -59,21 +60,22 @@ factors:
           is matched to its certificate by its postcode and the words of its
           address, whatever their order or abbreviation, using every
           certificate since 2008 (a home with several has the median of their
-          areas). In London 84% of sales find a certificate (73% of detached
-          homes, 83% of flats, 85% of semi-detached and 90% of terraced). The
-          others, and floor areas under 10 or over 500 m², are left out. A sale
-          sits in the cell of its postcode's centre (Code-Point Open). Spike S3
+          areas). Some certificates end in the locality or the town and most do
+          not, so a sale is looked up without them, then with each. In London
+          91% of sales find a certificate (96% of detached homes, 85% of flats,
+          98% of semi-detached and 96% of terraced). The others, and floor
+          areas under 10 or over 500 m², are left out. A sale sits in the cell of its postcode's centre (Code-Point Open). Spike S3
           found that pooling the sales of a cell and its neighbours within two
           steps gives 20 or more sales in 99% of London's homes cells, against
           the 37 that a median within 15% needs for a price, and fewer for a
           price per square metre, which separates flats from houses. A cell
-          with fewer than 20 sales around it has no value (16% of London's:
+          with fewer than 20 sales around it has no value (14% of London's:
           parks, and the edge). The addresses serve only for the match, and
           the build keeps a hash of each, not the address.
         datasets: [hm-land-registry-price-paid, epc-domestic, os-code-point-open]
       - id: renting-cost
         name: Renting cost
-        description: The average monthly private rent in the borough.
+        description: An estimate of the average monthly private rent around here. For the typical rent of a whole postcode district, it is about 4% out on average.
         default_weight: 3
         starts_counted: true
         scales: [within-city]
@@ -82,19 +84,42 @@ factors:
         preference_type: fixed
         curve: {shape: region-ramp, better: lower, log: true}
         curve_reason: *cost-curve-reason
-        evidence_type: direct
+        evidence_type: estimate
         comparable_across_regions: false
         method: >-
-          The ONS's average monthly private rent for the local authority, for all
-          homes, so every hex cell in a borough shares one value. The ONS also
-          breaks rents down by number of bedrooms, which can follow the user's
-          home size later. It publishes London rents by postcode district too,
-          but warns that its sample is purposive and should not be compared
-          between areas, so they stay out of the score. Spike S3 found that a
-          model of rent from sale prices predicts a district's rent to within
-          7% of the ONS's figure, against 8% for its borough's average, so
-          it adds too little to be worth a per-cell value.
-        datasets: [ons-private-rents, ons-london-rents-by-district]
+          The ONS's average monthly private rent for the borough, for all homes,
+          moved within the borough by two things. First, the price per square
+          metre around the hex cell (as in buying cost): homes 10% dearer to buy
+          than the borough's middle count as 5% dearer to rent (the price ratio
+          to the power 0.55). Second, the rents of the postcode district, which
+          the ONS gives as medians for one, two and three bedrooms over a year:
+          how far they are from what the borough and the prices say, counted in
+          full where there are many rents and less where there are few (n rents
+          count n / (n + 50)). Then every hex cell of the borough is scaled by
+          one number, so that the average over its privately rented homes
+          (energy certificates) is still the ONS's figure. A hex cell with no
+          price takes that of the nearest cells with one, up to 10 steps (about
+          3 km) away, and one with no homes takes the nearest cells' rent.
+          It is a formula and an estimate, not a measured rent. Spike S3 tested
+          it: with the year before's district rents, the formula is about 4% off
+          a district's median rent on average, against 6.5% for the borough's,
+          and about 5% off with no district rents. The two constants are those
+          that the other boroughs choose when each borough in turn is left out.
+          The rent can step where one borough ends and the next begins, because
+          each keeps its own average. Rents of districts on the two sides show
+          most of that step (86% of it within 3 km). Blending the averages
+          near a border predicted rents a little less well, so the step stays.
+          Nothing open can check it below the district. The ONS says that its
+          district rents come from a purposive sample, should not be compared
+          between areas, and are not comparable with its official rent
+          statistics, which set the level here. So no district's rent in pounds
+          is used: only its ratio to the same sample's rents for its borough.
+          The one exception is the City of London, for which the ONS gives no
+          average: its level is its ratio to the other boroughs in the same
+          sample. That use holds because the sample's boroughs stand in almost
+          the same order as in the official figures for the same size of home (a
+          correlation of 0.98 to 0.99).
+        datasets: [ons-private-rents, ons-london-rents-by-district, hm-land-registry-price-paid, epc-domestic, os-code-point-open]
       - id: council-tax
         name: Council tax
         description: The Band D council tax of the borough.
@@ -203,6 +228,117 @@ factors:
           (Code-Point Open). A block of new flats that sells all at once in one
           year raises its cell, and a home that sells twice counts twice.
         datasets: [hm-land-registry-price-paid, os-code-point-open, ons-census-2021-residents]
+      - id: houses
+        name: Share of houses
+        description: How many of the homes here are houses, and not flats.
+        default_weight: 3
+        scales: [within-city]
+        status: built
+        unit: "% of homes"
+        preference_type: user-direction
+        curve: {shape: ramp, t0: 0, t1: 100}
+        curve_reason: >-
+          A share has natural ends, so none scores 0 and all scores 1, on a
+          straight scale. Whether a house or a flat is better is taste, and the
+          user can flip the direction. It starts with more houses as better,
+          because most people in Britain say they want one: in a MORI poll of
+          1,018 people, 89% wanted a house in a street and 2% a modern loft
+          flat. The figures are as Policy Exchange's Create Streets (2013)
+          gives them, a report that argues for houses, and the poll itself was
+          not seen. It is from about 2002 and not about London, so it settles
+          only where the switch starts.
+          Someone who must have a house, or a flat, sets a hard limit.
+        evidence_type: estimate
+        comparable_across_regions: true
+        method: >-
+          The share of the homes in the hex cell that are houses or bungalows.
+          The rest are flats and maisonettes. The Valuation Office counts every
+          home with a council tax band by its type, lived in or empty, for each
+          LSOA (about 700 homes) at 31 March 2026. The energy certificates then
+          say how an LSOA's houses and flats fall between its cells: each
+          certified home, at its postcode's centre (Code-Point Open), stands for
+          as many homes of its kind as its LSOA has for each certified one.
+          Neither source is enough alone. The certificates cover about 90% of
+          London's flats and 65% of its houses, because a house changes hands
+          less often, so by themselves they make 35% of London's homes houses,
+          against 42% on the council tax list. Census 2021 lacks what was built
+          since: in the cells that gained the most flats it was the further from
+          the mix of homes sold. The Valuation Office rounds to 10 homes and
+          hides counts of one to four, which are taken as two. A maisonette
+          counts as a flat, a converted house as the flats in it, and the source
+          does not say which homes have a garden.
+        datasets: [voa-dwellings, epc-domestic, os-code-point-open, ons-lsoa-boundaries]
+      - id: flat-price
+        name: Typical price of a flat
+        description: Half of the flats sold nearby cost less than this. The typical one is about 61 m², a small two-bedroom flat.
+        default_weight: 0
+        weight_reason: &price-sum-weight >-
+          Buying cost already scores how dear a place is, and this follows it
+          closely, so counting both would count price twice. It is here for the
+          map and for a hard limit, which keeps the places where a typical home
+          is within a sum. It does not find every home within it: about half of
+          those sold cost less than the figure. A user who counts it gives it a
+          weight.
+        scales: [within-city]
+        status: built
+        unit: £
+        preference_type: fixed
+        curve: {shape: region-ramp, better: lower, log: true}
+        curve_reason: *cost-curve-reason
+        evidence_type: direct
+        comparable_across_regions: false
+        method: >-
+          The median price of the flats and maisonettes sold in and around the
+          hex cell over the last 24 months of HM Land Registry's Price Paid
+          Data (standard sales). A sale sits in the cell of its postcode's
+          centre (Code-Point Open), and the cells within two steps are pooled,
+          as for the buying cost. It is what the flats that sold cost, not the
+          price of a fixed size. The size hardly moves it: where the certificates
+          give one, the typical flat sold is 61 m² around the middle cell and
+          between 53 and 70 m² around 80% of them, and 61 m² is also the
+          smallest two-bedroom flat for three people that the national space
+          standard allows. The median is used, and not the price that a quarter
+          sold under, because it stands for a home of a steady size: the
+          cheapest quarter of flats is typically 48 m², a one-bedroom flat.
+          The two put London's cells in nearly the same order (rank correlation
+          0.97), the lower one about 17% down, and with few sales the lower one
+          is less certain. So a limit leaves out places where some flats cost
+          less: at £450,000 it removes 2,517 cells, and 2,363 of them had 10 or
+          more flats sold for that or less. A buyer who would take a smaller
+          flat sets the limit about a fifth higher. A cell with fewer than 10
+          sales of flats around it has no price (8% of London's cells with
+          homes, mostly streets of houses), so a hard limit cannot check it and
+          it is not ranked. With 10 to 19 sales the figure is within about 12%
+          nine times in ten, by comparing halves of the sales, and with 40 or
+          more within 5%.
+        datasets: [hm-land-registry-price-paid, os-code-point-open]
+      - id: house-price
+        name: Typical price of a house
+        description: Half of the houses sold nearby cost less than this. The typical one is about 100 m², or three bedrooms.
+        default_weight: 0
+        weight_reason: *price-sum-weight
+        scales: [within-city]
+        status: built
+        unit: £
+        preference_type: fixed
+        curve: {shape: region-ramp, better: lower, log: true}
+        curve_reason: *cost-curve-reason
+        evidence_type: direct
+        comparable_across_regions: false
+        method: >-
+          The median price of the detached, semi-detached and terraced houses
+          sold in and around the hex cell over the last 24 months, found as the
+          price of a flat is. Houses differ in size more than flats: the typical
+          one sold is 101 m² around the middle cell, and between 83 and 144 m²
+          around 80% of them, so a dear cell may be one of large houses. The
+          smallest three-bedroom house for five people on two floors that the
+          national space standard allows is 93 m². A cell with fewer than 10
+          sales of houses around it has no price (2% of London's cells with
+          homes, mostly in the centre and in areas of towers). With 10 to 19 sales the
+          figure is within about 19% nine times in ten, and with 40 or more
+          within 6%. A few houses may sell near a cell of flats, so set a limit
+          on the share of houses as well.
+        datasets: [hm-land-registry-price-paid, os-code-point-open]
       - {id: rent-and-price-levels, name: "Rent and price levels", default_weight: 3, scales: [across-cities]}
       - {id: purchasing-power, name: "Purchasing power", default_weight: 3, scales: [across-cities]}
       - {id: tax-burden, name: "Tax burden", default_weight: 3, scales: [across-cities]}
@@ -241,8 +377,8 @@ factors:
               The walking time along streets and paths from the hex cell's
               centre to the nearest station entrance, at 4.8 km/h. Spike S6
               measures how far walking routes differ from straight lines.
-              The build reads OpenStreetMap's streets and paths that people may walk, joins them into a network, and measures from each cell's centre to the nearest active rail or metro entrance in NaPTAN. A point first walks in a straight line to the nearest street of the main network, which leaves out cut-off fragments such as private estates. On London the walks run a median 1.36 times their straight line, against 1.33 in spike S6, and none is shorter. Cells near the edge of Greater London may overstate the walk, because the streets beyond it are not in the network.
-            datasets: [tfl-unified-api, naptan, openstreetmap]
+              The build reads OpenStreetMap's streets and paths that people may walk, joins them into a network, and measures from each cell's centre to the nearest way into a station. A station is one where a line stops in TfL's data, so the cable car, a heritage railway and a station that is closed or not open yet do not count. The ways into it are its own point, its active entrances in NaPTAN, and TfL's step-free doors. The point counts too, because some stations have too few entrances in NaPTAN; where a station has a wide site, the walk may then be a few minutes short. The lines nearby, the walk to a step-free station and the travel time use the same stations. A point first walks in a straight line to the nearest street of the main network, which leaves out cut-off fragments such as private estates. On London the walks run a median 1.35 times their straight line, against 1.33 in spike S6, and none is shorter. Cells near the edge of Greater London may overstate the walk, because the streets beyond it are not in the network.
+            datasets: [tfl-unified-api, naptan, tfl-station-topology, openstreetmap]
           - id: line-choice
             name: Line choice
             description: How many rail and Tube lines and bus routes run within a short walk.
@@ -269,12 +405,14 @@ factors:
                 method: >-
                   The number of distinct lines serving stations within a
                   12-minute walk (960 m at 4.8 km/h) along streets and paths,
-                  the walk TfL's PTAL allows to a rail or Tube station. National
+                  the walk TfL's PTAL allows to a rail or Tube station. The walk
+                  ends at the nearest way into each station, the same ones as
+                  for the walk to the nearest station. National
                   Rail services count as TfL's data lists them: by operator, not
                   by route, so a station served by one operator counts once. Cities divide
                   their networks into lines differently, so the count does not
                   compare across regions.
-                datasets: [tfl-unified-api, openstreetmap]
+                datasets: [tfl-unified-api, naptan, tfl-station-topology, openstreetmap]
               - id: bus-routes-nearby
                 name: Bus routes nearby
                 description: Day bus routes at stops within an 8-minute walk.
@@ -401,15 +539,19 @@ factors:
               such as Stratford and Canary Wharf; Waterloo (3 of 8 platforms)
               and Oxford Circus (none) are not. It counts the way to the
               platform, not the step or gap from the platform to the train,
-              which may need a ramp. Stations served by National Rail alone
+              which may need a ramp. The walk ends at a step-free door of the
+              station, where TfL's data place one (about three quarters),
+              and otherwise at any way into it. The cable car's two terminals
+              are step-free in the data, but no line stops there, so they do
+              not count. Stations served by National Rail alone
               (about 140 in London) are not in TfL's data: for them,
               OpenStreetMap's tag `wheelchair=yes`, set by its mappers, counts at a
               station more than 300 m from any of TfL's (44 stations, such as
-              Feltham and Surbiton). That tag is community data, less certain
+              Feltham and Surbiton), and the walk ends at any way into it. That tag is community data, less certain
               than TfL's, and a National Rail station tagged `limited`, `no`
               or not at all is not counted, so a cell near one (such as
               Barnes) may have a longer walk here than it has.
-            datasets: [tfl-station-topology, openstreetmap]
+            datasets: [tfl-station-topology, tfl-unified-api, naptan, openstreetmap]
           - id: cycling
             name: Cycling
             description: Cycle tracks kept apart from traffic, and cycle hire docks nearby.
@@ -506,7 +648,8 @@ factors:
           a station is the walk along streets, or a walk of up to 10 minutes to
           a bus stop and a bus, whichever is quicker, within 40 minutes; the
           bus times come from TfL's timetables, with a wait of half the time
-          between buses (spike S9). A cell with no station within 40 minutes
+          between buses (spike S9). The walk ends at the nearest way into the
+          station, the same ones as for the walk to the nearest station. A cell with no station within 40 minutes
           this way (5% of London's: parks and the edge) has no value. A user's
           own places get an estimate in the browser instead, from the
           timetables' times between stations and the same ways to and from
@@ -516,7 +659,7 @@ factors:
           half the time between trains or buses where a planned journey leaves
           in time for one. The weekday-morning timetable is one departure, not
           a range of them.
-        datasets: [tfl-unified-api, openstreetmap]
+        datasets: [tfl-unified-api, naptan, tfl-station-topology, openstreetmap]
       - {id: airport-connectivity, name: "Airport connectivity", default_weight: 3, scales: [across-cities]}
       - {id: intercity-rail, name: "Intercity rail", default_weight: 3, scales: [across-cities]}
 
@@ -970,33 +1113,85 @@ factors:
         default_weight: 3
         children:
           - id: walk-to-green-space
-            name: Walk to a green space
-            description: Walking minutes to the nearest public park or other green space of at least 2 hectares.
+            name: Green space on foot
+            description: >-
+              How far the nearest green space is, and how far the nearest large
+              park is.
             default_weight: 3
             starts_counted: true
             scales: [within-city]
-            status: built
-            unit: minutes on foot
-            preference_type: fixed
-            curve: {shape: ramp, t0: 15, t1: 4}
-            curve_reason: >-
-              1 within 4 minutes and 0 at 15 minutes: about 300 m and 1,200 m at
-              4.8 km/h. Natural England's Accessible Greenspace Standard (2024)
-              asks for a natural green space of at least 2 ha within 300 m of
-              home, and 1,200 m is the preferred maximum walking distance for
-              trips other than commuting in Table 3.2 of the CIHT's Guidelines
-              for Providing for Journeys on Foot (2000).
-            evidence_type: direct
-            comparable_across_regions: true
-            method: >-
-              The walking time along streets and paths from the hex cell's
-              centre to the nearest way in on foot to a public park or playing
-              field of at least 2 ha, natural or not, at 4.8 km/h, from OS Open
-              Greenspace. Play spaces, sports facilities, allotments and
-              cemeteries are left out, as are the few sites with no way in on
-              record. Spike S6 measures how far walking routes differ from
-              straight lines.
-            datasets: [os-open-greenspace, openstreetmap]
+            children:
+              - id: nearest-green-space
+                name: Walk to a green space
+                description: Walking minutes to the nearest public park or other green space of at least 2 hectares.
+                default_weight: 3
+                status: built
+                unit: minutes on foot
+                preference_type: fixed
+                curve: {shape: ramp, t0: 15, t1: 5}
+                curve_reason: >-
+                  1 within 5 minutes: 400 m at 4.8 km/h. The London Plan 2021
+                  (Table 8.1) asks for a local park of 2 ha within 400 m of
+                  home, and Natural England's Accessible Greenspace Standard
+                  asks for 2 ha within 300 m, a walk of 5 minutes at the slower
+                  pace of its user guide (2024). 0 at 15 minutes: Natural England's standards
+                  put the focus on green space within a 15-minute walk, and the
+                  People and Nature Survey finds that people who live further
+                  than that have about 60% lower odds of visiting often.
+                evidence_type: direct
+                comparable_across_regions: true
+                method: &green-space-method >-
+                  The walking time along streets and paths, at 4.8 km/h, from the
+                  hex cell's centre to the nearest place where a path enters the
+                  green space, or to a gate that Ordnance Survey maps. No one
+                  source lists London's green spaces, so five are read together:
+                  the public parks of OS Open Greenspace; the parks, nature
+                  reserves, commons and village greens of OpenStreetMap; local
+                  nature reserves; the commons with old rights of access, such
+                  as Epping Forest; and the woods that the Forestry Commission
+                  records as open to the public. A wood that only a right of way
+                  crosses is not one of these. A playing field or recreation ground
+                  counts where its name says that it is the public's, and not
+                  where it names a club or a school, or has no name. Land that
+                  OpenStreetMap marks as private or as charging a fee, such as
+                  Kew Gardens, and golf courses are taken out, and so are three
+                  nature reserves that need a permit or a ticket though no map
+                  says so: Kempton, Ruxley Gravel Pits and the London Wetland
+                  Centre. Allotments are left out, and so are cemeteries, except
+                  one that is a local nature reserve, such as Nunhead. Two
+                  pieces up to 20 m apart are one green space where a walk of a
+                  minute along a street or path leads from one to the other,
+                  because a person crosses the street and walks on; a railway or
+                  a river with no bridge there keeps them apart. The size is the
+                  land in all the pieces. Streets stop
+                  at London's border, so a park outside it is measured to its
+                  mapped gates, the last part in a straight line.
+                datasets: &green-space-datasets [os-open-greenspace, openstreetmap, local-nature-reserves, crow-section-15-land, woods-for-all]
+              - id: large-park-walk
+                name: Walk to a large park
+                description: Walking minutes to the nearest park, common or forest of at least 20 hectares, a little less than Clissold Park.
+                default_weight: 3
+                status: built
+                unit: minutes on foot
+                preference_type: fixed
+                curve: {shape: ramp, t0: 35, t1: 5}
+                curve_reason: >-
+                  20 ha is the size of a district park in the London Plan 2021
+                  (Table 8.1), wanted within 1.2 km of home, and of Natural
+                  England's "wider neighbourhood" green space, wanted within
+                  2 km. 1 within 5 minutes, as for any green space: what is
+                  close is used most. 0 at 35 minutes: the time that the user
+                  guide of Natural England's standard (2024) gives for its 2 km,
+                  at 60 m a minute. The London Plan's 1.2 km, 15 minutes at the
+                  80 m a minute used here, scores 0.67. People go further for a large park: in
+                  Perth, adults with a larger attractive park within 1.6 km were
+                  more likely to walk 150 minutes a week, while a shorter
+                  distance only went with walking at all (Sugiyama and others,
+                  2010).
+                evidence_type: direct
+                comparable_across_regions: true
+                method: *green-space-method
+                datasets: *green-space-datasets
           - id: tree-canopy
             name: Tree canopy cover
             description: The share of the land around the home that is covered by trees.
@@ -1491,86 +1686,6 @@ factors:
     weight_reason: "Every factor starts equal, at the middle of the scale (the owner's choice, 2026-10-30). The evidence behind D14 is in the default-weights spec."
     scales: [within-city, across-cities]
     children:
-      - id: schools
-        name: Schools
-        description: State schools nearby, by phase, and how their inspections went.
-        default_weight: 3
-        scales: [within-city]
-        children:
-          - id: primary-schools
-            name: Primary schools
-            description: Walking minutes to the nearest state primary school.
-            default_weight: 3
-            status: built
-            unit: minutes on foot
-            preference_type: fixed
-            curve: {shape: ramp, t0: 25, t1: 6}
-            curve_reason: &school-walk-reason >-
-              1 within 6 minutes and 0 at 25 minutes: about 500 m and 2,000 m
-              at 4.8 km/h, the desirable and the preferred maximum walking
-              distances for school trips in Table 3.2 of the CIHT's Guidelines
-              for Providing for Journeys on Foot (2000).
-            evidence_type: direct
-            comparable_across_regions: true
-            method: &school-walk-method >-
-              The walking time along streets and paths from the hex cell's
-              centre to the nearest open state-funded school of this phase, from
-              the DfE's register of schools, at 4.8 km/h. Admission follows each
-              school's own criteria, often distance, so the nearest school is
-              not always one a child can attend.
-            datasets: [dfe-gias, openstreetmap]
-          - id: secondary-schools
-            name: Secondary schools
-            description: Walking minutes to the nearest state secondary school.
-            default_weight: 3
-            status: built
-            unit: minutes on foot
-            preference_type: fixed
-            curve: {shape: ramp, t0: 25, t1: 6}
-            curve_reason: *school-walk-reason
-            evidence_type: direct
-            comparable_across_regions: true
-            method: *school-walk-method
-            datasets: [dfe-gias, openstreetmap]
-          - id: school-inspections
-            name: School inspection results
-            description: The share of nearby state schools whose latest Ofsted inspection meets the standard.
-            default_weight: 3
-            status: built
-            unit: "% of nearby schools"
-            preference_type: fixed
-            curve: {shape: ramp, t0: 0, t1: 100}
-            curve_reason: >-
-              The share of nearby schools that meet the standard has natural
-              ends (D25): none scores 0 and all of them 1, as food hygiene's
-              share does. Nearly all of London's schools meet it (the median
-              cell has 100%, and the 5th percentile 80%), so most cells score
-              near the top, which is the true picture. Ofsted says that the
-              grades of its new report cards do not compare directly with
-              earlier ones, so what meets the standard is a rule of this project
-              (below), to be revisited once report cards cover most schools.
-            evidence_type: direct
-            comparable_across_regions: false
-            method: >-
-              The share of the state-funded primary and secondary schools
-              within a 25-minute walk (2,000 m at 4.8 km/h, along streets and
-              paths) whose latest inspection meets the standard, from Ofsted's
-              monthly record of each school's latest inspections (September
-              2026), matched to the register of schools by URN. A school meets
-              the standard if its latest inspection is a report card (since 10
-              November 2025) with safeguarding standards met and no area graded
-              needs attention or urgent improvement; or, before report cards,
-              if its latest graded overall effectiveness is outstanding or good;
-              or, with no grade, if a later inspection without grades says that
-              it remains good or outstanding. A school with no such judgement,
-              such as a new school, is left out, and a cell with fewer than 3
-              judged schools within reach has no value (18% of London's cells:
-              parks and the edge). The report card is the stricter test: 81% of
-              London's schools with one meet the standard, against 98% of those
-              judged before, so a cell whose schools were inspected lately
-              scores lower for that reason. Ofsted inspects schools in England
-              only, so the share does not compare across regions.
-            datasets: [ofsted-school-inspections, dfe-gias]
       - id: nurseries
         name: Nurseries
         description: Walking minutes to the nearest nursery or pre-school.
@@ -1594,38 +1709,204 @@ factors:
           register says nothing about free places or fees, and inspection
           outcomes are not used.
         datasets: [ofsted-childcare, os-code-point-open]
-      - id: school-league-tables
-        name: School league tables
-        description: How well pupils of the secondary schools within a walk do at GCSE.
+      - id: primary-education
+        name: Primary school
+        description: State primary schools, for ages 4 to 11. How near one is, and how well its pupils do.
+        default_weight: 3
+        scales: [within-city]
+        children:
+          - id: primary-schools
+            name: Walk to a primary school
+            description: Walking minutes to the nearest state primary school.
+            default_weight: 3
+            status: built
+            unit: minutes on foot
+            preference_type: fixed
+            curve: {shape: ramp, t0: 25, t1: 6}
+            curve_reason: &school-walk-reason >-
+              1 within 6 minutes and 0 at 25 minutes: about 500 m and 2,000 m
+              at 4.8 km/h, the desirable and the preferred maximum walking
+              distances for school trips in Table 3.2 of the CIHT's Guidelines
+              for Providing for Journeys on Foot (2000).
+            evidence_type: direct
+            comparable_across_regions: true
+            method: &school-walk-method >-
+              The walking time along streets and paths from the hex cell's
+              centre to the nearest open state-funded school of this phase, from
+              the DfE's register of schools, at 4.8 km/h. Admission follows each
+              school's own criteria, often distance, so the nearest school is
+              not always one a child can attend.
+            datasets: [dfe-gias, openstreetmap]
+          - id: primary-school-results
+            name: Primary school results
+            description: >-
+              The share of pupils who reach the expected standard at age 11, in the primary
+              schools a child living here would likely go to. It reflects who attends a school
+              as well as its teaching.
+            default_weight: 3
+            status: built
+            unit: "% of pupils"
+            preference_type: fixed
+            curve: {shape: region-ramp, better: higher}
+            curve_reason: >-
+              No standard sets a good share for the schools of an area, and a
+              school's share follows its intake as well as its teaching, so the
+              ends of the ramp come from the region's own values (D25), on a
+              straight scale: each percentage point counts the same.
+            evidence_type: indirect
+            comparable_across_regions: false
+            method: >-
+              The percentage of pupils who reached the expected standard in
+              all of reading, writing and maths at the end of year 6 (key
+              stage 2), from the Department for Education's performance
+              tables, averaged over the open, state-funded, mainstream primary
+              schools within a 25-minute walk of the hex cell's centre. It is
+              the average for the schools a child living here would likely go
+              to, not a school's own result: only a third of London's primary
+              pupils went to the school nearest their home (January 2016).
+              Each school is weighted by its pupils in year 6, and by a weight
+              that falls to 37% with every 5 minutes of walk. With 5 minutes,
+              the average came closest to the results of the schools that each
+              small area's children did go to, by the London Schools Atlas (a
+              correlation of 0.85 over 4,600 areas, against 0.78 for the best
+              way without such a weight, all schools within 15 minutes alike). A school's
+              results are the three school years 2023/24 to 2025/26 together,
+              because one year group is small: a school's share moves by about
+              7 points from year to year, mostly by the chance of who is in
+              the year, and by about 4 over three years, where schools differ
+              by about 10. The share shows what pupils reached, not what the
+              school added. Among London's schools it is lower where more
+              pupils are disadvantaged (a correlation of -0.31) and higher
+              where pupils were already ahead at age 7 (0.56). The measure of
+              progress that allows for this exists for 2025/26 only, since the
+              tests at age 7 were cancelled in 2020 and 2021. Independent and
+              special schools, and infant schools, which end before year 6,
+              are not in it. A school that opened lately counts by the years
+              it has, and one with 5 or fewer pupils in the year has no
+              figure. A cell with no school with results within the walk has
+              no value. Near London's edge the value can rest on one or two
+              schools, and then follows them. Admission follows each school's
+              own criteria, such as distance or faith.
+            datasets: [dfe-ks2-performance, dfe-gias, gla-schools-atlas, openstreetmap]
+      - id: secondary-education
+        name: Secondary school
+        description: State secondary schools, for ages 11 to 16. How near one is, and how well its pupils do.
+        default_weight: 3
+        scales: [within-city]
+        children:
+          - id: secondary-schools
+            name: Walk to a secondary school
+            description: Walking minutes to the nearest state secondary school.
+            default_weight: 3
+            status: built
+            unit: minutes on foot
+            preference_type: fixed
+            curve: {shape: ramp, t0: 25, t1: 6}
+            curve_reason: *school-walk-reason
+            evidence_type: direct
+            comparable_across_regions: true
+            method: *school-walk-method
+            datasets: [dfe-gias, openstreetmap]
+          - id: school-league-tables
+            name: Secondary school results
+            description: >-
+              How well pupils do at GCSE in the secondary schools a child living here would
+              likely go to. It reflects who attends a school as well as its teaching.
+            default_weight: 3
+            status: built
+            unit: Attainment 8 points
+            preference_type: fixed
+            curve: {shape: region-ramp, better: higher}
+            curve_reason: >-
+              No standard sets a good average for the schools of an area, and a
+              school's score follows its intake as much as its teaching, so the ends
+              of the ramp come from the region's own values (D25), on a straight
+              scale: each Attainment 8 point counts the same.
+            evidence_type: indirect
+            comparable_across_regions: false
+            method: >-
+              The mean Attainment 8 score, from 0 to 90 points, of the open,
+              state-funded, mainstream secondary schools within 5 km, in a
+              straight line, of the hex cell's centre, for the school year
+              2024/25 (final figures), from the Department for Education's key
+              stage 4 performance tables. Attainment 8 is the points of a
+              pupil's eight best GCSE results. Each school is weighted by its
+              pupils, and by a weight that falls to 37% with every kilometre.
+              With 1 km, the mean came closest to the results of the schools
+              that each small area's children did go to in 2016, by the London
+              Schools Atlas (a correlation of 0.73 over 4,600 areas, against
+              0.65 for all schools within 3 km alike, which this measure used
+              before). It is a straight line because a pupil's route is by bus
+              or train as often as on foot. The score shows what pupils
+              reached, not what the school added, since Progress 8 is not
+              published for 2024/25: schools with better-prepared pupils score
+              higher whatever the teaching, and grammar schools, which select
+              by a test, lift the score of the areas around them. Children do
+              not always go to the nearest school. Near London's edge the
+              value can rest on very few schools: at Biggin Hill one has 96%
+              of the weight.
+            datasets: [dfe-ks4-performance, dfe-gias, gla-schools-atlas]
+      - id: inspection-levels
+        name: School inspection results
+        description: >-
+          How the schools a child living here would likely go to did at their latest Ofsted
+          inspection. Each school counts 0 if it is below the standard, 50 if it meets it and
+          100 if it is above it, and the value is their average.
         default_weight: 3
         scales: [within-city]
         status: built
-        unit: Attainment 8 points
+        unit: out of 100
         preference_type: fixed
         curve: {shape: region-ramp, better: higher}
         curve_reason: >-
-          No standard sets a good average for the schools of an area, and a
-          school's score follows its intake as much as its teaching, so the ends
-          of the ramp come from the region's own values (D25), on a straight
-          scale: each Attainment 8 point counts the same.
-        evidence_type: indirect
+          The levels are this project's own, so their scale has no standard to
+          take thresholds from, and the ends of the ramp come from the region's
+          own values (D25), on a straight scale. The share of schools that meet
+          the standard, which this measure used before, scored 80% of London's
+          cells at 90 or more out of 100, because nearly every school meets it.
+        evidence_type: direct
         comparable_across_regions: false
         method: >-
-          The mean Attainment 8 score, from 0 to 90 points, of the open,
-          state-funded, mainstream secondary schools within 3 km, in a straight
-          line, of the hex cell's centre, each weighted by the number of its
-          pupils, for the school year 2024/25 (final figures), from the
-          Department for Education's key stage 4 performance tables. Attainment
-          8 is the points of a pupil's eight best GCSE results. 3 km is about
-          how far a London secondary pupil travels, and it is a straight line
-          because a pupil's route is by bus or train as often as on foot; within
-          a 25-minute walk only a third of the cells had three schools. A cell
-          with fewer than three such schools with a score has no value. The
-          score shows what pupils reached, not what the school added, since
-          Progress 8 is not published for 2024/25: schools with better-prepared
-          pupils score higher whatever the teaching. Children do not always go
-          to the nearest school.
-        datasets: [dfe-ks4-performance, dfe-gias]
+          Each school's latest inspection counts 0 if it is below the
+          standard, 50 if it meets it and 100 if it is above it, from Ofsted's
+          monthly record of each state-funded school's latest inspections
+          (September 2026), matched to the register of schools by URN. The
+          value is the mean over the schools a child living here would likely
+          go to, with the same weights as the results: the primary schools
+          within a 25-minute walk and the secondary schools within 5 km. Each
+          phase counts for half, because a child goes through both. Ofsted has
+          changed its grades twice, so the level rests on what each kind of
+          inspection says. A report card (since 10 November 2025) is below the
+          standard if safeguarding standards are not met or any area needs
+          attention or urgent improvement, and above it if both curriculum and
+          teaching, and achievement, are graded strong or exceptional. An
+          earlier inspection with grades is below it if any of the four key
+          judgements is requires improvement or inadequate, and above it if
+          the quality of education is outstanding. The single overall grade is
+          not used, because Ofsted gave its last one in September 2024. Since
+          2019 Ofsted has also visited good and outstanding schools without
+          giving grades. Its handbooks say what each outcome means, and the
+          visit counts by the grade that it says a graded inspection would
+          find: above the standard if the school remains outstanding, might
+          now be judged outstanding or improved significantly; meeting it if
+          it remains good, or might no longer be outstanding; and below it if
+          it might no longer be good, or some aspects are not as strong. Such
+          an outcome is what inspectors expect, and does not change a school's
+          grade. The latest inspection counts, and a visit that finds that
+          standards were maintained leaves an earlier grade as it was. Where
+          the file has no earlier grade, that outcome counts as meeting the
+          standard, though a few of these schools may be outstanding. Ofsted
+          says that the grades of report cards do not compare directly with
+          earlier ones. The levels are this project's rule, but they agree
+          with test results: 56%, 68% and 79% of pupils reach the expected
+          standard at age 11 in London's schools below, meeting and above the
+          standard, and each kind of inspection shows the same steps. Report
+          cards put more schools below it (19%) than earlier grades did (4%),
+          so an area whose schools were inspected lately can score lower for
+          that reason. Near London's edge the value can rest on very few
+          schools: at Biggin Hill one secondary school has nearly all of its
+          phase's weight. Ofsted inspects schools in England only.
+        datasets: [ofsted-school-inspections, dfe-gias, gla-schools-atlas, openstreetmap]
       - {id: school-quality, name: "School quality", default_weight: 3, scales: [across-cities]}
       - {id: international-schools, name: "International schools", default_weight: 3, scales: [across-cities]}
       - {id: universities, name: "Universities", default_weight: 3, scales: [across-cities]}
@@ -2344,6 +2625,59 @@ factors:
           it; 19,163 schemes gained 205,650 homes in the window, about 41,000 a
           year, before the homes they replaced.
         datasets: [gla-planning-london-datahub]
+      - id: planned-homes
+        name: Homes still to be built nearby
+        description: The number of homes within 500 m that are being built or have permission and are not built yet, a sign of building work to come.
+        default_weight: 3
+        scales: [within-city]
+        status: built
+        unit: homes to come within 500 m
+        preference_type: user-direction
+        curve: {shape: region-ramp, better: lower, log: true, offset: 1}
+        curve_reason: >-
+          Whether more homes are welcome is the user's to say, so the user can
+          flip the direction. It starts with fewer as better, because years of
+          building work are the certain part and new shops or transport are not.
+          No standard says how much is a lot, so the ends of the ramp come from
+          the region's own counts (D25), on a log scale: a few large sites dwarf
+          the rest.
+        evidence_type: estimate
+        comparable_across_regions: false
+        method: >-
+          The homes still to be built on the sites within 500 m of the hex
+          cell's centre, in a straight line, that are being built or have
+          permission. A scheme is an application in the GLA's Planning London
+          Datahub for 10 or more homes or 1,000 m² or more of new floorspace,
+          decided since 2014 or received in the last three years. Schemes about
+          the same land are joined into one site: one names the other's
+          reference, or both draw mostly the same land, or they lie within 20 m,
+          or within 100 m with the same name or postcode and about as many homes.
+          A site's homes are those of its largest live permission, never the sum
+          of an outline and its parts. A kitchen or a lounge that the record
+          lists as a unit is no home. Rooms for students and in shared living
+          count as the London Plan counts them, 2.5 student rooms or 1.8 shared
+          rooms to a home: they are building work too, so leaving them out would
+          give 0 beside a tower of them. Where a record holds no number and its
+          description gives one, that one is taken. Finished homes are taken off
+          the permission that they belong to, not off a newer one beside them.
+          Energy certificates of new dwellings show which homes exist: each
+          counts for the nearest site whose edge lies within 60 m, if it is
+          newer than the permission, and is taken off. In 1,803 finished schemes
+          this finds 80% or more of the homes at 70% to 80% of the sites under a
+          hectare, against 4% to 10% at a point 500 m away. A site recorded as
+          completed, or with 80% of its homes certified, is finished and does
+          not count; nor does a permission past its last date with no start and
+          no certificates, or one older than 99 of 100 schemes of its size were
+          when they were finished. A scheme without a point takes the middle of
+          the land it draws, its postcode's, or that of its council's other
+          schemes of the same name; the few that have none are left out. A hex
+          cell has no value where its 500 m reach into a council that has
+          recorded no larger application in half a year, because a 0 there would
+          look like a fact, and a larger number may leave a site out. It is an
+          estimate: councils record starts and completions late, a builder may
+          pause, permission is not a promise to build, and a large estate is
+          counted at one point.
+        datasets: [gla-planning-london-datahub, epc-domestic, os-code-point-open]
       - {id: urban-growth, name: "Urban growth", default_weight: 3, scales: [across-cities]}
 
   - id: governance-and-rights

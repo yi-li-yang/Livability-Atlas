@@ -57,6 +57,14 @@ export const UNSCORED: Rgba = [128, 128, 128, 60];
 export const EXCLUDED: Rgba = [190, 190, 190, 255];
 
 /**
+ * How large the dot is, in metres, on a cell left out only for want of data to check a hard limit.
+ * The dot, and not a second grey, tells it from a cell that fails: grey means "not ranked" either
+ * way, every other colour tried came close to a score under some kind of colour blindness, and a
+ * mark reads by its shape. A cell is about 350 m across, so the dot is a third of it.
+ */
+export const UNCHECKED_DOT_METRES = 60;
+
+/**
  * A hex cell with few or no homes, such as a park, an airport or an industrial estate (D22): no
  * fill, so that the map shows what is there, and a thin outline in `FEW_HOMES_OUTLINE`.
  */

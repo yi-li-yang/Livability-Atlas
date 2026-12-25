@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
+import { OUT_OF_REACH } from "../../data/bundle";
 import type { Explanation, FactorLine } from "../../scoring/explain";
 import { describeLimit } from "../limits/limits";
 import { scoreToCss } from "../map/colour";
@@ -42,11 +43,22 @@ function Bar({ line, widest }: { line: FactorLine; widest: number }) {
   );
 }
 
+/** What a factor shows under its parts once it is open, by the factor's id. */
+type Inside = Readonly<Record<string, ReactNode>>;
+
 /**
  * One factor's row in the reasons. It draws no factor colour: beside a score bar, a factor's own
  * colour would read as a score (DESIGN.md, the One Scale Rule).
  */
-function Line({ line, widest }: { line: FactorLine; widest: number }) {
+function Line({
+  line,
+  widest,
+  inside,
+}: {
+  line: FactorLine;
+  widest: number;
+  inside?: Inside;
+}) {
   const opens = line.children.length > 0;
   const summary = (
     <div className="space-y-1">
@@ -99,9 +111,15 @@ function Line({ line, widest }: { line: FactorLine; widest: number }) {
         </summary>
         <ul className="mt-2 space-y-2 border-l border-rule pl-3">
           {line.children.map((child) => (
-            <Line key={child.id} line={child} widest={widestInside} />
+            <Line
+              key={child.id}
+              line={child}
+              widest={widestInside}
+              inside={inside}
+            />
           ))}
         </ul>
+        {inside?.[line.id]}
       </details>
     </li>
   );
@@ -116,6 +134,8 @@ export function WhyPanel({
   places = [],
   report,
   shortlist,
+  planned,
+  inside,
   phone = false,
   onClose,
 }: {
@@ -134,6 +154,13 @@ export function WhyPanel({
   report?: string;
   /** Whether this hex cell is on the shortlist, whether the shortlist is full, and the button. */
   shortlist?: { on: boolean; full: boolean; onToggle: () => void };
+  /** What is going to be built near this hex cell, where the bundle has the sites. */
+  planned?: ReactNode;
+  /**
+   * What is behind a factor's numbers here, such as the schools nearest to this hex cell. It shows
+   * only inside its own factor, so nobody who does not count that factor meets it.
+   */
+  inside?: Inside;
   /**
    * Whether to lay it out for a phone: a sheet from the bottom, across the width, which opens as a
    * short peek (the score, the rank, the strengths and weakness) so that the cell tapped stays in
@@ -221,6 +248,15 @@ export function WhyPanel({
               </span>
             )}
           </p>
+          {/* Beside the score, so that a phone's peek never shows one with no word that it is not ranked. */}
+          {explanation.leftOut && (
+            <p role="note" className="mt-2 bg-surface p-2 text-xs">
+              {explanation.leftOut === "failed"
+                ? "Left out of the ranking: this hex cell fails a hard limit."
+                : "Left out of the ranking: there is no data here to check one of your hard limits, so it may not meet it. A measure has no value where its source has nothing for a place, or too little to go on."}{" "}
+              Its score is shown for reference.
+            </p>
+          )}
           {/* The answer first, as in the quick look: what helps most, and what holds it back. */}
           {(explanation.strengths.length > 0 || explanation.weakness) && (
             <ul aria-label="In short" className="mt-1">
@@ -259,7 +295,7 @@ export function WhyPanel({
                   <li key={place.name} className="flex justify-between gap-2">
                     <span>{place.name}</span>
                     <span>
-                      {Number.isNaN(place.minutes) ? (
+                      {place.minutes === OUT_OF_REACH ? (
                         "No way within reach"
                       ) : (
                         <>
@@ -275,12 +311,6 @@ export function WhyPanel({
                 the Tube, with a walk or a bus to and from the station.
               </p>
             </section>
-          )}
-          {explanation.excluded && !explanation.fewHomes && (
-            <p role="note" className="mt-2 bg-surface p-2 text-xs">
-              Left out of the ranking: this hex cell fails a hard limit. Its
-              score is shown for reference.
-            </p>
           )}
           {explanation.limits.length > 0 && (
             <section aria-label="Your hard limits" className="mt-3">
@@ -324,9 +354,15 @@ export function WhyPanel({
           <ul className="mt-3 space-y-3">
             {!explanation.fewHomes &&
               explanation.factors.map((factor) => (
-                <Line key={factor.id} line={factor} widest={widest} />
+                <Line
+                  key={factor.id}
+                  line={factor}
+                  widest={widest}
+                  inside={inside}
+                />
               ))}
           </ul>
+          {planned}
           {report && (
             <p className="mt-3 text-xs text-muted">
               Does a number here look wrong?{" "}

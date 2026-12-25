@@ -9,8 +9,11 @@ family (`crime`, `energy`, `collisions`). It names a `FAMILY` at the top level o
 the order of `ctx.cells`, keyed by the indicator's id in `catalogue/factors.yaml`. A family that
 builds a user-choice indicator also gives `choices(ctx)`. `built_from` names, for an indicator
 whose dataset has no licence for commercial use (D07), the datasets it is built from, so that a
-commercial build leaves it out. `atlas build` runs every family it finds, after the indicators
-that `build.py` still builds itself, and it needs no change to `build.py` or any other family.
+commercial build leaves it out. A family that can name the things behind its numbers gives
+`listing(ctx)` too, such as the sites of the homes to come, or the schools near each cell, and
+`listing_from`, the datasets it is from. `atlas build` runs every family it finds, after the
+indicators that `build.py` still builds itself, and it needs no change to `build.py` or any other
+family.
 
 A family reads from `ctx` what it needs (the postcodes, the street network, the output areas) and
 fetches its own datasets, each cached in `data/raw/`. Its own tests call it with a small
@@ -35,6 +38,7 @@ from atlas.catalogue.models import Region
 from atlas.datasets.countries.gb import (
     bres,
     census_residents,
+    code_point,
     epc,
     ons_lsoa,
     ons_msoa,
@@ -45,6 +49,7 @@ from atlas.indicators import crime, reach
 from atlas.indicators import places as place_pool
 from atlas.indicators.station_matrix import STREET_FACTOR, WALK_METRES_A_MINUTE
 from atlas.publish.bundle import Choice, Travel
+from atlas.publish.listings import Listing
 from atlas.spatial import walking
 from atlas.spatial.grid import bounds_bng, cell_centres_bng, cells_at_bng, lonlat_box
 
@@ -52,8 +57,9 @@ from atlas.spatial.grid import bounds_bng, cell_centres_bng, cells_at_bng, lonla
 @dataclass
 class Context:
     """What a family may read: the region, its cells (in the order of the columns it returns), the
-    data folder, the postcodes of Code-Point Open, the walking network, and the travel estimate's
-    stations, cell-station links and station matrix (None for a region with no default places)."""
+    data folder, the postcodes of Code-Point Open, the walking network, the travel estimate's
+    stations, cell-station links and station matrix (None for a region with no default places), and
+    the ways into each station."""
 
     region_id: str
     region: Region
@@ -62,6 +68,7 @@ class Context:
     postcodes: pd.DataFrame
     network: walking.Network
     travel: Travel | None = None
+    ways: pd.DataFrame | None = None  # the ways into each station (`indicators.stations.ways_in`)
 
     @property
     def resolution(self) -> int:
@@ -74,21 +81,24 @@ class Context:
         east, north = self.postcodes["Easting"], self.postcodes["Northing"]
         return self.postcodes.loc[(east >= x0) & (east <= x1) & (north >= y0) & (north <= y1)]
 
+    def located(self, rows: pd.DataFrame) -> pd.DataFrame:
+        """The rows whose `postcode` is inside the region's reach, with the `cell` that holds the
+        postcode's centre."""
+        inside = self.postcodes_inside()
+        where = inside.reindex(pd.Index([code_point.normalise(p) for p in rows["postcode"]]))
+        easting = where["Easting"].to_numpy(dtype=float)
+        northing = where["Northing"].to_numpy(dtype=float)
+        known = ~np.isnan(easting)
+        located = rows.loc[known].reset_index(drop=True)
+        located["cell"] = cells_at_bng(easting[known], northing[known], self.resolution)
+        return located
+
     @cached_property
     def homes(self) -> pd.DataFrame:
         """The region's homes with an energy certificate, one row each (see `epc.read_stock`), with
         the `cell` that holds their postcode's centre."""
         inside = self.postcodes_inside()
-        homes = epc.stock(self.data_dir, self.region_id, set(inside.index))
-        where = inside.reindex(pd.Index(homes["postcode"]))
-        known = where["Easting"].notna().to_numpy()
-        homes = homes.loc[known].reset_index(drop=True)
-        homes["cell"] = cells_at_bng(
-            where["Easting"].to_numpy(dtype=float)[known],
-            where["Northing"].to_numpy(dtype=float)[known],
-            self.resolution,
-        )
-        return homes
+        return self.located(epc.stock(self.data_dir, self.region_id, set(inside.index)))
 
     @cached_property
     def residents(self) -> pd.Series:
@@ -196,6 +206,14 @@ class Family:
     choices: Callable[[Context], Mapping[str, list[Choice]]] | None = None
     built_from: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     regions: tuple[str, ...] | None = None  # the regions it is for; None means every region
+    # The named things near the cells that the family lists for the map or the reasons, and the
+    # datasets they are from, whose marking in the catalogue says whether a build may hold the list.
+    listing: Callable[[Context], Listing] | None = None
+    listing_from: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.listing is not None and not self.listing_from:
+            raise ValueError(f"family {self.name} has a listing but no `listing_from`")
 
 
 def discover(package: str = "atlas.families") -> list[Family]:
@@ -241,6 +259,26 @@ def run(
                 made_by[indicator] = family.name
                 choices[indicator] = options
     return columns, choices
+
+
+def listings(found: Sequence[Family], ctx: Context, allowed: set[str]) -> list[Listing]:
+    """The region's listings, from the families that make one, if all of the datasets that a listing
+    is from are among the `allowed` ones. A listing that credits a dataset which its family does not
+    name is an error, since nothing has checked that the build may hold it."""
+    kept: list[Listing] = []
+    for family in found:
+        here = family.regions is None or ctx.region_id in family.regions
+        if family.listing is None or not here or not set(family.listing_from) <= allowed:
+            continue
+        listing = family.listing(ctx)
+        unnamed = sorted(set(listing.datasets) - set(family.listing_from))
+        if unnamed:
+            raise ValueError(
+                f"the listing of family {family.name} is from {', '.join(unnamed)}, which its "
+                "`listing_from` does not name"
+            )
+        kept.append(listing)
+    return kept
 
 
 def built_from(found: Sequence[Family]) -> dict[str, tuple[str, ...]]:

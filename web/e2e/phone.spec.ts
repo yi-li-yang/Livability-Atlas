@@ -78,7 +78,7 @@ test("opening the sheet shows the factors and the sliders work, and closing keep
     .poll(async () =>
       Number(await tile(page, "transport").getAttribute("data-share")),
     )
-    .toBeCloseTo(5 / 14, 2);
+    .toBeCloseTo(5 / 17, 2);
 
   await page.getByRole("button", { name: "Open Transport" }).tap();
   await expect(tile(page, "getting-around")).toHaveCount(1);
@@ -269,4 +269,18 @@ test.describe("a phone held sideways", () => {
     if (!sheetBox) throw new Error("the reasons are not shown");
     expect(overlap(sheetBox, top)).toBe(false);
   });
+});
+
+test("the peek says when a place is not ranked for want of data to check a limit", async ({
+  page,
+}) => {
+  await page.goto("/#l=gp-walk:max:100");
+  await handle(page).tap();
+  const known = page.getByTestId("known-places");
+  await known.locator("summary").tap();
+  await known.getByRole("button", { name: "Soho" }).tap();
+  await expect(
+    reasons(page).getByRole("button", { name: "Show the reasons" }),
+  ).toBeVisible();
+  await expect(reasons(page)).toContainText("no data here to check");
 });

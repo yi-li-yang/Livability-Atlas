@@ -4,11 +4,13 @@ import { Map as MapLibreMap, setWorkerUrl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useEffect, useRef, useState } from "react";
+import { type PlannedSite, siteRadius } from "../planned/sites";
 import {
   EXCLUDED,
   FEW_HOMES_OUTLINE_MAX_PIXELS,
   FEW_HOMES_OUTLINE_METRES,
   type Rgba,
+  UNCHECKED_DOT_METRES,
 } from "./colour";
 import type { HexCell } from "./hexcells";
 import { type Inset, insetFor } from "./inset";
@@ -101,11 +103,13 @@ export function HexMap({
   cells,
   colours,
   outlines,
+  unchecked,
   opacity,
   selected,
   focus,
   places = [],
   marks = [],
+  sites = [],
   onHover,
   onSelect,
   scheme = "light",
@@ -117,6 +121,8 @@ export function HexMap({
   colours: Rgba[];
   /** The colour of each cell's outline, such as that of a cell with few or no homes. */
   outlines?: Rgba[];
+  /** The cells left out only because there is no data to check a hard limit, marked with a dot. */
+  unchecked: readonly number[];
   /** How much of a cell's colour shows over the basemap, from 0 to 1. */
   opacity: number;
   /** The index of the cell the user has clicked, outlined on the map. */
@@ -127,6 +133,8 @@ export function HexMap({
   places?: readonly { name: string; lat: number; lng: number }[];
   /** The top neighbourhoods' best cells, marked on the map with their places in the list. */
   marks?: readonly { cell: number; place: number }[];
+  /** The sites where something is going to be built, while the user has them on the map. */
+  sites?: readonly PlannedSite[];
   onHover: (hover: Hover | null) => void;
   /** Called with the cell that was clicked, or null for a click on no cell. */
   onSelect: (index: number | null) => void;
@@ -264,7 +272,7 @@ export function HexMap({
     if (!stack || !basemap || !deck) return;
     // The colours that follow the theme: a cell left out, and the marks drawn over the cells, in
     // the visual system's ink and ground so that they read in either theme.
-    const leftOut = basemapFor(scheme).excluded;
+    const { excluded: leftOut, uncheckedDot } = basemapFor(scheme);
     const ink = token("ink");
     const ground = token("ground");
     withStyleLoaded(basemap, () =>
@@ -292,6 +300,38 @@ export function HexMap({
             highlightColor: [255, 255, 255, 110],
             onHover: ({ index, x, y }) =>
               onHover(index >= 0 ? { index, x, y } : null),
+          }),
+          new ScatterplotLayer<number, InMap>({
+            id: "unchecked-dots",
+            beforeId: stack.cellsBefore,
+            data: unchecked,
+            getPosition: (index) => centreOf(cells[index].polygon),
+            getRadius: UNCHECKED_DOT_METRES,
+            radiusUnits: "meters",
+            getFillColor: uncheckedDot,
+            opacity,
+          }),
+          // What is going to be built, in ink and ground so that it reads on any score's colour: a
+          // full disc is being built, a ring has permission, and a thin circle waits for a decision.
+          new ScatterplotLayer<PlannedSite, InMap>({
+            id: "planned-sites",
+            beforeId: stack.labelsBefore,
+            data: sites,
+            getPosition: (site) => [site.lng, site.lat],
+            getRadius: siteRadius,
+            radiusUnits: "meters",
+            radiusMinPixels: 2.5,
+            radiusMaxPixels: 22,
+            getFillColor: (site) =>
+              site.stage === "building"
+                ? ink
+                : site.stage === "permission"
+                  ? ground
+                  : [0, 0, 0, 0],
+            getLineColor: (site) => (site.stage === "building" ? ground : ink),
+            lineWidthUnits: "pixels",
+            getLineWidth: (site) => (site.stage === "permission" ? 2 : 1),
+            stroked: true,
           }),
           new PolygonLayer<HexCell, InMap>({
             id: "selected-cell",
@@ -353,10 +393,12 @@ export function HexMap({
     cells,
     colours,
     outlines,
+    unchecked,
     opacity,
     selected,
     places,
     marks,
+    sites,
     onHover,
     scheme,
   ]);
@@ -366,6 +408,7 @@ export function HexMap({
       ref={container}
       data-testid="map"
       data-cells={cells.length}
+      data-sites={sites.length}
       className="h-full w-full"
     />
   );

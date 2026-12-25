@@ -3,10 +3,12 @@ import textwrap
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 from atlas import families
-from atlas.families import Context, Family, built_from, discover, run
+from atlas.families import Context, Family, built_from, discover, listings, run
 from atlas.publish.bundle import Choice
+from atlas.publish.listings import Schools
 
 
 def context(tmp_path: Path) -> Context:
@@ -85,6 +87,30 @@ def test_the_datasets_an_indicator_is_built_from_are_gathered(tmp_path):
     first = Family("first", lambda ctx: {}, built_from={"one": ("ds-a",)})
     second = Family("second", lambda ctx: {}, built_from={"two": ("ds-b", "ds-c")})
     assert built_from([first, second]) == {"one": ("ds-a",), "two": ("ds-b", "ds-c")}
+
+
+def listed(name: str, *, says: tuple[str, ...], credits: tuple[str, ...]) -> Family:
+    """A family whose listing says it is from `says`, and credits `credits`."""
+    return Family(
+        name, lambda ctx: {}, listing=lambda ctx: Schools([], [], {}, credits), listing_from=says
+    )
+
+
+def test_a_listing_is_kept_only_where_a_build_may_hold_all_of_its_datasets(tmp_path):
+    family = listed("schools", says=("open", "closed"), credits=("open", "closed"))
+    assert listings([family], context(tmp_path), {"open"}) == []
+    assert len(listings([family], context(tmp_path), {"open", "closed"})) == 1
+
+
+def test_a_listing_that_does_not_say_what_it_is_from_is_refused():
+    with pytest.raises(ValueError, match="secret.*listing_from"):
+        listed("secret", says=(), credits=("closed",))
+
+
+def test_a_listing_from_a_dataset_that_its_family_does_not_name_is_refused(tmp_path):
+    family = listed("secret", says=("open",), credits=("open", "closed"))
+    with pytest.raises(ValueError, match="secret.*closed"):
+        listings([family], context(tmp_path), {"open"})
 
 
 def test_the_package_has_a_docstring_that_says_how_to_add_a_family():

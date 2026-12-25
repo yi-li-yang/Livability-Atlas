@@ -87,6 +87,7 @@ datasets:
       rights 2016 and Geomni UK Map data © and database rights [2019].
     tells:
       - The platforms of 509 stations of the Tube, DLR, Overground, Elizabeth line, trams and the National Rail stations TfL serves, and the step-free paths (level ways, ramps, lifts) from the street to each
+      - Where the step-free doors are, for about three quarters of the step-free stations
       - The step and gap between each platform and the train
       - Not the stations served by National Rail alone
   - id: tfl-unified-api
@@ -150,6 +151,7 @@ datasets:
     attribution: Contains public sector information licensed under the Open Government Licence v3.0.
     tells:
       - The location and type of every public transport stop and station, for bus, coach, rail, metro, Underground, tram, ferry and air
+      - The entrances of rail, metro and Underground stations, though not all of them
 
   - id: openstreetmap
     name: OpenStreetMap
@@ -168,6 +170,7 @@ datasets:
     attribution: © OpenStreetMap contributors, available under the Open Database License.
     tells:
       - Streets and paths, for walking routes and times
+      - Parks, nature reserves, commons and golf courses, and which are private or charge a fee
       - Stations, stops, and the routes of rail, Tube, tram and bus lines
 
   - id: defra-road-noise
@@ -251,6 +254,50 @@ datasets:
     attribution: Contains OS data © Crown copyright and database right 2026.
     tells:
       - Green spaces likely to be open to the public, such as parks, playing fields and sports facilities, with the points where people can get in
+
+  - id: crow-section-15-land
+    name: Commons with older rights of access (CRoW Act 2000, Section 15)
+    publisher: Natural England
+    url: https://naturalengland-defra.opendata.arcgis.com/datasets/c48778d5b5fb4172b53dad2a2438ba94
+    tier: country
+    area: England
+    resolution: one outline for each area of land
+    date: "2024"
+    licence: OGL-UK-3.0
+    licence_checked: 2026-12-23
+    commercial_use: true
+    licence_note: >-
+      The dataset's record names the Open Government Licence and links to
+      version 3.0, and says that there are no public access constraints.
+    attribution: >-
+      © Natural England copyright. Contains Ordnance Survey data © Crown
+      copyright and database right 2024.
+    tells:
+      - The outline of land where a law older than the Countryside and Rights of Way Act 2000 lets the public walk, such as Epping Forest and Hayes Common
+
+  - id: woods-for-all
+    name: Woods for All
+    publisher: Forestry Commission
+    url: https://www.arcgis.com/home/item.html?id=cdcfc9ba854141ecbfaa6c51d91e7051
+    tier: country
+    area: England
+    resolution: one outline for each part of a wood
+    date: "2025-10"
+    licence: OGL-UK-3.0
+    licence_checked: 2026-12-24
+    commercial_use: true
+    licence_note: >-
+      The dataset's record names the Open Government Licence, with no version
+      (3.0 is the current one), and says that there are no public access
+      constraints. The Commission built it from other
+      bodies' records, among them the Woodland Trust and the National Trust, and
+      publishes the result under this licence.
+    attribution: >-
+      Contains, or is based on, information supplied by the Forestry Commission.
+      © Crown copyright and database right 2025 Ordnance Survey AC0000814847.
+    tells:
+      - Which woods, or parts of woods, the public may walk in, by right or because the owner allows it
+      - It is not checked on the ground, and the Commission says that it leaves out many woods that are open
 
   - id: os-code-point-open
     name: OS Code-Point Open
@@ -402,7 +449,17 @@ datasets:
       The release page states that all content is available under the Open
       Government Licence v3.0. The ONS warns that the sample is purposive,
       leaves out Housing Benefit claimants, and should not be compared across
-      areas or periods.
+      areas or periods. The workbook adds that the figures are not comparable
+      with the ONS's official statistics on private rents, because the sample
+      and the method differ, though both use the rents that Rent Officers
+      collect. The renting cost does both to a degree: it takes each district's
+      ratio to its own borough within this sample, and applies it to the
+      official average of the borough. It places the City of London, which has
+      no official average, by its ratio to the other boroughs in this sample.
+      No figure in pounds from this sample is used. The use holds because the
+      sample's boroughs agree with the official figures for the same size of
+      home (correlation 0.98 to 0.99), and because the result predicts rents it
+      has not seen better than the borough's average does (spike S3).
     attribution: "Source: Office for National Statistics, licensed under the Open Government Licence v3.0."
     tells:
       - The count, mean, quartiles and median of private rents in about 250 London postcode districts, for rooms, studios and one to four bedrooms
@@ -462,6 +519,22 @@ datasets:
     attribution: Contains public sector information licensed under the Open Government Licence v3.0.
     tells:
       - The average Band D council tax of each billing authority, including precepts
+
+  - id: voa-dwellings
+    name: "Council Tax: stock of properties, by property type and LSOA (table CTSOP3.1)"
+    publisher: Valuation Office (HM Revenue and Customs)
+    url: https://www.gov.uk/government/statistics/council-tax-stock-of-properties-2026
+    tier: country
+    area: England and Wales
+    resolution: 2021 LSOAs, about 700 homes each, rounded to 10 homes
+    date: 31 March 2026, published each September
+    next_edition: 2027-10-01
+    licence: OGL-UK-3.0
+    licence_checked: 2026-12-23
+    commercial_use: true
+    attribution: Contains public sector information licensed under the Open Government Licence v3.0.
+    tells:
+      - The number of homes of each type (bungalow, flat or maisonette, terraced, semi-detached, detached) and number of bedrooms, by council tax band
 
   - id: ea-flood-risk-rivers-sea
     name: Risk of Flooding from Rivers and Sea (Environment Agency)
@@ -576,7 +649,7 @@ datasets:
   - id: ons-output-area-boundaries
     name: Output Areas (December 2021) Boundaries EW BGC (V2) and Rural Urban Classification
     publisher: Office for National Statistics (ONS)
-    url: https://www.data.gov.uk/dataset/4d4e021d-fe98-4a0e-88e2-3ead84538537/output-areas-december-2021-boundaries-ew-bgc-v21
+    url: https://www.data.gov.uk/dataset/c1975434-01b2-4c68-bd7e-c1300b7221d4/output-areas-december-2021-boundaries-ew-bgc-v2-and-rural-urban-classification
     tier: country
     area: England and Wales
     resolution: census output areas, generalised to 20 m
@@ -637,6 +710,30 @@ datasets:
       - Every planning application in London since 2004 or so, its decision, and when it started and was completed
       - Each home a scheme gains or loses, its tenure, size and completion date
       - Floorspace and open space gained and lost
+  - id: gla-planning-schemes
+    name: Planning London Datahub, scheme by scheme
+    publisher: Greater London Authority (GLA)
+    url: https://www.london.gov.uk/what-we-do/planning/digital-planning-0/planning-london-datahub
+    tier: city
+    area: Greater London
+    resolution: planning applications of 10 or more homes or 1,000 m² of floorspace, placed at the middle of each site
+    date: updated daily; decided since 2014, or received in the last three years
+    licence: unknown
+    licence_checked: 2026-12-23
+    commercial_use: false
+    public: false
+    licence_note: >-
+      The same source as gla-planning-london-datahub, marked on its own because
+      a list of single schemes is a larger step than a total for each hex cell.
+      The search is documented for the public, but no page names a licence, and
+      data.gov.uk says "Not set". So the list stays out of the public build
+      until the GLA confirms that it may be republished, or the owner decides;
+      then `public: true` here turns it on. No description, applicant or
+      polygon is kept in a bundle.
+    attribution: Greater London Authority, Planning London Datahub.
+    tells:
+      - Each larger scheme that is being built, has permission or waits for a decision, its place, homes, floorspace and storeys
+      - The council's reference of each, to look it up
   - id: gla-borough-elections-2022
     name: London Borough Council Elections, 5 May 2022
     publisher: Greater London Authority (GLA)
@@ -818,7 +915,7 @@ datasets:
     resolution: points, one for each school
     date: updated daily
     licence: OGL-UK-3.0
-    licence_checked: 2026-10-25
+    licence_checked: 2026-12-24
     commercial_use: true
     attribution: Contains public sector information licensed under the Open Government Licence v3.0.
     tells:
@@ -842,6 +939,27 @@ datasets:
     tells:
       - The date and outcome of each state-funded school's latest inspection, under the framework in force at the time
 
+  - id: dfe-ks2-performance
+    name: Key stage 2 attainment, school level (Department for Education)
+    publisher: Department for Education
+    url: https://explore-education-statistics.service.gov.uk/find-statistics/key-stage-2-attainment
+    tier: country
+    area: England
+    resolution: one row for each school, year, subject and group of pupils
+    date: school years 2023/24 to 2025/26 (2025/26 revised)
+    licence: OGL-UK-3.0
+    licence_checked: 2026-12-24
+    commercial_use: true
+    licence_note: >-
+      Published on GOV.UK through the Department for Education's statistics
+      service, whose pages say that all content is available under the Open
+      Government Licence v3.0, except where otherwise stated. No other terms
+      are stated for these files.
+    attribution: Contains public sector information licensed under the Open Government Licence v3.0.
+    tells:
+      - The share of each primary school's year 6 pupils who reached the expected standard in reading, writing and maths, and how many pupils there were
+      - Scaled scores, the higher standard, and for 2025/26 the progress made since age 7
+
   - id: dfe-ks4-performance
     name: Key stage 4 performance, school level (Department for Education)
     publisher: Department for Education
@@ -851,7 +969,7 @@ datasets:
     resolution: one row for each school, year and group of pupils
     date: school years 2023/24 to 2025/26 (2024/25 final)
     licence: OGL-UK-3.0
-    licence_checked: 2026-11-22
+    licence_checked: 2026-12-24
     commercial_use: true
     licence_note: >-
       Published on GOV.UK through the Department for Education's statistics
@@ -1332,3 +1450,22 @@ datasets:
       London build does not need them.
     tells:
       - The coordinates of every postcode, which turn the postcodes in NHS England's registers into places
+
+  - id: gla-schools-atlas
+    name: London Schools Atlas, pupils from each area to each school (GLA)
+    publisher: Greater London Authority
+    url: https://data.london.gov.uk/dataset/london-schools-atlas-29j4y
+    tier: city
+    area: London, and the areas around it that send pupils to its schools
+    resolution: one row for each 2011 LSOA and school with 3 or more pupils
+    date: January 2016
+    licence: OGL-UK-2.0
+    licence_checked: 2026-12-23
+    commercial_use: true
+    licence_note: >-
+      The counts come from the Department for Education's National Pupil
+      Database and were cleared for publication by the Department. A build does
+      not read them: they set how fast a school's weight falls with distance.
+    attribution: Contains public sector information licensed under the Open Government Licence v2.0. London Schools Atlas, Greater London Authority.
+    tells:
+      - Which state schools the children of each small area went to, so how far a school's pupils come from

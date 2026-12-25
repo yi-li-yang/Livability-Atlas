@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vitest";
 import type { ManifestIndicator } from "../../generated/manifest.schema";
-import { describeCurve, evidenceTypeText, formatValue } from "./evidence";
+import {
+  describeCurve,
+  evidenceTypeText,
+  formatMeasured,
+  formatValue,
+} from "./evidence";
 
 describe("formatValue", () => {
+  it("tells a place that cannot be reached from one with no data", () => {
+    expect(formatValue(Number.POSITIVE_INFINITY, "minutes")).toBe(
+      "No way within reach",
+    );
+    expect(formatValue(null, "minutes")).toBe("No data here");
+  });
+
   it("puts a number before its unit and keeps a few significant figures", () => {
     expect(formatValue(7.4999, "minutes on foot")).toBe("7.5 minutes on foot");
     expect(formatValue(12.34, "minutes on foot")).toBe("12.3 minutes on foot");
@@ -33,6 +45,55 @@ describe("formatValue", () => {
   it("writes a year as a year, without a thousands comma", () => {
     expect(formatValue(1914, "year built")).toBe("1914 year built");
   });
+});
+
+describe("formatMeasured", () => {
+  const estimate = (unit: string) =>
+    ({ unit, evidence_type: "estimate" }) as ManifestIndicator;
+
+  it("says that an estimate is about right, and drops the figures it cannot hold", () => {
+    expect(formatMeasured(1551.2, estimate("£ a month"))).toBe(
+      "about £1,550 a month",
+    );
+    expect(formatMeasured(3278, estimate("£ a month"))).toBe(
+      "about £3,300 a month",
+    );
+    expect(formatMeasured(147361, estimate("jobs"))).toBe("about 145,000 jobs");
+    expect(formatMeasured(59.11, estimate("minutes"))).toBe("about 59 minutes");
+    expect(formatMeasured(53.56, estimate("dB (daytime)"))).toBe(
+      "about 53.5 dB (daytime)",
+    );
+    expect(formatMeasured(99.9, estimate("% of premises"))).toBe(
+      "about 100% of premises",
+    );
+  });
+
+  it("rounds years to a whole year, not to a half century", () => {
+    expect(formatMeasured(1939.5, estimate("year built"))).toBe(
+      "about 1940 year built",
+    );
+    expect(formatMeasured(73.85, estimate("years"))).toBe("about 74 years");
+  });
+
+  it("leaves none, and a place without a value, as they are", () => {
+    expect(formatMeasured(0, estimate("% of the area"))).toBe("0% of the area");
+    expect(formatMeasured(null, estimate("minutes"))).toBe("No data here");
+    // Not "about NaN": the hard limits read an unreachable place as an infinite time.
+    expect(formatMeasured(Infinity, estimate("minutes"))).not.toMatch(
+      /about|NaN/,
+    );
+  });
+
+  it.each(["direct", "indirect", "perception", "ranking"] as const)(
+    "gives every figure of a %s value",
+    (type) => {
+      const indicator = { unit: "£ a year", evidence_type: type };
+      expect(formatMeasured(2207.55, indicator)).toBe("£2,208 a year");
+      expect(formatMeasured("6b", { ...indicator, unit: "PTAL band" })).toBe(
+        "PTAL band 6b",
+      );
+    },
+  );
 });
 
 describe("describeCurve", () => {

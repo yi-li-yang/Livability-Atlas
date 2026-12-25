@@ -131,6 +131,7 @@ The living list of project decisions. Each entry holds the current choice and wh
   - 2026-10-24: the rising or falling curve is named a ramp, the name the factor catalogue uses for it.
   - 2026-10-28: accepted as version 1, in step 0.5. The percentile curve, lookups with an unlisted category, hard limits and the meaning of missing data are defined exactly, and 15 golden test cases are committed with a Python reference scorer that reproduces them. The spikes' findings joined the spatial framework: walks along streets, residents shared by area, rates pooled with a floor, and noise averaged at addresses.
   - 2026-11-23: the percentile curve is removed, because a rank hides the amount (D25). A ramp may be on a log scale, and a region ramp takes its thresholds from the region's own values. The golden case `percentile` gives way to `ramp-log`.
+  - 2026-12-24: a hard limit ranks only places known to meet it. A hex cell with no data to check a limit is not ranked, and the app names it "No data to check"; before, it stayed in and could come first. A place that cannot be reached by public transport fails a travel limit ([spec](specs/2026-12-23-unchecked-limits.md)). Proposed; it takes effect when the owner merges it.
 
 ## D07 Dataset licences
 
@@ -157,6 +158,8 @@ The living list of project decisions. Each entry holds the current choice and wh
   - 2026-10-28: the owner decided that the project is non-commercial for now. The rule that a public build used only commercially licensed datasets became the marking `commercial_use` (renamed from `public_build`), and the build uses every dataset. Specs and logs written before this date say "public builds" for what is now "commercial builds".
   - 2026-11-29: the owner chose to leave NO₂ and PM2.5 out of the public build while the LAEI's and Defra's licences are unconfirmed, which closes Phase 1. The marking `public: false` (default true) does it for any dataset, `atlas build --local-only` keeps such indicators for a build on the owner's computer, and `atlas qa --publish` refuses a bundle that holds one.
   - 2026-12-03: GEOLYTIX's Open Data License (version 6, September 2021) joined the allowed list, for Retail Points, which checks the rule that tells a supermarket from a convenience shop. The licence in the download takes the Open Government Licence's terms: copy, publish, adapt and use commercially, with attribution. GEOLYTIX's blog calls the data open with no licensing requirements, and the download's README says CC0. I added it on my own judgement, within the owner's delegation.
+  - 2026-12-24: the list of planned sites is a dataset of its own (`gla-planning-schemes`, `public: false`), apart from the total for each hex cell. No licence is stated for the GLA's planning records, so a public build holds the total and never the list ([spec](specs/2026-12-23-planned-sites.md)).
+  - 2026-12-24: named things behind a number are listings, in files of their own. A listing names every dataset it is from, and a public build leaves it out unless it may hold all of them. Schools are listed in order of the walk, never of the result ([spec](specs/2026-12-24-nearest-schools.md)).
 
 ## D08 Sensitive data and privacy
 
@@ -203,6 +206,7 @@ The living list of project decisions. Each entry holds the current choice and wh
   - 2026-11-22: the error checked on 300 journeys at 08:30, 12:30 and 18:00: a median 11 minutes too long, within 20% in 70%, from the buses left out ([S4](spikes/S4-routing.md)).
   - 2026-11-24: [spike S9](spikes/S9-buses.md): a walk-and-bus leg at both ends, from TfL's bus routes and timetables without a key, cuts the error on the same journeys to a median 5.5 minutes too long, within 20% in 85%. To be built next, for the default places and a user's places.
   - 2026-11-24: built (bundle `446823cd3071`): the way to and from the stations is a walk or a bus, for the default places and a user's places; a stop's way to a station must ride a bus. The travel check on the new bundle gives S9's numbers: +5.5 minutes at 08:30, within 20% in 85%. 95.0% of cells have a travel time, against 92.2%, and no cell's time grew.
+  - 2026-12-24: a walk to a station ends at its nearest entrance, not at its middle. The door of an interchange belongs to the nearest of its stations ([spec](specs/2026-12-23-station-entrances.md)).
 
 ## D11 Documentation
 
@@ -254,6 +258,7 @@ The living list of project decisions. Each entry holds the current choice and wh
   - 2026-10-28: accepted. The 18 top-level factors' weights are set by how many of the five sources weigh each one, with the mapping and the build order in the [spec](specs/2026-10-28-default-weights.md). Matching a source's own category to one of ours took judgement, which the spec flags; sub-factor weights stay at the engineering default of 3 until their own evidence arrives.
   - 2026-10-30: the owner chose equal defaults: every top-level factor starts at 3, the middle of the 0 to 5 scale, except the two supporting factors (published rankings, resident wellbeing, not built), which stay at 1. The evidence-based weights are kept in the [spec](specs/2026-10-28-default-weights.md) as the reasoning that was set aside. Community composition also starts at 3, so that diversity counts; Your community, a choice, stays at 0 until the user picks a group (D08, D18). Why the owner chose it: the earlier defaults put inner and east London on top, because five of the ten factors measure access and Housing and cost marks the dear boroughs down, and an equal start makes no claim about what matters.
   - 2026-11-23: the owner chose to start with only a few important factors counted, "for example rent, tube, safety", with no question to the user, after asking whether adding factors one by one beats starting with all and removing some. The equal default weights stay as the weight a factor takes when counted. Profiles and links from before keep counting everything.
+  - 2026-12-24: green space on foot now reads two walks, to any green space and to a large park, whose ramp ends at 35 minutes ([spec](specs/2026-12-23-park-size.md)). Equal weights are not equal influence: groceries makes 41% of the starting score's variance and safety 1%. Rent at 4 and safety at 5 would even them out. For the owner to decide ([evidence](specs/2026-12-24-balance-of-the-start.md)).
 
 ## D15 LLM use
 
@@ -458,8 +463,8 @@ The living list of project decisions. Each entry holds the current choice and wh
 
 ## D27 Maintenance mode
 
-- **Status:** accepted
-- **Choice:** Livability Atlas is a London map, kept running by automation. No new features, factors or regions are planned, except small changes that answer the feedback of people who use it, each with the owner's go-ahead. What stays:
+- **Status:** accepted, in part: new work on London started again on 2026-12-23 (see the history). The automation below stays as it is.
+- **Choice:** Livability Atlas is a London map, kept running by automation. New work is for London only, serves the choice of a home, and reaches the owner as pull requests that the owner merges. No other region is planned. What the automation does:
   - CI on every pull request, and a ruleset on `main` that requires its `check` job.
   - Dependabot once a quarter for npm, uv and GitHub Actions. Its pull requests merge themselves when CI passes, majors included.
   - A data refresh once a quarter on GitHub Actions. It rebuilds the bundle from fresh downloads, compares it with the live bundle, and publishes it only if no check failed. A failed run e-mails the owner, keeps one open issue, and publishes nothing.
@@ -473,10 +478,11 @@ The living list of project decisions. Each entry holds the current choice and wh
   - No data refresh: the map would age, and the rent, crime and sale figures would go out of date within a year.
   - Merging only minor dependency updates by themselves: safer, but every major one would wait for a person, and in maintenance mode none may come.
 - **What it costs:** A bad major update that CI does not catch can reach the live site within a month. The releases pinned in their modules (for example Overture, ONS rents and the GP Patient Survey) still need a person or an agent to move them. The refresh needs the owner's `EPC_TOKEN`, which can expire.
-- **Revisit when:** the owner wants new work. Reverse this decision and move items from the backlog into "Next".
+- **Revisit when:** the owner wants new work to stop again.
 - **History:**
   - 2026-11-29: accepted, with the owner's choices: London only, NO₂ and PM2.5 out of the public build, the refresh on GitHub Actions once a quarter, and every dependency update merged on green CI.
   - 2026-12-03: colleagues of the owner tried the app, and two pieces of feedback came back: the first screen does not say where to start, and Groceries scored high near one Tesco Express. The owner asked for both to be fixed, so maintenance mode now allows small changes that answer feedback, each with their go-ahead: a short guide on the first visit ([spec](specs/2026-12-03-first-visit-guide.md)) and Groceries by choice and a supermarket ([spec](specs/2026-12-03-grocery-choice.md)).
+  - 2026-12-23: the owner asked for new work again, for as long as it is worth doing: what would change the choice of a home most, starting with a trial of the planning applications of every borough. The entry keeps its number and its name because the automation it chose still runs; only "no new features or factors" is reversed.
 
 ## D28 Defra's noise maps are kept as a release asset
 

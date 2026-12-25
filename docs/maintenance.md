@@ -1,6 +1,6 @@
 # Maintenance
 
-Livability Atlas is in maintenance mode (D27): no new features, factors or regions. GitHub Actions keep the London map running and its data current. This page says what runs, what each failure means, and what to do. People and agents both use it.
+New work on London started again on 2026-12-23 (D27), and the automation runs beside it. GitHub Actions keep the London map running and its data current. This page says what runs, what each failure means, and what to do. People and agents both use it.
 
 ## What runs, and when
 
@@ -52,12 +52,14 @@ Most sources give their newest data at the same address, so a refresh picks it u
 | Module | Pinned to | Next release |
 | --- | --- | --- |
 | `countries/gb/ons_rents.py` | `RELEASE = "21october2026"` | ONS price index of private rents, monthly |
+| `cities/london/ons_london_rents.py` | `RELEASE` and the file's name in `fetch` (April 2025 to March 2026) | ONS private rental market in London, published as ad hoc releases, each at its own address; the workbook promised the next for July 2026, but the ONS's search, newest first, had none on 2026-12-24 |
 | `world/overture.py` | `RELEASE = "2026-10-21.0"` | Overture Maps, monthly |
 | `countries/gb/ons_hsle.py` | `RELEASE = "2019to2023"` | ONS health state life expectancy, yearly |
 | `countries/gb/bres.py` | `YEAR = 2024` | BRES jobs, yearly (autumn) |
 | `countries/gb/dft_stats19.py` | `YEARS = (2022, 2023, 2024)` | Road collisions, yearly (autumn) |
 | `countries/gb/hm_land_registry.py` | `YEARS = [2024, 2025, 2026]` | Add each new year in January |
 | `countries/gb/gpps.py` | the 2026 survey's file | GP Patient Survey, yearly (summer) |
+| `countries/gb/voa_dwellings.py` | the table for March 2026 | Valuation Office's Council Tax: stock of properties, yearly (September) |
 | `countries/gb/census_*.py` | Census 2021 | The next census, 2031 |
 | `countries/gb/defra_noise.py` and the release `noise-london-r4` | Round 4 (2022), kept as a release asset (D28) | Defra's strategic noise maps, Round 5 |
 | `countries/gb/ofcom.py` and the release `ofcom-connected-nations-2026` | Connected Nations 2026, kept as a release asset (D29) | Ofcom's Connected Nations, yearly (winter) |
@@ -80,6 +82,8 @@ The first run, on v49 (September 2026), found 86.3% and was right for 95.2%. It 
 
 The LAEI and Defra's background maps are marked `public: false`, so the public build leaves out NO₂ and PM2.5 (D07). When the GLA Air Quality Team and Defra confirm an open licence, set `public: true` with the licence and its check date, run `just data london`, and let the next refresh publish it. A local build with them is `atlas build london --local-only`, which is never published.
 
-## Leaving maintenance mode
+## The list of planned sites
 
-Reverse D27 in `docs/decisions.md`, then move work from the backlog into "Next" in `docs/progress.md`. The task loop in `CLAUDE.md` applies again.
+`gla-planning-schemes` is marked `public: false`, so the public build leaves out the file of the planned sites, and the live app shows neither the switch "What is going to be built" nor the list in the reasons. The total for each hex cell, `planned-homes`, is public. When the GLA confirms that the schemes may be republished, or the owner decides, set `public: true` in `catalogue/datasets.yaml` with the licence and its check date, and let the next refresh publish it. Until then `atlas build london --local-only` holds them.
+
+A council whose newest larger application is over half a year older than the records is treated as out of date: its hex cells, and those within 500 m of its boundary, have no `planned-homes`, and the app says when its records end. This follows the dates in the data, so nothing needs a change here when a council catches up. In December 2026 it was Bromley, whose last one is of July 2025.

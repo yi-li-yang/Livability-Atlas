@@ -162,7 +162,7 @@ def test_an_unknown_licence_is_a_warning_and_not_a_failure(tmp_path):
 
 def test_a_sound_bundle_passes_every_check_of_the_values(tmp_path):
     results = value_checks(read_cells(write_sample(tmp_path)))
-    assert len(results) == 6
+    assert len(results) == 7
     assert {r.status for r in results} == {"pass"}, [r for r in results if r.status != "pass"]
 
 
@@ -285,3 +285,30 @@ def test_a_choice_options_columns_are_checked_by_their_indicators_unit(tmp_path)
     folder = spoil(write_sample(tmp_path), table=replace_column("faith__hindu", values))
     result = one(value_checks(read_cells(folder)), "range")
     assert result.status == "fail" and "faith__hindu" in result.detail
+
+
+# --- the essentials ---
+
+
+def test_an_essential_that_a_whole_neighbourhood_lacks_fails(tmp_path):
+    # The first four cells are Soho's and have homes. Skipping the walk to a station there would
+    # leave Soho ranked on what is left, as the City of London was without a rent.
+    edit = replace_column("station_proximity", [None] * 4 + [12.0, 15.0, 30.0])
+    folder = spoil(write_sample(tmp_path), table=edit)
+    result = one(value_checks(read_cells(folder)), "essential")
+    assert result.status == "fail"
+    assert "station_proximity" in result.detail and "Soho" in result.detail
+
+
+def test_an_essential_that_a_few_cells_lack_passes_and_is_counted(tmp_path):
+    edit = replace_column("station_proximity", [None, 3.5, 5.0, 8.0, 12.0, None, None])
+    folder = spoil(write_sample(tmp_path), table=edit)
+    result = one(value_checks(read_cells(folder)), "essential")
+    # The last two cells have no homes to speak of, so they do not count.
+    assert result.status == "pass" and "station_proximity (1)" in result.detail
+
+
+def test_a_factor_that_does_not_count_at_the_start_may_lack_a_neighbourhood(tmp_path):
+    edit = replace_column("gigabit_broadband", [None] * 4 + [90.0, 80.0, 60.0])
+    folder = spoil(write_sample(tmp_path), table=edit)
+    assert one(value_checks(read_cells(folder)), "essential").status == "pass"

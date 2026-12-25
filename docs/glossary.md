@@ -20,6 +20,8 @@ When you add a term, put it in the part where it is used. A contributor term tha
 | Neighbourhood | A named area of about 8,000 residents, used for names on the map and in the ranked list | About 1,000 in London |
 | Shortlist | Up to four hex cells the user is weighing up, added with "Add to shortlist" in the reasons, and compared side by side under "Your shortlist": the livability score, the rank and each counted factor's score. It stays in this browser and never goes in the link | Your shortlist (2): Soho and Peckham |
 | Places you may know | A list under "Top neighbourhoods" of places most people have heard of, each with the score of the hex cell at its centre and its rank, by the user's own settings, so a newcomer can check the map against places they know. The places are in the region file (`known_places`) | Brixton: 64, #3,210 |
+| Homes still to be built nearby | The homes within 500 m that are being built, or have permission and are not built yet. A permission is not a promise: some of them are never built | 340 of a site's 900 homes |
+| What is going to be built | A switch in the legend, and a list in a hex cell's reasons: the larger sites where something is being built (a full mark), has permission (a ring) or waits for a decision (a thin circle). It shows only where the data bundle holds the list of sites | A site of 900 homes, 200 m away |
 | Region | The whole area one map covers | Greater London |
 | Colour strength | How solid the colours are over the map, from none (only the map) to full; the slider in the legend | 80% at first |
 | Rank in London | A way to colour the map: each colour is a fifth of the region's hex cells, from its lowest scores (the bottom fifth) to its highest (the top fifth). The legend's other choice, Score, colours by the score out of 100 | A cell in the top fifth scores higher than 80% of London's |
@@ -32,11 +34,17 @@ When you add a term, put it in the part where it is used. A contributor term tha
 | Surface water flooding | Flooding when heavy rain cannot drain away, as opposed to flooding from rivers or the sea | A street that floods in a summer storm |
 | Food hygiene rating | The rating from 0 to 5 that a council gives a food business for hygiene, from 0 (urgent improvement necessary) to 5 (very good) | A café rated 5 |
 | Gigabit broadband | Broadband that can reach a gigabit, 1,000 megabits, per second, over full fibre or cable | 90% of homes can get gigabit broadband |
-| Ofsted | The body that inspects schools in England and publishes each inspection's results | A school's latest Ofsted inspection |
+| Ofsted | The body that inspects schools in England and publishes each inspection's results. The app puts a school's latest inspection below the standard, at it or above it, whichever of Ofsted's grades it used | A school's latest Ofsted inspection |
+| Expected standard (age 11) | What pupils should know at the end of primary school, set by the Department for Education and tested in year 6 in reading, writing and maths (key stage 2). In 2026, 63% of England's pupils reached it in all three, and 71% of London's | 78% of pupils reach the expected standard |
+| Attainment 8 | A pupil's points in eight GCSE-level subjects, with English and maths counted twice, out of 90. A school's score is the mean of its pupils. England's was 46.1 in 2024/25 | "58.1 points at GCSE (Attainment 8), 2024/25" |
+| Nearest state schools | The state schools with the shortest walk from the middle of the hex cell, for one phase. Near does not mean a place, and private and special schools are left out | "Dulwich Hamlet Junior School, 4 min walk" |
+| Schools a child would likely go to | The schools near a home, each counted by its pupils and by how far it is, as London's children do choose: a school twice as far counts less, not nothing. Never a promise of a place, since each school has its own admission rules | The average for the schools a child living here would likely go to |
 | Diversity index | The chance that two residents picked at random belong to different ethnic groups, from 0 (everyone in one group) towards 1 | 0.8: most pairs of residents differ |
 | GP practice | A family doctor's surgery that people register with, and the first place the NHS sends them for care | The nearest GP practice is a 7-minute walk away |
 | Supermarket | A grocery store with a sales area of 280 m² or more, the line of the Sunday Trading Act 1994. Convenience shops such as a Tesco Express or a Sainsbury's Local are smaller | The walk to a supermarket, one of the two parts of Groceries |
 | Grocery shops nearby | The supermarkets, convenience shops, grocery stores and greengrocers within a 10-minute walk | 12 grocery shops nearby |
+| Green space | A park, common, wood, nature reserve or public playing field of at least 2 hectares that anyone can enter free of charge. Golf courses, club grounds and most cemeteries are not counted | The walk to a green space, one of the two parts of Green space on foot |
+| Large park | A green space of at least 20 hectares, a little less than Clissold Park. A common or a forest counts too | Victoria Park, Epping Forest |
 | A&E | The hospital department for emergencies, short for accident and emergency. The app counts only the departments open 24 hours with a consultant in charge, which NHS England calls type 1 | The nearest A&E is 4 km away |
 
 ### Factors and scores
@@ -63,7 +71,9 @@ When you add a term, put it in the part where it is used. A contributor term tha
 | Add up | The usual way the factors combine: each adds its share of the weight times its score, so a strong factor can make up for a weak one. Its other choice is "No weak spots" | Great schools can make up for poor air |
 | Steady (●) | A top neighbourhood that stays in the list whichever factor's weight moves by a fifth | ● beside Wimbledon Broadway South |
 | More is better, Less is better | The switch on a measure where people disagree which way is better. The pressed one says which way scores higher for this user | Nightlife: "Less is better" for someone who wants quiet |
-| Hard limit | A must-have rule, like a search filter. Hex cells that fail it are greyed out and not ranked | Rent no higher than the user's cap |
+| Hard limit | A must-have rule, like a search filter. Only hex cells known to meet every hard limit are ranked; the rest are greyed out | Rent no higher than the user's cap |
+| Left out | A hex cell that fails a hard limit, so it is not ranked | |
+| No data to check | A hex cell that has no data for a hard limit, so nobody can say whether it meets the limit. It is not ranked, and the map marks it with a dot | A price limit where too few homes were sold |
 | Livability score | The 0–100 result for one hex cell, from the user's own weights | |
 | Score contribution | How many of the livability score's points one factor adds in a hex cell. The contributions add up to the score | Transport: 32 of 59 points |
 | Data coverage | How much of the user's total weight has data in a hex cell. Below 70%, the score is flagged as resting on thin data | |
@@ -123,7 +133,7 @@ When you add a term, put it in the part where it is used. A contributor term tha
 | Preference type | Who sets a measured indicator's direction: fixed, user direction, user range or user choice | Rain: user direction |
 | Ramp | A scoring curve that runs in a straight line from 0 at one threshold to 1 at another, and stays flat beyond them. It falls when lower values are better | PM2.5: 1 at 5 µg/m³, falling to 0 at 25 µg/m³ |
 | Log scale | A way for a ramp to run between its thresholds: by the logarithm of the value, so each step of the same percentage counts the same, or, with an offset of 1, by the logarithm of a count plus one, so the first few count most (D25) | Rent: halfway between £4,000 and £1,000 is £2,000 |
-| Region ramp | A ramp whose thresholds come from the region's own values, for a measured indicator that no standard gives thresholds. The build leaves out up to 1 in 100 extreme hex cells at each end, never a whole area, and writes the thresholds into the bundle (D25) | Renting cost: 0 at £3,739 a month, 1 at £1,540 |
+| Region ramp | A ramp whose thresholds come from the region's own values, for a measured indicator that no standard gives thresholds. The build leaves out up to 1 in 100 extreme hex cells at each end, never a whole area, and writes the thresholds into the bundle (D25) | Renting cost: 0 at about £3,530 a month, 1 at about £1,460 |
 | Evidence ladder | The kinds of evidence for a factor without a direct measure, from direct counts down to a user's own ratings, each with its evidence type | Culture: venues nearby, then variety, character, activity, perception and rankings |
 | Active child | A child factor that counts in a hex cell: its weight is above 0 and it has a score there | |
 | Effective share | A factor's share of total weight as it works out in one hex cell. A factor with no data there passes its share to its active siblings | Air quality's 0.1 becomes 0.2 where Noise has no data |
@@ -149,6 +159,8 @@ When you add a term, put it in the part where it is used. A contributor term tha
 | Public build | A data bundle built for the public site, the default of `atlas build`. It leaves out the indicators from datasets marked `public: false`, whose licence for redistribution is not confirmed (D07). A local-only build (`atlas build --local-only`), for its builder's own use, keeps them and is never published; a commercial build also leaves out datasets without a licence for commercial use | The London map on the live site |
 | SPDX licence id | The standard short name of a licence, from the SPDX licence list. A licence the list lacks takes an id that starts `LicenseRef-` | `OGL-UK-3.0` for the Open Government Licence v3.0 |
 | Data pipeline | The Python program that downloads datasets and computes measured indicators for every hex cell | `atlas build london` |
+| Scheme | One planning application of 10 or more homes, or 1,000 m² or more of floorspace, as the Planning London Datahub records it | An outline permission; the details of one of its plots |
+| Site (planned) | The schemes about the same land joined into one, with the homes and rooms of its largest live permission and those still to be built (`indicators/planned_sites.py`) | An outline, six plots and two variations are one site |
 | Data bundle | The files the data pipeline publishes for one region. The web app reads only these | `data/published/london/…` |
 | Manifest | The index file of a data bundle: factor tree, scoring curves, datasets, dates | `manifest.json` |
 | Station travel-time matrix | Public-transport times between every pair of stations in a region, including average waits and changes | `station-matrix.parquet` |

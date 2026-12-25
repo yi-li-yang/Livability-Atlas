@@ -14,7 +14,7 @@ from numpy.typing import NDArray
 from scipy.stats import rankdata
 
 from atlas.catalogue.load import load_catalogue
-from atlas.qa.cells import Cells
+from atlas.qa.cells import Cells, OutsideBundle
 from atlas.qa.facts import Facts, expect
 from atlas.qa.format import number, share
 from atlas.qa.relations import Relation
@@ -25,6 +25,9 @@ PLACES = {
     "Soho": (51.5136, -0.1337),
     "Wimbledon village": (51.4214, -0.2056),
     "Bank": (51.5133, -0.0890),
+    "City Road": (51.5290, -0.0930),
+    "Monken Hadley Common": (51.6615, -0.1790),  # a wood open to all
+    "Ruxley Gravel Pits": (51.4115, 0.1165),  # a reserve that is not open to the public
     "Hackney Marshes": (51.5530, -0.0290),  # the Lea valley floodplain
     "Crystal Palace hill": (51.4190, -0.0750),
     "Chingford": (51.6330, -0.0100),
@@ -48,6 +51,17 @@ PLACES = {
     "Heathrow": (51.4700, -0.4543),
     "Richmond": (51.4613, -0.3037),
     "Stratford": (51.5416, -0.0034),
+    "Barking Riverside": (51.5192, 0.1163),
+    "Chiswick": (51.4930, -0.2600),
+    "Hounslow West": (51.4730, -0.3860),
+    "Nine Elms": (51.4820, -0.1330),
+    "Tooting": (51.4300, -0.1670),
+    "Mitcham": (51.4030, -0.1660),
+    "Barbican": (51.5202, -0.0950),
+    "Upminster": (51.5590, 0.2560),
+    "Becontree": (51.5480, 0.1290),  # the council's estate of cottages from the 1920s
+    "Greenwich Peninsula": (51.4995, 0.0049),
+    "Convoys Wharf": (51.4868, -0.0283),
 }
 
 FACTS = Facts()
@@ -229,6 +243,22 @@ def station_walk(cells: Cells) -> str:
     return ", ".join(f"{p} {number(m)} minutes" for p, m in walk.items())
 
 
+@FACTS.add(
+    "Barking Riverside, while its line runs, is a short walk from its own station",
+    needs=("station_proximity", "rail_lines_nearby"),
+)
+def barking_riverside(cells: Cells) -> str:
+    # NaPTAN has no longitude or latitude for the station, so the bundles before its
+    # easting and northing were read gave its cell a walk of 39 minutes to another one.
+    walk = cells.at("Barking Riverside", "station_proximity")
+    lines = cells.at("Barking Riverside", "rail_lines_nearby")
+    if lines == 0 and walk > 12:  # a long closure is no fault of the data
+        return f"closed: no line is near, and the walk is {number(walk)} minutes"
+    expect(walk < 8, f"its cell is {walk:.1f} minutes from a station")
+    expect(lines >= 1, "no line is near its cell")
+    return f"{number(walk)} minutes, {lines:.0f} line"
+
+
 @FACTS.add("Most of London is within a 30-minute walk of a station", needs=("station_proximity",))
 def station_walk_scale(cells: Cells) -> str:
     walks = present(cells, "station_proximity")
@@ -249,6 +279,30 @@ def school_walks(cells: Cells) -> str:
     expect(4 < primary < 20, f"median primary walk {primary:.1f} minutes")
     expect(8 < secondary < 30, f"median secondary walk {secondary:.1f} minutes")
     return f"median walks {primary:.1f} and {secondary:.1f} minutes"
+
+
+@FACTS.add(
+    "The nearest state secondary school is Charles Darwin School in Biggin Hill and Christ's "
+    "School in Richmond",
+    needs=("secondary_schools",),
+)
+def nearest_schools(cells: Cells) -> str:
+    listed = cells.manifest.schools
+    if listed is None:
+        raise OutsideBundle("the bundle names no schools")
+    schools = pq.read_table(cells.folder / listed.file).to_pylist()
+    links = pq.read_table(cells.folder / listed.nearest).to_pydict()
+    ids = cells.table["cell"].to_pylist()
+    nearest: dict[str, str] = {}
+    for place in ("Biggin Hill", "Richmond"):
+        cell = ids.index(cells.cell_of(place))
+        near = [
+            schools[s] for c, s in zip(links["cell"], links["school"], strict=True) if c == cell
+        ]
+        nearest[place] = next(s["name"] for s in near if s["phase"] == "secondary")
+    expect("Charles Darwin" in nearest["Biggin Hill"], f"Biggin Hill has {nearest['Biggin Hill']}")
+    expect("Christ's" in nearest["Richmond"], f"Richmond has {nearest['Richmond']}")
+    return "; ".join(f"{place}: {name}" for place, name in nearest.items())
 
 
 @FACTS.add(
@@ -452,21 +506,36 @@ def homes(cells: Cells) -> str:
 
 
 @FACTS.add(
-    "The park is near in Hyde Park and far in the City",
-    needs=("walk_to_green_space",),
+    "Hyde Park, Epping Forest and Monken Hadley Common are large parks on the doorstep, the City "
+    "has no park near, a closed reserve is no park, and a large park is never nearer than any "
+    "green space",
+    needs=("nearest_green_space", "large_park_walk"),
 )
 def parks(cells: Cells) -> str:
-    column = "walk_to_green_space"
-    everywhere(cells, column)
-    park, city, middle = (
-        cells.at("Hyde Park", column),
-        cells.at("Bank", column),
-        median(cells, column),
+    # The first walks on five sources (2026-12-24): Bank 29 minutes from any green space of 2 ha,
+    # City Road 11 and 39, Chingford 4 and 4, medians 6 and 12. OS Open Greenspace alone leaves
+    # out Epping Forest, which put parts of Chingford 17 minutes from a green space.
+    near, large = "nearest_green_space", "large_park_walk"
+    everywhere(cells, near, large)
+    parks = ("Hyde Park", "Chingford", "Hampstead Heath", "Richmond Park", "Monken Hadley Common")
+    for place in parks:
+        walk = cells.at(place, large)
+        expect(walk < 8, f"{place} is {walk:.1f} minutes from a large park")
+    closed = cells.at("Ruxley Gravel Pits", large)  # 14 minutes, and 3 if the reserve counted
+    expect(closed > 8, f"Ruxley Gravel Pits is {closed:.1f} minutes from a large park")
+    city = cells.at("Bank", near)
+    expect(city > 12, f"the City is {city:.1f} minutes from a green space")  # only small gardens
+    road = cells.at("City Road", near), cells.at("City Road", large)
+    expect(road[0] < 15 and road[1] > 25, f"City Road: {road[0]:.1f} and {road[1]:.1f} minutes")
+    walks = cells.numbers(near), cells.numbers(large)
+    expect(bool(np.all(walks[0] <= walks[1] + 1e-6)), "a large park is nearer than any green space")
+    middle = median(cells, near), median(cells, large)
+    expect(3 < middle[0] < 10, f"the median walk to a green space is {middle[0]:.1f} minutes")
+    expect(8 < middle[1] < 18, f"the median walk to a large park is {middle[1]:.1f} minutes")
+    return (
+        f"the City {city:.1f} minutes from a green space; City Road {road[0]:.1f}, and "
+        f"{road[1]:.1f} from a large park; medians {middle[0]:.1f} and {middle[1]:.1f}"
     )
-    expect(park < 7, f"Hyde Park is {park:.1f} minutes from a park")
-    expect(city > 10, f"the City is {city:.1f} minutes from a park")  # only small gardens
-    expect(4 < middle < 15, f"the median walk is {middle:.1f} minutes")
-    return f"Hyde Park {park:.1f}, the City {city:.1f}, median {middle:.1f} minutes"
 
 
 @FACTS.add("The air is dirtier in the West End than in Richmond Park", needs=("no2", "pm25"))
@@ -567,24 +636,37 @@ def food(cells: Cells) -> str:
 # --- Housing and cost ---
 
 
-@FACTS.add("Rent and council tax follow the borough", needs=("renting_cost", "council_tax"))
-def borough_costs(cells: Cells) -> str:
+@FACTS.add("Council tax follows the borough, and Westminster's is low", needs=("council_tax",))
+def council_tax(cells: Cells) -> str:
     everywhere(cells, "council_tax")
-    reach = covered(cells, "renting_cost")
-    expect(reach > 0.99, f"{share(reach)} of cells have a rent")  # the City has no ONS rent
-    rent = {p: cells.at(p, "renting_cost") for p in ("Soho", "Wimbledon village")}
     tax = {p: cells.at(p, "council_tax") for p in ("Soho", "Wimbledon village")}
-    expect(
-        rent["Soho"] > rent["Wimbledon village"] + 500, f"rents {rent}"
-    )  # Westminster is dearest
-    expect(tax["Soho"] < 1200 < tax["Wimbledon village"], f"council tax {tax}")  # and taxes least
-    expect(distinct(cells, "renting_cost") <= 33, "rent has more than one value for a borough")
+    expect(tax["Soho"] < 1200 < tax["Wimbledon village"], f"council tax {tax}")
     expect(
         distinct(cells, "council_tax") <= 33, "council tax has more than one value for a borough"
     )
-    return (
-        f"rent £{rent['Soho']:,.0f} in Soho, £{rent['Wimbledon village']:,.0f} in Wimbledon village"
-    )
+    return f"£{tax['Soho']:,.0f} in Soho, £{tax['Wimbledon village']:,.0f} in Wimbledon village"
+
+
+@FACTS.add(
+    "Rent differs inside a borough: Chiswick is dearer than Hounslow West, Nine Elms than Tooting "
+    "and Wimbledon than Mitcham, and the Barbican is among the dearest places",
+    needs=("renting_cost", "homes"),
+)
+def rents(cells: Cells) -> str:
+    # The ONS's median two-bed rents in the districts, in the year to March 2026: W4 against TW4,
+    # SW8 against SW17, SW19 against CR4.
+    column = "renting_cost"
+    homes = cells.home_counts() > 0
+    expect(bool(cells.valued(column)[homes].all()), "some cells with homes have no rent")
+    pairs = (("Chiswick", "Hounslow West"), ("Nine Elms", "Tooting"))
+    for dear, cheap in (*pairs, ("Wimbledon village", "Mitcham")):
+        a, b = cells.at(dear, column), cells.at(cheap, column)
+        expect(a > 1.15 * b, f"{dear} £{a:,.0f}, {cheap} £{b:,.0f}")
+    barbican = cells.at("Barbican", column)  # the City has no average of the ONS's own
+    top = float(np.percentile(present(cells, column), 90))
+    expect(barbican > top, f"the Barbican is £{barbican:,.0f}, and a tenth pay £{top:,.0f}")
+    expect(1500 < median(cells, column) < 2300, f"the median is £{median(cells, column):,.0f}")
+    return ", ".join(f"{p} £{cells.at(p, column):,.0f}" for pair in pairs for p in pair)
 
 
 @FACTS.add(
@@ -602,6 +684,41 @@ def price_per_square_metre(cells: Cells) -> str:
     expect(price["Barking"] < 6000 and price["Croydon"] < 6000, f"outer east {price}")
     expect(bool(np.isnan(cells.at("Richmond Park (west)", column))), "the park has sales")
     return ", ".join(f"{p} £{v:,.0f}" for p, v in price.items()) + " a m²"
+
+
+@FACTS.add(
+    "The Barbican and Canary Wharf are flats, and Upminster and the Becontree estate are houses",
+    needs=("houses",),
+)
+def houses(cells: Cells) -> str:
+    column = "houses"
+    # The council tax list of March 2026 has 42% of London's homes as houses. The middle cell has
+    # more, because houses fill more land.
+    middle = median(cells, column)
+    expect(45 < middle < 75, f"the median cell has {middle:.0f}% houses")
+    of = {p: cells.at(p, column) for p in ("Barbican", "Canary Wharf", "Upminster", "Becontree")}
+    expect(of["Barbican"] < 10 and of["Canary Wharf"] < 10, f"towers {of}")
+    expect(of["Upminster"] > 80 and of["Becontree"] > 75, f"houses {of}")
+    return ", ".join(f"{p} {v:.0f}%" for p, v in of.items())
+
+
+@FACTS.add(
+    "A house costs far more than a flat, and both cost most in Hampstead and least in Dagenham",
+    needs=("flat_price", "house_price"),
+)
+def price_of_a_home(cells: Cells) -> str:
+    flat, house = (
+        {p: cells.at(p, column) for p in ("Hampstead", "Croydon", "Becontree")}
+        for column in ("flat_price", "house_price")
+    )
+    expect(all(house[p] > 1.2 * flat[p] for p in flat), f"flats {flat}, houses {house}")
+    expect(flat["Hampstead"] > 2 * flat["Becontree"], f"flats {flat}")
+    expect(house["Hampstead"] > 4 * house["Becontree"], f"houses {house}")
+    expect(bool(np.isnan(cells.at("Barbican", "house_price"))), "the Barbican has sold houses")
+    middle = median(cells, "flat_price"), median(cells, "house_price")
+    expect(250_000 < middle[0] < 500_000, f"the median flat is £{middle[0]:,.0f}")
+    expect(450_000 < middle[1] < 950_000, f"the median house is £{middle[1]:,.0f}")
+    return ", ".join(f"{p} £{flat[p]:,.0f} and £{house[p]:,.0f}" for p in flat)
 
 
 @FACTS.add(
@@ -741,23 +858,6 @@ def your_industry(cells: Cells) -> str:
     airport, suburb = cells.at("Heathrow", transport), cells.at("Chingford", transport)
     expect(airport > 10 * suburb, f"transport: Heathrow {airport:.0f}, Chingford {suburb:.0f}")
     return f"finance Bank {bank:.0f}; transport Heathrow {airport:.0f} jobs a km²"
-
-
-@FACTS.add(
-    "Schools around Richmond reach higher GCSE scores than those around Brixton",
-    needs=("school_league_tables",),
-)
-def school_league_tables(cells: Cells) -> str:
-    column = "school_league_tables"
-    reach = covered(cells, column)
-    expect(0.85 < reach < 0.97, f"{share(reach)} of cells have 3 secondary schools with results")
-    values = present(cells, column)
-    expect(bool(((values > 20) & (values < 90)).all()), "an Attainment 8 score is out of range")
-    richmond, brixton = cells.at("Richmond", column), cells.at("Brixton", column)
-    expect(richmond > brixton + 5, f"Richmond {richmond:.1f} and Brixton {brixton:.1f} points")
-    middle = median(cells, column)
-    expect(46 < middle < 56, f"the median is {middle:.1f} points")
-    return f"median {middle:.1f}, Richmond {richmond:.1f}, Brixton {brixton:.1f} points"
 
 
 @FACTS.add(
@@ -1095,18 +1195,78 @@ def dentists(cells: Cells) -> str:
 
 
 @FACTS.add(
-    "Nearly all of London's schools meet the standard, but not everywhere",
-    needs=("school_inspections",),
+    "Secondary schools around Richmond reach higher GCSE scores than those around Brixton",
+    needs=("school_league_tables",),
 )
-def school_inspections(cells: Cells) -> str:
-    column = "school_inspections"
+def school_league_tables(cells: Cells) -> str:
+    column = "school_league_tables"
+    everywhere(cells, column)
+    values = present(cells, column)
+    expect(bool(((values > 20) & (values < 90)).all()), "an Attainment 8 score is out of range")
+    richmond, brixton = cells.at("Richmond", column), cells.at("Brixton", column)
+    expect(richmond > brixton + 5, f"Richmond {richmond:.1f} and Brixton {brixton:.1f} points")
+    middle = median(cells, column)
+    expect(46 < middle < 56, f"the median is {middle:.1f} points")
+    return f"median {middle:.1f}, Richmond {richmond:.1f}, Brixton {brixton:.1f} points"
+
+
+@FACTS.add(
+    "Primary pupils around Richmond and Hampstead do better at age 11 than those around Biggin "
+    "Hill, and London's average is the Department for Education's 71%",
+    needs=("primary_school_results",),
+)
+def primary_school_results(cells: Cells) -> str:
+    column = "primary_school_results"
     reach, values = covered(cells, column), present(cells, column)
-    expect(0.70 < reach < 0.95, f"{share(reach)} of cells have 3 or more judged schools in reach")
+    expect(0.85 < reach < 0.98, f"{share(reach)} of cells have a primary school within the walk")
     expect(bool(((values >= 0) & (values <= 100)).all()), "a share is outside 0 to 100")
-    middle, low = float(np.median(values)), float(np.quantile(values, 0.05))
-    expect(middle >= 95 and low > 60, f"median {middle:.0f}%, 5th percentile {low:.0f}%")
-    expect(float(values.min()) < 80, "every neighbourhood has a good school nearby")
-    return f"median {middle:.0f}%, 5th percentile {low:.0f}%, lowest {values.min():.0f}%"
+    middle = median(cells, column)
+    expect(66 < middle < 76, f"the median is {middle:.0f}%")  # London had 71% in 2026
+    named = {p: cells.at(p, column) for p in ("Richmond", "Hampstead", "Biggin Hill")}
+    low = named["Biggin Hill"]
+    expect(min(named["Richmond"], named["Hampstead"]) > low + 15, f"shares {named}")
+    return f"median {middle:.0f}%, " + ", ".join(f"{p} {v:.0f}%" for p, v in named.items())
+
+
+@FACTS.add(
+    "Most schools near a home meet Ofsted's standard, and enough are above it to tell areas apart",
+    needs=("inspection_levels",),
+)
+def inspection_levels(cells: Cells) -> str:
+    column = "inspection_levels"
+    everywhere(cells, column)
+    values = present(cells, column)
+    expect(bool(((values >= 0) & (values <= 100)).all()), "a level is outside 0 to 100")
+    low, middle, high = (float(np.quantile(values, q)) for q in (0.05, 0.5, 0.95))
+    expect(50 < middle < 75, f"the median is {middle:.0f}, and 50 is meeting the standard")
+    expect(high - low > 20, f"nine cells in ten are between {low:.0f} and {high:.0f}")
+    return f"median {middle:.0f}, 5th percentile {low:.0f}, 95th {high:.0f}"
+
+
+@FACTS.add(
+    "Thousands of homes are still to be built at Greenwich Peninsula and Convoys Wharf, and none "
+    "in Richmond Park. A cell has no value only where its council's records are old",
+    needs=("planned_homes",),
+)
+def planned_homes(cells: Cells) -> str:
+    # No total where a council's records are old: Bromley, a tenth of London, in December 2026.
+    reach = covered(cells, "planned_homes")
+    expect(reach > 0.75, f"only {share(reach)} of cells have a value")
+    peninsula = cells.at("Greenwich Peninsula", "planned_homes")
+    wharf = cells.at("Convoys Wharf", "planned_homes")
+    park = cells.at("Richmond Park", "planned_homes")
+    middle = float(np.median(present(cells, "planned_homes")))
+    # Permissions of 12,898 and 3,500 homes, both recorded as under way and far from finished.
+    expect(peninsula > 5000, f"Greenwich Peninsula {number(peninsula)}")
+    expect(wharf > 1500, f"Convoys Wharf {number(wharf)}")
+    expect(park == 0, f"Richmond Park {number(park)}")
+    # Few homes have a large site near: more would mean that outlines and their parts are summed.
+    expect(middle < 300, f"the middle hex cell has {number(middle)}")
+    return (
+        f"{share(reach)} of cells, Greenwich Peninsula {number(peninsula)}, "
+        f"Convoys Wharf {number(wharf)}, "
+        f"Richmond Park {number(park)}, the middle hex cell {number(middle)}"
+    )
 
 
 # --- Community and people ---
@@ -1229,6 +1389,13 @@ RELATIONS = [
         "PTAL counts bus services as well as trains",
     ),
     Relation(
+        "large_park_walk",
+        "tree_canopy",
+        -1,
+        0.15,
+        "the nearer a large park, the more trees a satellite sees (against ESA WorldCover)",
+    ),
+    Relation(
         "no2",
         "road_noise",
         1,
@@ -1236,11 +1403,11 @@ RELATIONS = [
         "the air model (LAEI) and the noise maps (Defra) both follow road traffic",
     ),
     Relation(
-        "buying_cost",
-        "renting_cost",
-        1,
-        0.4,
-        "places that are dear to buy in are dear to rent in (Land Registry and EPC, against ONS)",
+        "houses",
+        "density",
+        -1,
+        0.3,
+        "houses take more land than flats (council tax list and EPC, against the census)",
     ),
     Relation(
         "travel_time_to_places",

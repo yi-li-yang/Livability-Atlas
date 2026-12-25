@@ -1,8 +1,8 @@
 """Builds a region's data bundle from raw downloads.
 
 London so far has the service level (PTAL), the crime rates of Safety, the flood shares of
-Natural hazards, the walks to a station, a school, a GP practice and a park, the air quality, the
-noise, the rent and council tax of the borough, the broadband and 5G, and the amenities: the walks
+Natural hazards, the walks to a station, a school, a GP practice, the air quality, the
+noise, the rent, the council tax of the borough, the broadband and 5G, and the amenities: the walks
 to a supermarket, a pharmacy, a gym and a library, and the grocery shops, cafés, restaurants,
 cuisines and food hygiene near each cell. Each indicator that arrives later adds its columns here,
 through the factor recipe.
@@ -21,10 +21,12 @@ from atlas.catalogue.load import Catalogue, load_catalogue
 from atlas.catalogue.models import Region
 from atlas.datasets.cities.london import (
     laei,
+    ons_london_rents,
     ptal,
     tfl_buses,
     tfl_journeys,
     tfl_lines,
+    tfl_stationdata,
     tfl_timetables,
 )
 from atlas.datasets.countries.gb import (
@@ -46,12 +48,10 @@ from atlas.datasets.countries.gb import (
     nhs_gp,
     nhs_ods,
     ofcom,
-    ofsted,
     ons_local_authorities,
     ons_msoa,
     ons_regions,
     ons_rents,
-    os_open_greenspace,
     output_areas,
     police_uk,
 )
@@ -63,7 +63,6 @@ from atlas.indicators import (
     connectivity,
     crime,
     education,
-    environment,
     faith,
     flood,
     health,
@@ -71,12 +70,14 @@ from atlas.indicators import (
     housing,
     noise,
     prices,
+    rents,
     station_access,
     station_matrix,
     supermarkets,
     transport,
 )
 from atlas.indicators import places as place_pool
+from atlas.indicators import stations as station_ways
 from atlas.paths import CATALOGUE_DIR
 from atlas.paths import data_dir as default_data_dir
 from atlas.publish.bundle import Choice, Homes, Neighbourhoods, Travel, write_bundle
@@ -97,6 +98,7 @@ BUILT_FROM = {
     "no2": ("laei",),
     "pm25": ("laei",),
     "buying-cost": ("hm-land-registry-price-paid", "epc-domestic"),
+    "renting-cost": ("hm-land-registry-price-paid", "epc-domestic"),
 }
 
 
@@ -173,9 +175,10 @@ def build_region(
     `data_dir` defaults to `ATLAS_DATA_DIR`, or `data/` in the repository. The build is
     non-commercial and public: it leaves out the indicators from datasets that may not be
     published (`public: false`), unless `public` is false, for a build that stays on this
-    computer. A `commercial` build also leaves out the indicators from datasets without a licence
-    for commercial use (D07). With `publish` false the bundle is
-    written but not published, for the QA report to check it first (the command does this).
+    computer; a family's listing, such as the planned sites, follows the same rule. A `commercial`
+    build also leaves out the indicators from datasets without a licence for commercial use (D07).
+    With `publish` false the bundle is written but not published, for the QA report to check it
+    first (the command does this).
     """
     data_dir = data_dir or default_data_dir()
     catalogue = load_catalogue(catalogue_dir)
@@ -198,14 +201,24 @@ def build_region(
     columns: dict[str, Sequence[Any]] = {"service-level": service_level}
     columns.update(_crime_columns(ctx))
     columns.update(_flood_columns(cells, region.grid.resolution, data_dir))
-    columns.update(_walking_columns(network, cells, data_dir, postcodes))
+    # One table of stations, so that no two parts of the bundle can disagree on where they are.
+    stops = transport.place_stops(tfl_lines.read_stops(tfl_lines.fetch(data_dir)))
+    doors = tfl_stationdata.read_doors(tfl_stationdata.fetch(data_dir)[0])
+    nodes = [naptan.read_stations(naptan.fetch(data_dir)), tfl_stationdata.nodes(doors)]
+    ways = station_ways.ways_in(
+        pd.DataFrame(stops[stops["kind"] == "rail"]),
+        pd.DataFrame(pd.concat(nodes, ignore_index=True)),
+    )
+    columns.update(_walking_columns(network, cells, data_dir, postcodes, stops, ways))
     columns.update(_amenity_columns(region_id, network, cells, data_dir))
-    travel_columns, travel = _travel(region, network, cells, data_dir, postcodes)
+    travel_columns, travel = _travel(region, network, cells, data_dir, postcodes, ways)
     columns.update(travel_columns)
     ctx.travel = travel
+    ctx.ways = ways
     columns.update(_noise_columns(cells, region.grid.resolution, data_dir, postcodes))
-    columns.update(_housing_columns(region_id, cells, data_dir))
+    columns.update(_council_tax_columns(region_id, cells, data_dir))
     columns.update(_price_columns(region_id, cells, data_dir, region.grid.resolution, postcodes))
+    columns.update(_rent_columns(ctx, columns["buying-cost"]))
     columns.update(_connectivity_columns(region_id, cells, data_dir))
     columns.update(_community_columns(cells, data_dir))
     columns.update(_ae_columns(region_id, cells, data_dir, postcodes))
@@ -230,6 +243,8 @@ def build_region(
         columns.pop(indicator, None)
         choices.pop(indicator, None)
     allowed = {d.id for d in catalogue.datasets.datasets if d.commercial_use}
+    may_hold = {d.id for d in catalogue.datasets.datasets if d.public or not public}
+    listings = families.listings(found, ctx, may_hold & allowed if commercial else may_hold)
     counted = None if commercial and not set(HOMES_FROM) <= allowed else _homes(ctx)
 
     return write_bundle(
@@ -241,6 +256,7 @@ def build_region(
         neighbourhoods=_neighbourhoods(cells, data_dir),
         homes=counted,
         travel=travel,
+        listings=listings,
         out_dir=data_dir / "published",
         publish=publish,
     )
@@ -289,20 +305,46 @@ def _flood_columns(cells: list[str], resolution: int, data_dir: Path) -> dict[st
     return columns
 
 
-def _housing_columns(region_id: str, cells: list[str], data_dir: Path) -> dict[str, Sequence[Any]]:
-    """Housing and cost, measured for a whole borough: the ONS's average monthly private rent and
-    the council tax of a Band D home (with the Mayor's precept), which every cell takes from the
-    borough that holds its centre."""
+def _council_tax_columns(
+    region_id: str, cells: list[str], data_dir: Path
+) -> dict[str, Sequence[Any]]:
+    """The council tax of a Band D home (with the Mayor's precept), which every cell takes from
+    the borough that holds its centre."""
     boundaries = ons_local_authorities.fetch(data_dir, region_id)
     owner = ons_local_authorities.borough_of(boundaries, cells)
-    rents = ons_rents.read_rents(ons_rents.fetch(data_dir))
     tax = mhclg_council_tax.read_band_d(mhclg_council_tax.fetch(data_dir))
-    return {
-        indicator: [
-            None if pd.isna(v) else float(v) for v in housing.by_borough(values, owner, cells)
-        ]
-        for indicator, values in (("renting-cost", rents), ("council-tax", tax))
-    }
+    return {"council-tax": _floats(housing.by_borough(tax, owner, cells))}
+
+
+def _rent_columns(
+    ctx: families.Context, buying_cost: Sequence[float | None]
+) -> dict[str, Sequence[Any]]:
+    """Renting cost: the ONS's average monthly private rent for the borough, moved within it by
+    the price per square metre of each cell and by the rents of its postcode district
+    (`atlas.indicators.rents`)."""
+    boundaries = ons_local_authorities.fetch(ctx.data_dir, ctx.region_id)
+    codes = ons_local_authorities.codes(boundaries)
+    boroughs, districts = ons_london_rents.read_rents(ons_london_rents.fetch(ctx.data_dir))
+    boroughs = boroughs.assign(area=[codes[name] for name in boroughs["area"]])
+    everywhere = ons_rents.read_rents(ons_rents.fetch(ctx.data_dir))
+    averages = {code: everywhere[code] for code in codes.values() if code in everywhere}
+    homes = pd.DataFrame(
+        {
+            "cell": ctx.homes["cell"],
+            "district": ctx.homes["postcode"].str[:-3],  # a postcode ends in three characters
+            "private": ctx.homes["tenure"] == "private",
+        }
+    )
+    estimate = rents.local_rents(
+        rents.complete_averages(averages, boroughs),
+        boroughs,
+        districts,
+        homes,
+        pd.Series(buying_cost, index=ctx.cells, dtype=float),
+        ons_local_authorities.borough_of(boundaries, ctx.cells),
+        ctx.cells,
+    )
+    return {"renting-cost": _floats(estimate)}
 
 
 def _travel(
@@ -311,6 +353,7 @@ def _travel(
     cells: list[str],
     data_dir: Path,
     postcodes: pd.DataFrame,
+    ways: pd.DataFrame,
 ) -> tuple[dict[str, Sequence[Any]], Travel | None]:
     """Travel time to places: the mean over the region's default places (D09) of the quickest
     door-to-door time by public transport on a weekday morning. The Journey Planner is asked for
@@ -341,8 +384,11 @@ def _travel(
                 columns=["stop", "Latitude", "Longitude"],
             )
         )
-        legs = (stops, station_access.bus_to_station(stops, buses.rides, buses.headways, stations))
-    access = station_access.cell_access(network, stations, cells, buses=legs)
+        by_bus = station_access.bus_to_station(
+            stops, buses.rides, buses.headways, stations, ways=ways
+        )
+        legs = (stops, by_bus)
+    access = station_access.cell_access(network, stations, cells, buses=legs, ways=ways)
     minutes = transport.travel_minutes(access, stations, times, cells)
     columns: dict[str, Sequence[Any]] = {
         "travel-time-to-places": [None if pd.isna(v) else float(v) for v in minutes]
@@ -579,24 +625,24 @@ def _amenity_columns(
 
 
 def _walking_columns(
-    network: walking.Network, cells: list[str], data_dir: Path, postcodes: pd.DataFrame
+    network: walking.Network,
+    cells: list[str],
+    data_dir: Path,
+    postcodes: pd.DataFrame,
+    stops: pd.DataFrame,
+    ways: pd.DataFrame,
 ) -> dict[str, Sequence[Any]]:
     """The indicators that are walks along streets (spike S6): minutes to the nearest station,
-    school, GP practice and way into a park; the patients per GP, the rail lines and the bus routes
-    within a walk, and the fare zone of the nearest station."""
-    stations = naptan.read_stations(naptan.fetch(data_dir))
-    minutes = transport.station_minutes(network, stations, cells)
+    school and GP practice; the patients per GP, the rail lines and the bus routes
+    within a walk, and the fare zone of the nearest station. `stops` has the lines at each stop
+    and `ways` the ways into each station (`stations.ways_in`)."""
+    minutes = transport.station_minutes(network, ways, cells)
     columns: dict[str, Sequence[Any]] = {
         "station-proximity": [None if pd.isna(m) else float(m) for m in minutes]
     }
     schools = gias.read_schools(gias.fetch(data_dir))
     for indicator, walk in education.school_minutes(network, schools, cells).items():
         columns[indicator] = [None if pd.isna(m) else float(m) for m in walk]
-    judgements = ofsted.read_judgements(ofsted.fetch(data_dir))
-    verdict = dict(zip(judgements["URN"], education.meets_standard(judgements), strict=True))
-    inspected = schools.assign(meets=[verdict.get(urn, np.nan) for urn in schools["URN"]])
-    share = education.inspection_share(network, inspected, cells)
-    columns["school-inspections"] = [None if pd.isna(v) else float(v) for v in share]
     sites = nhs_ods.read_gp_sites(*nhs_ods.fetch(data_dir))
     places = health.gp_places(sites, postcodes)
     columns["gp-walk"] = [
@@ -611,21 +657,13 @@ def _walking_columns(
         cells,
     )
     columns["gp-list-size"] = [None if pd.isna(v) else float(v) for v in ratio]
-    stops = transport.place_stops(tfl_lines.read_stops(tfl_lines.fetch(data_dir)))
-    for indicator, kind, minutes in (
-        ("rail-lines-nearby", "rail", 12),
-        ("bus-routes-nearby", "bus", 8),
+    for indicator, kind, walk, doors in (
+        ("rail-lines-nearby", "rail", transport.LINES_WALK, ways),
+        ("bus-routes-nearby", "bus", 8, None),
     ):
         of_kind = pd.DataFrame(stops[stops["kind"] == kind])
-        found = transport.lines_within_a_walk(network, of_kind, cells, minutes)
+        found = transport.lines_within_a_walk(network, of_kind, cells, walk, ways=doors)
         columns[indicator] = [int(n) for n in found]
     zones = transport.fare_zones(pd.DataFrame(stops[stops["kind"] == "rail"]), cells)
     columns["travel-cost"] = [None if pd.isna(z) else str(z) for z in zones]
-    gates = os_open_greenspace.read_access_points(
-        os_open_greenspace.fetch(data_dir), bounds_bng(cells, margin=3000)
-    )
-    columns["walk-to-green-space"] = [
-        None if pd.isna(m) else float(m)
-        for m in environment.green_space_minutes(network, gates, cells)
-    ]
     return columns

@@ -225,6 +225,10 @@ class TestBoroughs:
         found = ons_local_authorities.borough_of(boroughs_file(tmp_path), [west, east, outside])
         assert found == {west: "E09000007", east: "E09000033", outside: None}
 
+    def test_a_borough_is_found_by_its_name(self, tmp_path):
+        found = ons_local_authorities.codes(boroughs_file(tmp_path))
+        assert found == {"Camden": "E09000007", "Westminster": "E09000033"}
+
     def test_the_query_asks_for_the_regions_authorities_in_longitude_and_latitude(self):
         url = ons_local_authorities.url("london")
         assert "LAD25CD" in url and "E09" in url and "outSR=4326" in url and "f=geojson" in url

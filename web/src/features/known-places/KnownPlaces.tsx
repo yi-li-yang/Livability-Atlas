@@ -7,6 +7,10 @@ const NO_RANK: Record<
   Exclude<KnownPlaceRow["status"], "scored">,
   { label: string; note: string }
 > = {
+  unchecked: {
+    label: "No data to check",
+    note: "No data to check: there is no data there for one of your hard limits, so it may not meet it, and it is not ranked.",
+  },
   "left-out": {
     label: "Left out",
     note: "Left out: it fails one of your hard limits, so it is not ranked.",

@@ -8,8 +8,12 @@ from atlas.spatial.grid import cell_centres_bng
 from atlas.spatial.walking import Network
 
 
-def stop(stop_id: str, lat: float = 51.5, lon: float = -0.1, zone: str | None = None) -> dict:
+def stop(
+    stop_id: str, lat: float = 51.5, lon: float = -0.1, zone: str | None = None, hub: str = ""
+) -> dict:
     point: dict = {"id": stop_id, "lat": lat, "lon": lon}
+    if hub:
+        point["hubNaptanCode"] = hub
     if zone is not None:
         point["additionalProperties"] = [{"key": "Zone", "value": zone}]
     return point
@@ -40,7 +44,7 @@ class TestFetch:
                 "bus": [line("1"), line("n1", "Night")],
             },
             {
-                "victoria": [stop("S1", zone="1"), stop("S2", 51.6, zone="2+3")],
+                "victoria": [stop("S1", zone="1", hub="HUBS"), stop("S2", 51.6, zone="2+3")],
                 "southeastern": [stop("S2", 51.6)],
                 "1": [stop("B1"), stop("B2")],
             },
@@ -62,6 +66,8 @@ class TestFetch:
         zones = {(line, stop): z for line, stop, z in stops[["line", "stop", "zone"]].to_numpy()}
         assert zones[("victoria", "S1")] == "1" and zones[("victoria", "S2")] == "2+3"
         assert zones[("southeastern", "S2")] == "" and zones[("1", "B1")] == ""  # none given
+        hubs = dict(stops[["stop", "hub"]].to_numpy())
+        assert hubs == {"S1": "HUBS", "S2": "", "B1": "", "B2": ""}  # the interchange it is in
 
     def test_it_is_fetched_once(self, tmp_path, monkeypatch):
         fake = self.make()

@@ -147,6 +147,49 @@ class ManifestTravel(_Model):
     postcodes: str | None = None
 
 
+class ManifestPlannedSites(_Model):
+    """The file of the sites where something is going to be built, beside `cells.parquet`, for the
+    map and the reasons. Present only where the build may hold it: its dataset has its own marking
+    in the catalogue (`public`), since a list of single schemes is a larger step than a total."""
+
+    # `name`, `borough`, `ref` (the council's reference), `stage` ("building", "permission",
+    # "waiting" or "lapsed"), `lat`, `lng`, `homes` (permitted or asked for), `left` (still to be
+    # built), `rooms` and `rooms_left` (the same for rooms for students or shared living), `counted`
+    # (what is left as homes, with several rooms to a home, as a cell's total counts it),
+    # `floorspace` (square metres, where there are fewer than 10 homes and rooms), `storeys` and
+    # `since` ("2024-06", when it was permitted, received if it is waiting, or ran out); null where
+    # the records do not say.
+    file: str
+    dataset: str  # the id of the dataset it is from, one of `datasets`
+    radius: float  # metres in a straight line within which a site is near a cell
+    as_of: str  # the day the records were taken, as they say it
+    # The local authorities whose records are out of date, each with the month they end ("2025-07").
+    # What was permitted there since is missing, so their cells have no total.
+    old_records: dict[str, str] = {}
+
+
+class ManifestSchools(_Model):
+    """The files of the state schools nearest to each cell, beside `cells.parquet`, for the reasons:
+    the schools behind the walks and the results. The web app reads them only when a user who counts
+    schools opens a hex cell."""
+
+    # Each school in one phase: `urn` (its number in the register), `phase`, `name`, `low_age` and
+    # `high_age`, `sex` ("girls" or "boys", null where mixed), `faith` (null where none),
+    # `selective` (it chooses pupils by ability), `result` (primary: the percentage of pupils who
+    # reached the expected standard; secondary: the Attainment 8 score; null where the Department
+    # has no final one), `years` (["2023/24", "2025/26"]: those that the result covers, and where it
+    # is null, those that were looked at), `latest` (the result of the last of `years` alone, null
+    # where the result is of one year), `since` ("2024-09", when a school without a result opened in
+    # its present form), `closes` ("2026-12-31", the day it is proposed to close, null where there
+    # is no proposal) and `walk_estimated` (the pipeline holds no streets near the school, as for
+    # one outside the region, so the end of the walk is a straight line).
+    file: str
+    # `cell` (position in cells.parquet), `school` (position in `file`) and walking `minutes`: up to
+    # six of each phase, nearest first, in the order of the cells.
+    nearest: str
+    factors: dict[str, str]  # for each phase, the id of the factor that its schools count in
+
+
 class ManifestHomes(_Model):
     """Where people live (D22). A score describes the homes in a cell, so a cell with fewer than
     `minimum` homes, such as a park, an airport or an industrial estate, has no score."""
@@ -178,3 +221,7 @@ class Manifest(_Model):
     presets: list[ManifestPreset] | None = None
     # The station matrix and each cell's stations, for the travel estimate to a user's places.
     travel: ManifestTravel | None = None
+    # The sites where something is going to be built, where the build may hold them.
+    planned_sites: ManifestPlannedSites | None = None
+    # The state schools nearest to each cell, by name.
+    schools: ManifestSchools | None = None

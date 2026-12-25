@@ -1,8 +1,11 @@
 """The QA report's checks of a bundle's structure, its datasets and its values."""
 
+from collections import Counter
+
 import h3
 import numpy as np
 
+from atlas.publish.manifest import ManifestFactor
 from atlas.qa.cells import Cells
 from atlas.qa.results import Result, some
 
@@ -10,6 +13,7 @@ BUNDLE = "The bundle"
 DATASETS = "Datasets"
 VALUES = "Values"
 TOLERANCE = 1e-6  # a share may be a hair above 100 from rounding
+RANKED = 3  # the cells with a score that a neighbourhood needs for the app to rank it (`top.ts`)
 ENOUGH = 0.5  # the share of cells that should have a value, below which a column is flagged
 
 
@@ -223,4 +227,55 @@ def value_checks(cells: Cells) -> list[Result]:
             [f"the same value in every cell: {some(constant)}"] if constant else [],
             warn=True,
         ),
+        _essentials(cells),
     ]
+
+
+def _counted_at_the_start(factors: list[ManifestFactor], inside: bool = False) -> set[str]:
+    """The indicators of the essentials (`starts_counted`), with all that is inside one."""
+    found: set[str] = set()
+    for factor in factors:
+        counted = inside or bool(factor.starts_counted)
+        if counted and factor.indicator is not None:
+            found.add(factor.indicator)
+        found |= _counted_at_the_start(factor.children or [], counted)
+    return found
+
+
+def _essentials(cells: Cells) -> Result:
+    """Every neighbourhood has the factors that count at the start. The score skips what a cell
+    lacks and weighs the rest more, so a neighbourhood that lacks an essential is ranked on its
+    other factors, and one with a weak essential can come out on top. Single cells that lack one
+    are only counted."""
+    essentials = _counted_at_the_start(cells.manifest.factors)
+    minimum = cells.manifest.homes.minimum if cells.manifest.homes else 0
+    lived_in = ~(cells.home_counts() < minimum)
+    listing = cells.manifest.neighbourhoods or []
+    of_cell = (
+        cells.table["neighbourhood"].to_pylist()
+        if cells.has("neighbourhood")
+        else [None] * cells.count
+    )
+    whole: list[str] = []
+    few: list[str] = []
+    for described in cells.described():
+        if described.indicator not in essentials or described.column not in cells.columns:
+            continue
+        valued = cells.valued(described.column)
+        served = {n for n, v in zip(of_cell, valued, strict=True) if v}
+        lacking = [n for n, h, v in zip(of_cell, lived_in, valued, strict=True) if h and not v]
+        areas = [
+            listing[n].name
+            for n, count in sorted(Counter(n for n in lacking if n is not None).items())
+            if count >= RANKED and n not in served and 0 <= n < len(listing)
+        ]
+        if areas:
+            whole.append(f"{described.column} in {some(areas)}")
+        if lacking:
+            few.append(f"{described.column} ({len(lacking)})")
+    return _result(
+        VALUES,
+        "Every neighbourhood has the essentials",
+        [f"none of {w}" for w in whole],
+        ok=f"cells with homes that lack one: {some(few)}" if few else "in every cell with homes",
+    )

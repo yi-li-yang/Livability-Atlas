@@ -1,4 +1,11 @@
-import { FEW_HOMES_OUTLINE, PALETTE, type Rgba, scoreToCss } from "./colour";
+import { STAGES, type Stage } from "../planned/sites";
+import {
+  FEW_HOMES_OUTLINE,
+  PALETTE,
+  type Rgba,
+  scoreToCss,
+  UNSCORED,
+} from "./colour";
 import type { ColourBy } from "./rank";
 import { basemapFor, useScheme } from "./theme";
 import type { ViewOption } from "./views";
@@ -9,10 +16,13 @@ const css = ([r, g, b, a]: Rgba) => `rgb(${r} ${g} ${b} / ${a / 255})`;
 function HexKey({
   fill,
   stroke,
+  dot,
   testId,
 }: {
   fill: string;
   stroke?: string;
+  /** The colour of a dot in the middle, where the map draws one. */
+  dot?: string;
   testId: string;
 }) {
   return (
@@ -27,6 +37,29 @@ function HexKey({
         fill={fill}
         stroke={stroke ?? "none"}
         strokeWidth={1.5}
+      />
+      {dot && <circle cx={10} cy={11} r={3.5} fill={dot} />}
+    </svg>
+  );
+}
+
+/** The mark of a site in the legend, as the map draws its stage. */
+function SiteKey({ stage }: { stage: Stage }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 12 12" className="size-3 shrink-0">
+      <circle
+        cx={6}
+        cy={6}
+        r={4.5}
+        fill={
+          stage === "building"
+            ? "var(--ink)"
+            : stage === "permission"
+              ? "var(--ground)"
+              : "none"
+        }
+        stroke="var(--ink)"
+        strokeWidth={stage === "permission" ? 2 : 1}
       />
     </svg>
   );
@@ -78,6 +111,9 @@ export function Legend({
   spread = null,
   topMarked = false,
   leftOut = null,
+  withoutData = 0,
+  outOfReach = false,
+  planned = null,
 }: {
   title: string;
   low: string;
@@ -107,8 +143,17 @@ export function Legend({
   spread?: readonly number[] | null;
   /** Whether the map marks the top neighbourhoods with their places in the list. */
   topMarked?: boolean;
-  /** With hard limits: how many hex cells with homes and a score they leave out, of how many. */
-  leftOut?: { count: number; of: number } | null;
+  /**
+   * With hard limits: of the hex cells with homes and a score, how many fail one, and how many
+   * fail none but have no data to check one.
+   */
+  leftOut?: { failed: number; unchecked: number; of: number } | null;
+  /** How many hex cells with homes have no value for what the map shows. */
+  withoutData?: number;
+  /** Whether some of them have no value because public transport does not reach them in time. */
+  outOfReach?: boolean;
+  /** The switch that draws what is going to be built, where the bundle has the sites. */
+  planned?: { on: boolean; onToggle: (on: boolean) => void } | null;
 }) {
   const byRank = colourBy === "rank";
   const fifths = `linear-gradient(to right, ${PALETTE.map(
@@ -139,11 +184,34 @@ export function Legend({
     </span>
   );
   const wholeNumber = new Intl.NumberFormat("en-GB");
-  const leftOutKey = leftOut && leftOut.count > 0 && (
+  const leftOutKey = leftOut && (
+    <>
+      {leftOut.failed > 0 && (
+        <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+          <HexKey testId="left-out-key" fill={css(basemap.excluded)} />
+          Left out by your hard limits: {wholeNumber.format(leftOut.failed)} of{" "}
+          {wholeNumber.format(leftOut.of)}
+        </p>
+      )}
+      {leftOut.unchecked > 0 && (
+        <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+          <HexKey
+            testId="unchecked-key"
+            fill={css(basemap.excluded)}
+            dot={css(basemap.uncheckedDot)}
+          />
+          No data to check: {wholeNumber.format(leftOut.unchecked)} of{" "}
+          {wholeNumber.format(leftOut.of)}
+        </p>
+      )}
+    </>
+  );
+  const withoutDataKey = withoutData > 0 && (
     <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
-      <HexKey testId="left-out-key" fill={css(basemap.excluded)} />
-      Left out by your hard limits: {wholeNumber.format(leftOut.count)} of{" "}
-      {wholeNumber.format(leftOut.of)}
+      <HexKey testId="no-data-key" fill={css(UNSCORED)} />
+      {outOfReach ? "No data, or no way within reach" : "No data"}:{" "}
+      {wholeNumber.format(withoutData)} hex{" "}
+      {withoutData === 1 ? "cell" : "cells"}
     </p>
   );
   const topMark = topMarked && (
@@ -174,6 +242,38 @@ export function Legend({
       )}
       {topMark}
     </>
+  );
+  const plannedSwitch = planned && (
+    <div className={phone ? "" : "mt-2 border-t border-rule pt-2"}>
+      <label className="flex items-center gap-2 text-xs">
+        <input
+          type="checkbox"
+          checked={planned.on}
+          onChange={(event) => planned.onToggle(event.target.checked)}
+        />
+        What is going to be built
+      </label>
+      {planned.on && (
+        <>
+          <ul
+            aria-label="What the marks mean"
+            className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted"
+          >
+            {STAGES.map(({ id, name }) => (
+              <li key={id} className="flex items-center gap-1.5">
+                <SiteKey stage={id} />
+                {name}
+              </li>
+            ))}
+          </ul>
+          {!phone && (
+            <p className="mt-1 text-xs text-muted">
+              Larger marks have more homes still to be built.
+            </p>
+          )}
+        </>
+      )}
+    </div>
   );
   const colourSwitch = onColourBy && (
     <fieldset
@@ -230,7 +330,7 @@ export function Legend({
       className={
         phone
           ? "absolute left-2 right-2 top-2 z-10 bg-raised p-2 text-sm shadow-float"
-          : "absolute bottom-6 left-4 z-10 w-72 bg-raised p-3 text-sm shadow-float"
+          : "pointer-events-auto w-72 shrink-0 bg-raised p-3 text-sm shadow-float"
       }
     >
       <label className="mb-2 block text-xs text-muted">
@@ -316,7 +416,9 @@ export function Legend({
       {fewHomesKey && !phone && (
         <p className="mt-1 text-xs text-muted">{fewHomesKey}</p>
       )}
+      {withoutDataKey}
       {leftOutKey}
+      {plannedSwitch}
       {note && (
         <p role="note" className="mt-1 text-xs text-muted">
           {note}

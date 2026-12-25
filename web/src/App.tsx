@@ -5,8 +5,9 @@ import {
   fewHomes,
   loadBundle,
   neighbourhoodAt,
+  OUT_OF_REACH,
 } from "./data/bundle";
-import { formatValue } from "./features/factors/evidence";
+import { formatMeasured } from "./features/factors/evidence";
 import { FactorTree } from "./features/factors/FactorTree";
 import { type Layout, loadLayout, saveLayout } from "./features/factors/layout";
 import { atStart } from "./features/factors/level";
@@ -22,7 +23,12 @@ import {
 import { KnownPlaces } from "./features/known-places/KnownPlaces";
 import { knownPlaceRows } from "./features/known-places/known";
 import { LimitsPanel } from "./features/limits/LimitsPanel";
-import { rangeOf } from "./features/limits/limits";
+import {
+  canLimit,
+  limitableIndicators,
+  nothingListed,
+  rangeOf,
+} from "./features/limits/limits";
 import { CELL_OPACITY } from "./features/map/colour";
 import { HexMap, type Hover } from "./features/map/HexMap";
 import { cellColours, cellOutlines, toHexCells } from "./features/map/hexcells";
@@ -58,6 +64,13 @@ import {
   withPlace,
 } from "./features/places/places";
 import { minutesToPlaces, withPlaces } from "./features/places/withPlaces";
+import { PlannedNearby } from "./features/planned/PlannedNearby";
+import {
+  drawn,
+  loadSites,
+  oldRecordsNear,
+  type PlannedSite,
+} from "./features/planned/sites";
 import { PresetPicker } from "./features/presets/PresetPicker";
 import {
   fromPreset,
@@ -66,6 +79,12 @@ import {
   undoPreset,
 } from "./features/presets/presets";
 import { reportUrl } from "./features/report/report";
+import { NearestSchoolsList } from "./features/schools/NearestSchoolsList";
+import {
+  loadSchools,
+  type NearestSchools,
+  schoolsNear,
+} from "./features/schools/schools";
 import { CopyLink } from "./features/share/CopyLink";
 import { decodeSeen, linkText } from "./features/share/link";
 import { comparison } from "./features/shortlist/compare";
@@ -85,6 +104,7 @@ import {
 } from "./profile/storage";
 import {
   explainCell,
+  hasLine,
   rankableScores,
   rankOf,
   sortedScores,
@@ -92,9 +112,12 @@ import {
 import {
   allLeafScores,
   excludedCells,
+  FAILED,
   findFactor,
   type Profile,
   scoreRegion,
+  UNCHECKED,
+  uncheckedCounts,
 } from "./scoring/region";
 import type { TravelData } from "./travel/estimate";
 import { loadPostcodes, loadTravel } from "./travel/load";
@@ -103,6 +126,8 @@ import { useIsPhone } from "./useIsPhone";
 const BUNDLES_URL =
   import.meta.env.VITE_BUNDLES_URL ?? `${import.meta.env.BASE_URL}bundles`;
 const REGION = "london";
+/** One empty list, so that the map is not drawn again for a new one. */
+const NO_SITES: readonly PlannedSite[] = [];
 
 type State =
   | { status: "loading" }
@@ -241,6 +266,13 @@ export function App() {
     | { status: "ready"; data: TravelData }
   >({ status: "idle" });
   const postcodes = useRef<Promise<PostcodeTable | null> | null>(null);
+  // The sites where something is going to be built, where the bundle holds them: null until they
+  // have loaded, and where it does not. The reasons always list them; the map draws them on request.
+  const [sites, setSites] = useState<readonly PlannedSite[] | null>(null);
+  const sitesDrawn = useMemo(() => drawn(sites ?? NO_SITES), [sites]);
+  const [showSites, setShowSites] = useState(false);
+  // The schools nearest to each hex cell, which load once a hex cell is open and schools count.
+  const [schools, setSchools] = useState<NearestSchools | null>(null);
   const [focus, setFocus] = useState<{
     lng: number;
     lat: number;
@@ -294,11 +326,10 @@ export function App() {
   useEffect(() => {
     if (state.status !== "ready") return;
     const known = idsIn(state.bundle.manifest);
+    const limitable = limitableIndicators(state.bundle);
     setProfile((current) => {
-      const pruned = pruneProfile(
-        current,
-        known,
-        new Set(state.bundle.manifest.indicators.map((i) => i.id)),
+      const pruned = pruneProfile(current, known, (limit) =>
+        canLimit(limitable, limit),
       );
       return encodeProfile(pruned) === encodeProfile(current)
         ? current
@@ -327,6 +358,17 @@ export function App() {
         ? now
         : now.filter((cell) => have.has(cell)),
     );
+  }, [loadedBundle]);
+  useEffect(() => {
+    if (!loadedBundle?.manifest.planned_sites) return;
+    let current = true;
+    loadSites(loadedBundle).then(
+      (found) => current && setSites(found),
+      (error) => console.error(error),
+    );
+    return () => {
+      current = false;
+    };
   }, [loadedBundle]);
   // The travel files are large, so they load only once the user has a place.
   useEffect(() => {
@@ -413,7 +455,7 @@ export function App() {
     () => (bundle && leaves ? scoreRegion(bundle, profile, leaves) : null),
     [bundle, leaves, profile],
   );
-  // The cells that a hard limit leaves out are greyed on the map and not ranked.
+  // The cells not known to meet every hard limit are greyed on the map and not ranked.
   const limits = profile.limits;
   const excluded = useMemo(
     () => (bundle ? excludedCells(bundle, limits ?? []) : null),
@@ -476,24 +518,61 @@ export function App() {
         : [],
     [shown, excluded, few, colourBy],
   );
-  // With hard limits, how many hex cells that would count they leave out, for the legend's key.
+  // With hard limits, how many hex cells that would count they leave out and why, for the legend's
+  // keys, and how many each limit has no data to check, for the list of limits.
   const leftOut = useMemo(() => {
     if (!scores || !excluded || (limits ?? []).length === 0) return null;
-    let count = 0;
+    let failed = 0;
+    let unchecked = 0;
     let of = 0;
     scores.forEach((score, i) => {
       if (Number.isNaN(score) || few?.[i]) return;
       of++;
-      if (excluded[i]) count++;
+      if (excluded[i] === FAILED) failed++;
+      else if (excluded[i] === UNCHECKED) unchecked++;
     });
-    return { count, of };
+    return { failed, unchecked, of };
   }, [scores, excluded, few, limits]);
+  const unchecked = useMemo(
+    () =>
+      bundle && scores
+        ? uncheckedCounts(
+            bundle,
+            limits ?? [],
+            (i) => !Number.isNaN(scores[i]) && !few?.[i],
+          )
+        : [],
+    [bundle, scores, few, limits],
+  );
+  // A dot marks a cell left out only for want of data, so that it is not taken for one that fails.
+  const dots = useMemo(
+    () =>
+      cells.flatMap((_, i) =>
+        excluded?.[i] === UNCHECKED && !few?.[i] ? [i] : [],
+      ),
+    [cells, excluded, few],
+  );
   const spread = useMemo(
     () =>
       shown
         ? scoreSpread(shown, excluded ?? undefined, few ?? undefined)
         : null,
     [shown, excluded, few],
+  );
+  // Hex cells with homes but no value for what the map shows, which the legend then names, so that
+  // their grey is not taken for a place without homes.
+  const withoutData = useMemo(
+    () =>
+      shown?.filter(
+        (score, i) => Number.isNaN(score) && !few?.[i] && !excluded?.[i],
+      ).length ?? 0,
+    [shown, few, excluded],
+  );
+  const outOfReach = useMemo(
+    () =>
+      viewed !== null &&
+      (bundle?.columns[viewed.column] ?? []).some((v) => v === OUT_OF_REACH),
+    [bundle, viewed],
   );
   const outlines = useMemo(
     () => (few && countsHomes ? cellOutlines(few) : undefined),
@@ -585,7 +664,7 @@ export function App() {
               score: Number.isNaN(onMap) ? null : onMap,
               value:
                 viewed && raw !== null && !Number.isNaN(onMap)
-                  ? formatValue(raw, viewed.unit)
+                  ? formatMeasured(raw, viewed)
                   : null,
             }
           : null,
@@ -598,12 +677,44 @@ export function App() {
   const hovered =
     hover && hover.index !== selected ? explained(hover.index) : null;
   const chosen = explained(selected);
+  // The factors that hold a list of schools here, by phase: only the ones that the user counts.
+  const schoolFactors = Object.entries(
+    base?.manifest.schools?.factors ?? {},
+  ).filter(([, id]) => chosen && hasLine(chosen.explanation.factors, id));
+  const wantsSchools = schoolFactors.length > 0;
+  useEffect(() => {
+    if (!base || !wantsSchools || schools) return;
+    let current = true;
+    loadSchools(base).then(
+      (found) => current && setSchools(found),
+      (error) => console.error(error),
+    );
+    return () => {
+      current = false;
+    };
+  }, [base, wantsSchools, schools]);
+  const plannedFile = bundle?.manifest.planned_sites;
+  const chosenCell = selected === null ? undefined : bundle?.cells[selected];
+  let plannedNearby = null;
+  if (sites && plannedFile && chosenCell && selected !== null) {
+    const [lat, lng] = cellToLatLng(chosenCell);
+    plannedNearby = (
+      <PlannedNearby
+        sites={sites}
+        point={{ lat, lng }}
+        radius={plannedFile.radius}
+        asOf={plannedFile.as_of}
+        old={oldRecordsNear(bundle, selected)}
+      />
+    );
+  }
 
   const preferences =
     state.status === "ready" ? (
       <>
         <TopNeighbourhoods
           top={top}
+          none={nothingListed(leftOut)}
           stability={stability}
           onChoose={(neighbourhood) => {
             const [lat, lng] = cellToLatLng(
@@ -729,10 +840,41 @@ export function App() {
           <LimitsPanel
             bundle={bundle ?? state.bundle}
             profile={profile}
+            unchecked={unchecked}
             onChange={setProfile}
           />
         </div>
       </>
+    ) : null;
+
+  const legend =
+    state.status === "ready" ? (
+      <Legend
+        title={viewName ? `${viewName} score` : "Livability score"}
+        low={ends?.low ?? "Worse"}
+        high={ends?.high ?? "Better"}
+        unit={ends?.unit}
+        options={viewChoices}
+        view={viewName ? view : null}
+        note={viewNote}
+        fewHomes={countsHomes}
+        phone={phone}
+        onView={setView}
+        opacity={opacity}
+        onOpacity={setOpacity}
+        colourBy={colourBy}
+        onColourBy={(next) => {
+          setColourBy(next);
+          saveColourBy(next, browserStorage());
+        }}
+        region={state.bundle.manifest.region.name}
+        spread={spread}
+        topMarked={!viewName && top.length > 0}
+        leftOut={leftOut}
+        withoutData={viewNote ? 0 : withoutData}
+        outOfReach={outOfReach}
+        planned={sites && { on: showSites, onToggle: setShowSites }}
+      />
     ) : null;
 
   return (
@@ -774,12 +916,14 @@ export function App() {
           cells={cells}
           colours={colours}
           outlines={outlines}
+          unchecked={dots}
           opacity={opacity}
           selected={selected}
           focus={focus}
           onHover={phone ? () => {} : setHover}
           places={places}
           marks={marks}
+          sites={showSites ? sitesDrawn : NO_SITES}
           onSelect={(index) => {
             if (picking !== null && index !== null && bundle) {
               const [lat, lng] = cellToLatLng(bundle.cells[index]);
@@ -842,13 +986,17 @@ export function App() {
               </div>
             </aside>
           ) : (
-            <aside
-              aria-label="Your preferences"
-              data-covers-map
-              className="absolute left-4 top-4 z-10 max-h-[calc(100%-22rem)] w-80 max-w-[calc(100%-2rem)] overflow-y-auto bg-raised p-3 shadow-float"
-            >
-              {preferences}
-            </aside>
+            // One column, so that the preferences give way as the legend grows and never lie under it.
+            <div className="pointer-events-none absolute bottom-6 left-4 top-4 z-10 flex max-w-[calc(100%-2rem)] flex-col justify-between gap-2">
+              <aside
+                aria-label="Your preferences"
+                data-covers-map
+                className="pointer-events-auto relative min-h-0 w-80 max-w-full overflow-y-auto bg-raised p-3 shadow-float"
+              >
+                {preferences}
+              </aside>
+              {legend}
+            </div>
           ))}
         {hover && hovered && !phone && (
           <div
@@ -888,7 +1036,7 @@ export function App() {
               selected !== null && perPlace.length === places.length
                 ? places.map((place, i) => ({
                     name: place.name,
-                    minutes: perPlace[i]?.[selected] ?? Number.NaN,
+                    minutes: perPlace[i]?.[selected] ?? OUT_OF_REACH,
                   }))
                 : []
             }
@@ -904,35 +1052,26 @@ export function App() {
                   }
                 : undefined
             }
+            planned={plannedNearby}
+            inside={
+              schools && selected !== null
+                ? Object.fromEntries(
+                    schoolFactors.map(([phase, id]) => [
+                      id,
+                      <NearestSchoolsList
+                        key={`${phase} ${selected}`}
+                        phase={phase}
+                        near={schoolsNear(schools, selected, phase)}
+                      />,
+                    ]),
+                  )
+                : undefined
+            }
             phone={phone}
             onClose={() => setSelected(null)}
           />
         )}
-        {state.status === "ready" && (
-          <Legend
-            title={viewName ? `${viewName} score` : "Livability score"}
-            low={ends?.low ?? "Worse"}
-            high={ends?.high ?? "Better"}
-            unit={ends?.unit}
-            options={viewChoices}
-            view={viewName ? view : null}
-            note={viewNote}
-            fewHomes={countsHomes}
-            phone={phone}
-            onView={setView}
-            opacity={opacity}
-            onOpacity={setOpacity}
-            colourBy={colourBy}
-            onColourBy={(next) => {
-              setColourBy(next);
-              saveColourBy(next, browserStorage());
-            }}
-            region={state.bundle.manifest.region.name}
-            spread={spread}
-            topMarked={!viewName && top.length > 0}
-            leftOut={leftOut}
-          />
-        )}
+        {phone && legend}
         {guideStep !== null && (
           <Guide
             step={guideStep}

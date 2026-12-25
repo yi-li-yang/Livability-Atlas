@@ -1,11 +1,18 @@
 import { type Bundle, fewHomes } from "../../data/bundle";
 import { rankOf } from "../../scoring/explain";
+import { FAILED, UNCHECKED } from "../../scoring/region";
 
 /**
- * How a hex cell stands: scored and ranked, left out by a hard limit (scored, not ranked), with no
- * data for the factors that count, or with too few homes to be scored (D22).
+ * How a hex cell stands: scored and ranked; scored but not ranked, because it fails a hard limit
+ * ("left-out") or there is no data to check one ("unchecked"); with no data for the factors that
+ * count; or with too few homes to be scored (D22).
  */
-export type KnownPlaceStatus = "scored" | "left-out" | "no-data" | "few-homes";
+export type KnownPlaceStatus =
+  | "scored"
+  | "unchecked"
+  | "left-out"
+  | "no-data"
+  | "few-homes";
 
 /** A hex cell's score and rank by the user's settings, and why it has none where it has none. */
 export interface Standing {
@@ -32,11 +39,13 @@ export function standingOf(
     ? "few-homes"
     : Number.isNaN(score)
       ? "no-data"
-      : excluded[index]
+      : excluded[index] === FAILED
         ? "left-out"
-        : "scored";
+        : excluded[index] === UNCHECKED
+          ? "unchecked"
+          : "scored";
   return {
-    score: status === "scored" || status === "left-out" ? score : null,
+    score: status === "no-data" || status === "few-homes" ? null : score,
     rank: status === "scored" ? rankOf(ascending, score) : null,
     status,
   };
@@ -51,14 +60,15 @@ export interface KnownPlaceRow extends Standing {
 
 const ORDER: Record<KnownPlaceStatus, number> = {
   scored: 0,
-  "left-out": 1,
-  "no-data": 2,
-  "few-homes": 3,
+  unchecked: 1,
+  "left-out": 2,
+  "no-data": 3,
+  "few-homes": 4,
 };
 
 /**
  * The manifest's known places with their scores under the user's preferences, best first: the
- * ranked places by score, then those a hard limit leaves out, then those with no score. A place
+ * ranked places by score, then those with no data to check a hard limit, then those that fail one, then those with no score. A place
  * whose cell the bundle lacks is left out. `ascending` holds the ranked scores, for `rankOf`.
  */
 export function knownPlaceRows(

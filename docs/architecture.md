@@ -46,6 +46,9 @@ web app (React, in each user's browser)
 | `cell-stations.parquet` | For each hex cell, its 8 quickest stations within a 40-minute street walk, and the walking minutes to each |
 | `station-matrix.parquet` | Station-to-station public-transport times in whole minutes, including the wait to board and the walks between stations at a change ([spec](specs/2026-11-22-own-places.md)) |
 | `postcodes.parquet` | The region's postcodes and their position, so that the app finds a user's postcode without sending it anywhere |
+| `planned-sites.parquet` | The sites where something is going to be built: name, place, stage, homes, rooms, storeys and the council's reference ([spec](specs/2026-12-23-planned-sites.md)). Only in a local-only build, while the dataset is marked `public: false`; the manifest names it when it is there |
+| `schools.parquet` | The state schools near a hex cell: name, ages, what narrows who can go there, and the published result with its years ([spec](specs/2026-12-24-nearest-schools.md)) |
+| `cell-schools.parquet` | For each hex cell, up to 6 of the nearest schools of each phase, and the walking minutes to each. The web app loads both files once a user who counts schools opens a hex cell |
 | `areas.geojson` | Neighbourhood outlines and names |
 | `qa.md` | The QA report: checks, coverage, and changes since the last build |
 

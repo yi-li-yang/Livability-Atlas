@@ -209,6 +209,10 @@ describe("limits", () => {
     ]);
   });
 
+  it("are dropped where the number is too large to be one", () => {
+    expect(decodeProfile("v=2&l=a:max:1e999").limits).toBeUndefined();
+  });
+
   it("on a factor that is no longer a measured indicator are dropped", () => {
     const old = {
       weights: {},
@@ -219,8 +223,44 @@ describe("limits", () => {
     };
     const known = new Set(["groceries", "supermarket-walk"]);
     expect(
-      pruneProfile(old, known, new Set(["supermarket-walk"])).limits,
+      pruneProfile(old, known, (l) => l.indicator === "supermarket-walk")
+        .limits,
     ).toEqual([{ indicator: "supermarket-walk", max: 8 }]);
+  });
+
+  it("move to the measure that took the place of the old one", () => {
+    const old = {
+      weights: { "walk-to-green-space": 5 },
+      limits: [{ indicator: "walk-to-green-space", max: 10 }],
+    };
+    const known = new Set(["walk-to-green-space", "nearest-green-space"]);
+    const pruned = pruneProfile(
+      old,
+      known,
+      (l) => l.indicator === "nearest-green-space",
+    );
+    expect(pruned.weights).toEqual({ "walk-to-green-space": 5 });
+    expect(pruned.limits).toEqual([
+      { indicator: "nearest-green-space", max: 10 },
+    ]);
+    // A bundle from before the change still measures the old one.
+    const before = new Set(["walk-to-green-space"]);
+    expect(pruneProfile(old, before).limits).toEqual(old.limits);
+  });
+
+  it("keep the newer of two limits on a measure that was moved", () => {
+    const both = {
+      weights: {},
+      limits: [
+        { indicator: "walk-to-green-space", max: 10 },
+        { indicator: "nearest-green-space", max: 7 },
+      ],
+    };
+    const known = new Set(["walk-to-green-space", "nearest-green-space"]);
+    expect(
+      pruneProfile(both, known, (l) => l.indicator === "nearest-green-space")
+        .limits,
+    ).toEqual([{ indicator: "nearest-green-space", max: 7 }]);
   });
 
   it("are pruned to the indicators that the bundle has", () => {

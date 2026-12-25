@@ -9,6 +9,7 @@ from pathlib import Path
 
 from atlas.catalogue.load import Catalogue
 from atlas.publish.bundle import previous_version, publish_latest, published_version
+from atlas.publish.listings import PLANNED_SITES_FILE
 from atlas.qa.regional import Regional
 from atlas.qa.report import Report, check_bundle, write_report
 
@@ -39,10 +40,18 @@ def check(
 
 def not_public(bundle: Path, catalogue: Catalogue) -> list[str]:
     """The datasets of a bundle that may not go into the public build, such as those of a build
-    made with `--local-only`."""
+    made with `--local-only`. The dataset of the planned sites counts wherever the bundle holds
+    their file, whether or not the manifest lists it, and a file that no manifest entry explains
+    may not be published either."""
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
     closed = {d.id for d in catalogue.datasets.datasets if not d.public}
-    return sorted({d["id"] for d in manifest["datasets"]} & closed)
+    held = {d["id"] for d in manifest["datasets"]}
+    planned = manifest.get("planned_sites")
+    if planned is not None:
+        held.add(planned["dataset"])
+    elif (bundle / PLANNED_SITES_FILE).exists():
+        return sorted(held & closed) + [PLANNED_SITES_FILE]
+    return sorted(held & closed)
 
 
 def release(

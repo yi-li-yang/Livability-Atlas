@@ -8,6 +8,8 @@
  * cases of `shared/fixtures/travel/`.
  */
 
+import { OUT_OF_REACH } from "../data/bundle";
+
 /** The mean radius of the Earth, in metres, as the Python reference uses. */
 const EARTH_RADIUS = 6_371_008.8;
 
@@ -75,7 +77,7 @@ export function estimateCase(c: TravelCase): number | null {
     },
     c.place,
   );
-  return Number.isNaN(got) ? null : got;
+  return got === OUT_OF_REACH ? null : got;
 }
 
 /** What the estimate needs for a whole region, from the bundle's travel files. */
@@ -96,7 +98,7 @@ export interface TravelData {
 }
 
 /**
- * The minutes from every cell to one place, with NaN where there is no way within reach. It works
+ * The minutes from every cell to one place, or `OUT_OF_REACH` where there is no way. It works
  * out once the best time from each station to the place, so it takes about as long as the matrix
  * has entries plus the cells' links, a few milliseconds for London.
  */
@@ -140,18 +142,18 @@ export function placeMinutes(data: TravelData, place: Point): Float64Array {
   const out = new Float64Array(cells);
   for (let i = 0; i < cells; i++) {
     const direct = walk(data.centres[i]);
-    let best = direct <= reach_minutes ? direct : Number.POSITIVE_INFINITY;
+    let best = direct <= reach_minutes ? direct : OUT_OF_REACH;
     for (let k = data.cellStart[i]; k < data.cellStart[i + 1]; k++) {
       const total = data.cellMinutes[k] + fromStation[data.cellStation[k]];
       if (total < best) best = total;
     }
-    out[i] = Number.isFinite(best) ? best : Number.NaN;
+    out[i] = best;
   }
   return out;
 }
 
 /**
- * The mean of the minutes to each place, cell by cell, with NaN where any place cannot be reached:
+ * The mean of the minutes to each place, cell by cell, or `OUT_OF_REACH` where any place cannot be reached:
  * the value of the travel time indicator once the user has places of their own.
  */
 export function meanMinutes(perPlace: readonly Float64Array[]): Float64Array {

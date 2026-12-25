@@ -2,7 +2,6 @@ import json
 import zipfile
 from pathlib import Path
 
-import geopandas as gpd
 import h3
 import numpy as np
 import pandas as pd
@@ -12,7 +11,7 @@ import rasterio
 from openpyxl import Workbook
 from pyproj import Transformer
 from rasterio.transform import from_origin
-from shapely.geometry import Point, box
+from shapely.geometry import box
 from typer.testing import CliRunner
 
 from atlas import build as build_module
@@ -31,7 +30,6 @@ from atlas.datasets.countries.gb.addresses import address_key
 from atlas.datasets.countries.gb.ea_flood_risk import LOW, MEDIUM, VERY_LOW, Mosaic
 from atlas.families import Family
 from atlas.indicators import crime
-from atlas.indicators import education as education_module
 from atlas.paths import CATALOGUE_DIR
 from atlas.qa.facts import Facts, expect
 from atlas.qa.regional import Regional
@@ -188,9 +186,15 @@ def synthetic_streets(tmp_path: Path) -> Path:
 
 
 def synthetic_stations(tmp_path: Path) -> Path:
-    """One station entrance, at the west end of AREA."""
+    """An entrance 200 m or so west of the one station of the lines, in the east of AREA, and a
+    station at the west end where no line stops."""
     path = tmp_path / "naptan.csv"
-    rows = ["StopType,Status,Longitude,Latitude", "RLY,active,-0.1510,51.5120"]
+    entrance, closed = TO_BNG.transform(-0.1315, 51.5120), TO_BNG.transform(-0.1510, 51.5120)
+    rows = [
+        "ATCOCode,StopType,Status,Easting,Northing",
+        f"4900DOOR1,RSE,active,{entrance[0]:.0f},{entrance[1]:.0f}",
+        f"9100CLOSED,RLY,active,{closed[0]:.0f},{closed[1]:.0f}",
+    ]
     path.write_text("\n".join(rows) + "\n", encoding="utf-8")
     return path
 
@@ -201,39 +205,14 @@ def synthetic_schools(tmp_path: Path) -> Path:
     west = TO_BNG.transform(-0.1495, 51.5120)
     east = TO_BNG.transform(-0.1255, 51.5120)
     rows = [
-        "URN,EstablishmentStatus (name),EstablishmentTypeGroup (name),TypeOfEstablishment (name),"
+        "URN,LA (code),EstablishmentNumber,EstablishmentStatus (name),"
+        "EstablishmentTypeGroup (name),TypeOfEstablishment (name),"
         "PhaseOfEducation (name),Easting,Northing",
-        f"1,Open,Academies,Academy converter,Primary,{west[0]:.0f},{west[1]:.0f}",
-        f"2,Open,Academies,Academy converter,Secondary,{east[0]:.0f},{east[1]:.0f}",
+        f"1,202,2001,Open,Academies,Academy converter,Primary,{west[0]:.0f},{west[1]:.0f}",
+        f"2,202,4001,Open,Academies,Academy converter,Secondary,{east[0]:.0f},{east[1]:.0f}",
     ]
     path = tmp_path / "edubasealldata20261028.csv"
     path.write_text("\n".join(rows) + "\n", encoding="cp1252")
-    return path
-
-
-def synthetic_inspections(tmp_path: Path) -> Path:
-    """Ofsted's judgements of the two schools of AREA: the west one good, the east one requiring
-    improvement."""
-    areas = [
-        "Inclusion",
-        "Curriculum and teaching",
-        "Achievement",
-        "Attendance and behaviour",
-        "Personal development and wellbeing",
-        "Leadership and governance",
-        "Early years (where applicable)",
-        "Post-16 provision (where applicable)",
-    ]
-    head = ["URN", "Ofsted phase", "Safeguarding standards", *areas]
-    head += ["Latest OEIF overall effectiveness", "Ungraded inspection overall outcome"]
-    blanks = [""] * (len(areas) + 1)
-    rows = [
-        ",".join(head),
-        ",".join(["1", "Primary", *blanks, "2", ""]),
-        ",".join(["2", "Secondary", *blanks, "3", ""]),
-    ]
-    path = tmp_path / "latest-inspections.csv"
-    path.write_text("\n".join(rows) + "\n", encoding="latin-1")
     return path
 
 
@@ -268,6 +247,7 @@ def synthetic_line_stops() -> pd.DataFrame:
             "Latitude": 51.5120,
             "Longitude": -0.1285,
             "zone": ["3", "3", "", "", ""],
+            "hub": "",
         }
     )
 
@@ -284,6 +264,8 @@ def synthetic_sales() -> tuple[pd.DataFrame, pd.DataFrame]:
             "paon": houses,
             "saon": [""] * 30,
             "street": ["EAST ROAD"] * 30,
+            "locality": [""] * 30,
+            "town": ["LONDON"] * 30,
         }
     )
     certificates = pd.DataFrame(
@@ -348,23 +330,6 @@ def synthetic_postcodes(tmp_path: Path) -> Path:
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr("Data/CSV/w.csv", f'"W1 1AA",10,{east[0]:.0f},{east[1]:.0f},"E92000001"\n')
     return path
-
-
-def synthetic_greenspace(tmp_path: Path) -> Path:
-    """A park of 3 ha with one way in on foot, at the west end of AREA."""
-    west = TO_BNG.transform(-0.1500, 51.5120)
-    package = tmp_path / "opgrsp_gb.gpkg"
-    x, y = west
-    park = box(x - 150, y - 100, x - 150 + 300, y - 100 + 100)  # 3 ha
-    gpd.GeoDataFrame(
-        {"id": ["park"], "function": ["Public Park Or Garden"]}, geometry=[park], crs="EPSG:27700"
-    ).to_file(package, layer="greenspace_site", driver="GPKG")
-    gpd.GeoDataFrame(
-        {"id": ["gate"], "access_type": ["Pedestrian"], "ref_to_greenspace_site": ["park"]},
-        geometry=[Point(x, y)],
-        crs="EPSG:27700",
-    ).to_file(package, layer="access_point", driver="GPKG", mode="a")
-    return package
 
 
 def synthetic_air(tmp_path: Path) -> Path:
@@ -560,6 +525,17 @@ def synthetic_ages() -> pd.DataFrame:
     return table
 
 
+def synthetic_district_rents() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The rents by borough and by postcode district: W1's are what Westminster's are."""
+    columns = ["area", "bedrooms", "count", "median"]
+    boroughs = [
+        ("Camden", "One Bedroom", 500.0, 1900.0),
+        ("Westminster", "One Bedroom", 500.0, 2500.0),
+    ]
+    districts = [("W1", "One Bedroom", 200.0, 2500.0)]
+    return pd.DataFrame(boroughs, columns=columns), pd.DataFrame(districts, columns=columns)
+
+
 def use_synthetic_data(monkeypatch, tmp_path):
     # London's facts are about London, which this synthetic data is not: the QA report has none.
     monkeypatch.setattr("atlas.qa.report.regional_of", lambda region: Regional({}, [], []))
@@ -580,11 +556,11 @@ def use_synthetic_data(monkeypatch, tmp_path):
     streets, stations = synthetic_streets(tmp_path), synthetic_stations(tmp_path)
     monkeypatch.setattr(build_module.openstreetmap, "fetch", lambda data_dir, region: streets)
     monkeypatch.setattr(build_module.naptan, "fetch", lambda data_dir: stations)
+    monkeypatch.setattr(build_module.tfl_stationdata, "fetch", lambda data_dir: (tmp_path / "g",))
+    no_doors = pd.DataFrame({"station": [], "Latitude": [], "Longitude": []})
+    monkeypatch.setattr(build_module.tfl_stationdata, "read_doors", lambda gtfs: no_doors)
     schools = synthetic_schools(tmp_path)
     monkeypatch.setattr(build_module.gias, "fetch", lambda data_dir: schools)
-    inspections = synthetic_inspections(tmp_path)
-    monkeypatch.setattr(build_module.ofsted, "fetch", lambda data_dir: inspections)
-    monkeypatch.setattr(education_module, "MINIMUM_JUDGED", 2)  # the area has two schools
     tiles = {
         kind: [synthetic_noise_tile(tmp_path, kind, level)]
         for kind, level in (("road", 65.0), ("rail", 50.0), ("aircraft", 60.0))
@@ -604,6 +580,10 @@ def use_synthetic_data(monkeypatch, tmp_path):
         build_module.ons_rents,
         "read_rents",
         lambda path: {"E09000007": 2900.0, "E09000033": 3100.0},
+    )
+    monkeypatch.setattr(build_module.ons_london_rents, "fetch", lambda data_dir: tmp_path / "local")
+    monkeypatch.setattr(
+        build_module.ons_london_rents, "read_rents", lambda path: synthetic_district_rents()
     )
     monkeypatch.setattr(build_module.mhclg_council_tax, "fetch", lambda data_dir: tmp_path / "tax")
     monkeypatch.setattr(
@@ -642,8 +622,6 @@ def use_synthetic_data(monkeypatch, tmp_path):
     monkeypatch.setattr(build_module.census_age, "read_groups", lambda path: synthetic_ages())
     air = synthetic_air(tmp_path)
     monkeypatch.setattr(build_module.laei, "fetch", lambda data_dir: air)
-    park = synthetic_greenspace(tmp_path)
-    monkeypatch.setattr(build_module.os_open_greenspace, "fetch", lambda data_dir: park)
     gp_files, postcodes = synthetic_gp_practices(tmp_path), synthetic_postcodes(tmp_path)
     monkeypatch.setattr(build_module.nhs_ods, "fetch", lambda data_dir: gp_files)
     monkeypatch.setattr(build_module.code_point, "fetch", lambda data_dir: postcodes)
@@ -661,7 +639,9 @@ def use_synthetic_data(monkeypatch, tmp_path):
         build_module.epc, "certificates", lambda data_dir, region, codes: certificates
     )
     # 12 homes with a certificate, all at the one postcode, W1 1AA, in the east of AREA.
-    stock = pd.DataFrame({"postcode": ["W11AA"] * 12, "efficiency": [70.0] * 12})
+    stock = pd.DataFrame(
+        {"postcode": ["W11AA"] * 12, "efficiency": [70.0] * 12, "tenure": ["private"] * 12}
+    )
     monkeypatch.setattr(build_module.epc, "stock", lambda data_dir, region, codes: stock)
     monkeypatch.setattr(build_module.tfl_lines, "fetch", lambda data_dir: tmp_path / "lines")
     monkeypatch.setattr(
@@ -858,8 +838,9 @@ def test_the_bundle_holds_the_walk_to_the_nearest_station(monkeypatch, tmp_path)
     minutes = table["station_proximity"]
     lng = pd.Series([h3.cell_to_latlng(c)[1] for c in table["cell"]], index=table.index)
     assert minutes.notna().all()
-    # The station is at the west end: the walk gets longer eastwards, up to about 20 minutes.
-    assert minutes[lng < -0.145].median() < minutes[lng > -0.130].median()
+    # Lines stop in the east only: the walk gets longer westwards, up to about 20 minutes, and the
+    # station at the west end, where no line stops, does not count.
+    assert minutes[lng > -0.130].median() < minutes[lng < -0.145].median()
     assert 10 < minutes.max() < 40
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
     assert "station-proximity" in {i["id"] for i in manifest["indicators"]}
@@ -892,19 +873,6 @@ def test_the_bundle_holds_the_walk_to_the_nearest_gp_practice(monkeypatch, tmp_p
     assert table[lng > -0.130]["gp_walk"].median() < table[lng < -0.145]["gp_walk"].median()
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
     assert "gp-walk" in {i["id"] for i in manifest["indicators"]}
-
-
-def test_the_bundle_holds_the_walk_to_the_nearest_green_space(monkeypatch, tmp_path):
-    use_synthetic_data(monkeypatch, tmp_path)
-    bundle = build_region("london", data_dir=tmp_path / "data")
-    table = pq.read_table(bundle / "cells.parquet").to_pandas()
-    lng = pd.Series([h3.cell_to_latlng(c)[1] for c in table["cell"]], index=table.index)
-    # The only way into a park is at the west end, so the walk gets longer eastwards.
-    assert table["walk_to_green_space"].notna().all()
-    walks = table["walk_to_green_space"]
-    assert walks[lng < -0.145].median() < walks[lng > -0.130].median()
-    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
-    assert "walk-to-green-space" in {i["id"] for i in manifest["indicators"]}
 
 
 def test_the_bundle_holds_the_mean_nitrogen_dioxide_and_fine_particles_of_each_cell(
@@ -1000,8 +968,8 @@ def test_a_commercial_build_leaves_out_the_indicators_whose_dataset_has_no_comme
     bundle = build_region("london", data_dir=tmp_path / "data", commercial=True)
     table = pq.read_table(bundle / "cells.parquet")
     assert "no2" not in table.column_names and "pm25" not in table.column_names
-    assert (
-        "buying_cost" not in table.column_names
+    assert not {"buying_cost", "renting_cost"} & set(
+        table.column_names
     )  # the addresses' licence is not for commercial use
     assert "gp_walk" in table.column_names  # the cleared ones stay
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
@@ -1093,14 +1061,16 @@ def test_the_bundle_holds_the_counts_cuisines_and_hygiene_near_each_cell(monkeyp
     assert {"cafes", "restaurant-choice", "cuisine-variety", "food-hygiene"} <= ids
 
 
-def test_the_bundle_gives_each_cell_the_rent_and_council_tax_of_its_borough(monkeypatch, tmp_path):
+def test_the_bundle_gives_every_cell_a_rent_and_the_boroughs_council_tax(monkeypatch, tmp_path):
     use_synthetic_data(monkeypatch, tmp_path)
     bundle = build_region("london", data_dir=tmp_path / "data")
     table = pq.read_table(bundle / "cells.parquet").to_pandas()
     lng = pd.Series([h3.cell_to_latlng(c)[1] for c in table["cell"]], index=table.index)
-    assert table["renting_cost"].notna().all() and table["council_tax"].notna().all()
-    assert set(table[lng < -0.14]["renting_cost"]) == {2900.0}  # Camden
-    assert set(table[lng > -0.135]["renting_cost"]) == {3100.0}  # Westminster
+    # All the homes are in one cell of Westminster, so that cell has the borough's average rent,
+    # and the cells without homes take a rent from near them.
+    assert table[table["homes"] > 0]["renting_cost"].to_list() == pytest.approx([3100.0])
+    assert table["renting_cost"].notna().all()
+    assert table["council_tax"].notna().all()
     assert set(table[lng < -0.14]["council_tax"]) == {2207.55}
     assert set(table[lng > -0.135]["council_tax"]) == {1056.0}
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
@@ -1208,16 +1178,6 @@ def test_the_bundle_holds_the_distance_to_the_nearest_ae_department(monkeypatch,
     assert "ae-distance" in {i["id"] for i in manifest["indicators"]}
 
 
-def test_the_bundle_holds_the_share_of_nearby_schools_that_meet_the_standard(monkeypatch, tmp_path):
-    use_synthetic_data(monkeypatch, tmp_path)
-    bundle = build_region("london", data_dir=tmp_path / "data")
-    table = pq.read_table(bundle / "cells.parquet").to_pandas()
-    found = table["school_inspections"].dropna()
-    assert len(found) > 0 and set(found) == {50.0}  # one of the two schools is good
-    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
-    assert "school-inspections" in {i["id"] for i in manifest["indicators"]}
-
-
 def test_the_bundle_holds_the_fare_zone_of_the_nearest_station(monkeypatch, tmp_path):
     use_synthetic_data(monkeypatch, tmp_path)
     bundle = build_region("london", data_dir=tmp_path / "data")
@@ -1296,3 +1256,50 @@ def test_a_commercial_build_leaves_out_a_familys_indicator_whose_dataset_is_not_
     assert (
         "sunday_times_best_places" not in pq.read_table(commercial / "cells.parquet").column_names
     )
+
+
+def _with_a_planned_site(monkeypatch):
+    from atlas.families import Family
+    from atlas.publish.listings import PlannedSite, PlannedSites
+
+    site = PlannedSite(
+        name="Gas Works",
+        borough="Camden",
+        ref="24/1",
+        stage="waiting",
+        lat=51.5,
+        lng=-0.1,
+        homes=90,
+        left=90,
+        rooms=0,
+        rooms_left=0,
+        counted=90.0,
+        floorspace=None,
+        storeys=None,
+        since=None,
+    )
+    family = Family(
+        "sites",
+        lambda ctx: {},
+        listing=lambda ctx: PlannedSites([site], "gla-planning-schemes", (), 500.0, "2026-12-23"),
+        listing_from=("gla-planning-schemes",),
+    )
+    monkeypatch.setattr(build_module.families, "discover", lambda: [family])
+
+
+@pytest.mark.parametrize(
+    ("public", "commercial", "held"),
+    [(True, False, False), (False, False, True), (False, True, False)],
+)
+def test_only_a_local_build_that_is_not_commercial_holds_the_planned_sites(
+    monkeypatch, tmp_path, public, commercial, held
+):
+    use_synthetic_data(monkeypatch, tmp_path)
+    _with_a_planned_site(monkeypatch)
+    bundle = build_region(
+        "london", data_dir=tmp_path / "data", public=public, commercial=commercial, publish=False
+    )
+    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+    assert (bundle / "planned-sites.parquet").exists() is held
+    assert (manifest.get("planned_sites") is not None) is held
+    assert ("gla-planning-schemes" in {d["id"] for d in manifest["datasets"]}) is held

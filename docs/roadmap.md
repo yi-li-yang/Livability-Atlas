@@ -103,7 +103,7 @@ Each milestone ends when its checks pass. The order follows what depends on what
 
 ## Phase 2: depth and trust
 
-Paused: the project is in maintenance mode (D27, [maintenance.md](maintenance.md)). The goal was the Phase 2 items in the [backlog](backlog.md#phase-2-depth-and-trust), in priority order, with the exit criteria that the top 20 factors are built and a data refresh runs with one command. The data refresh shipped with maintenance mode: it runs once a quarter on GitHub Actions, with checks that stop a build that moved far from the live one.
+In progress again since 2026-12-23 (D27). The goal is the Phase 2 items in the [backlog](backlog.md#phase-2-depth-and-trust), in priority order, with the exit criteria that the top 20 factors are built and a data refresh runs with one command. The data refresh shipped with maintenance mode: it runs once a quarter on GitHub Actions, with checks that stop a build that moved far from the live one.
 
 ## Phase 3: more places (not planned)
 

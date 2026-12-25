@@ -17,7 +17,7 @@ export function minutesToPlaces(
 /**
  * The bundle as the user's places make it: the travel indicator that the manifest's `travel`
  * names holds the mean of the estimated minutes to the user's places, in place of the minutes to
- * the region's default places. Everything else, and the bundle itself, stays as it was.
+ * the region's default places, or `OUT_OF_REACH` where one cannot be reached. Everything else, and the bundle itself, stays as it was.
  */
 export function withPlaces(
   bundle: Bundle,
@@ -27,9 +27,7 @@ export function withPlaces(
   const indicator = bundle.manifest.indicators.find((i) => i.id === id);
   if (!indicator || perPlace.length === 0) return bundle;
   const mean = meanMinutes(perPlace);
-  const values: Value[] = Array.from(mean, (m) =>
-    Number.isNaN(m) ? null : Math.round(m * 10) / 10,
-  );
+  const values: Value[] = Array.from(mean, (m) => Math.round(m * 10) / 10);
   return {
     ...bundle,
     columns: { ...bundle.columns, [indicator.column]: values },

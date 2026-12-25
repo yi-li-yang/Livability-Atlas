@@ -45,6 +45,7 @@ Data reaches hex cells according to its type:
 | Polygons | An area-weighted share | Parks, flood zones |
 | Rasters | An area-weighted mean, computed with exactextract. For noise, the mean of the levels at the cell's addresses, which matches the average of the addresses' own scores far better ([S5](../spikes/S5-noise-aggregation.md)) | Air quality, noise |
 | Values for administrative areas | Joined to hex cells by containment | Council tax by borough |
+| Values for administrative areas, with finer evidence of how they differ inside | The area's value, moved in each hex cell by a formula and scaled so that the area still averages its value. An estimate ([S3](../spikes/S3-sales-and-rents.md#reopened-a-rent-for-each-hex-cell)) | Rent by borough, moved by prices per m² and by the rents of postcode districts |
 
 ## 2. The factor tree
 
@@ -106,7 +107,7 @@ score
 
 **Lookup.** A category that the curve does not list counts as missing data.
 
-**Region ramp.** Where no standard and no natural scale gives the thresholds, the build takes them from the region's own values and writes them into the bundle as a plain ramp, so that the bundle states its thresholds as numbers (D25). It uses the values of the hex cells with homes (section 1), in the displayed region without the buffer zone. From each end it leaves out the most extreme cells, up to 1 in 100 of them, but never a value that a whole area shares: 0.1% or more of the cells, and at least two. So a value per borough, such as a rent, keeps the dearest and the cheapest borough; a value per cell loses its most extreme 1% at each end; and a count keeps 0 as its low end. The catalogue says which end is better (`better: lower` puts the highest value at $t_0$) and whether the ramp is on a log scale. Where the region's values are all the same, the measured indicator cannot tell cells apart, so it has no curve in that bundle, and no score. A choice indicator takes the ends of each option from that option's own values.
+**Region ramp.** Where no standard and no natural scale gives the thresholds, the build takes them from the region's own values and writes them into the bundle as a plain ramp, so that the bundle states its thresholds as numbers (D25). It uses the values of the hex cells with homes (section 1), in the displayed region without the buffer zone. From each end it leaves out the most extreme cells, up to 1 in 100 of them, but never a value that a whole area shares: 0.1% or more of the cells, and at least two. So a value per borough, such as council tax, keeps the dearest and the cheapest borough; a value per cell loses its most extreme 1% at each end; and a count keeps 0 as its low end. The catalogue says which end is better (`better: lower` puts the highest value at $t_0$) and whether the ramp is on a log scale. Where the region's values are all the same, the measured indicator cannot tell cells apart, so it has no curve in that bundle, and no score. A choice indicator takes the ends of each option from that option's own values.
 
 **Why thresholds, and why not ranks.** With a region ramp, every region's best hex cell scores 1, so a score means "good for this region", not "good". Fixed thresholds keep scores comparable across regions, as long as the measured indicator itself is comparable (section 9), so a standard or a natural scale comes first. A rank (a percentile) would also be relative to the region, and it hides the amount. Until D25, London's rents of £2,834 and £3,739 a month scored 6 and 0.5, because a rank follows how many hex cells each borough has, and £5 between two outer boroughs moved a cell 6 points.
 
@@ -169,18 +170,20 @@ s_n = \exp\left(\frac{\sum_{c \in A(n)} w_c \, \ln \max(s_c,\, \varepsilon)}{\su
 ## 6. Hard limits
 
 - A hard limit is a must-have rule on the raw value of a measured indicator, or on its category: at most a number (`max`), at least a number (`min`), in a list of categories (`in`), or not in one (`not_in`). Rent no higher than the user's cap is a `max`, and flood risk not "high" is a `not_in`. A value that meets a number exactly passes.
-- Hard limits apply before scoring. A hex cell that fails one is excluded: shown grey and not ranked. It still has a score, which its detail view can show.
-- A hex cell that lacks the data a hard limit needs is kept, and flagged "could not check" for that limit. Only a failed limit excludes a hex cell.
+- Hard limits apply before scoring. A hex cell counts only if it is known to meet every one. One that fails a limit is excluded: shown grey and not ranked. It still has a score, which its detail view can show.
+- A hex cell that lacks the data a hard limit needs could not be checked against it, and is excluded too. A hard limit is a must-have, so a place that is not known to meet it must not be offered as one that does. The interface keeps the two apart: a failed limit reads "Left out", and a limit that could not be checked reads "No data to check", with a count. Where a hex cell fails one limit and could not be checked against another, it has failed.
 
 ## 7. Missing data and data coverage
 
-A value of 0 is data. A value is missing only where the dataset has none for the hex cell, such as PTAL outside Greater London, which is not band 0. A measured indicator for which the catalogue has no curve yet is not scored. Missing parts are skipped, and the remaining weights are renormalised (section 5). Data coverage tells the user how much of their weight a score rests on. It adds up the shares of total weight of the measured indicators that have data:
+A value of 0 is data. A value is missing only where the dataset has none for the hex cell, such as PTAL outside Greater London, which is not band 0. A travel time to a place that cannot be reached is not missing: it is known, and infinite, so it fails a hard limit of "at most" and meets one of "at least". No curve scores it, so for the score alone it is skipped like a missing value. A measured indicator for which the catalogue has no curve yet is not scored. Missing parts are skipped, and the remaining weights are renormalised (section 5). Data coverage tells the user how much of their weight a score rests on. It adds up the shares of total weight of the measured indicators that have data:
 
 ```math
 D = \sum_{i \text{ with data}} P_i
 ```
 
 Hex cells with data coverage below 70% ($D < 0.7$) are flagged.
+
+**What skipping does to a ranking.** Skipping a missing part gives it, in effect, the mean score of the hex cell's other parts. That is fair where the data are missing by chance. It flatters a hex cell whose missing part would be weak: until December 2026 the City of London had no rent, so its cells were ranked on everything but their rent, and two of them came first and second in London. The flag does not catch this, because one missing essential leaves the coverage above 70%. So each essential (a factor that counts at the start) must have a value in every neighbourhood: a build where a whole neighbourhood with homes lacks one fails its QA report.
 
 A hex cell with few or no homes (section 1) is not a case of missing data: it has no score at all, whatever data it has, and no data coverage.
 
@@ -242,6 +245,7 @@ Some factors overlap:
 - Deprivation indices already contain crime and income.
 - Published rankings and resident wellbeing already reflect other factors.
 - Brand presence partly mirrors house prices.
+- Renting cost takes part of its differences inside a borough from the price per m², which is buying cost. A user who counts both counts those differences twice.
 
 Composite indices and supporting factors therefore get low default weights, and the factor tree shows what overlaps.
 
@@ -273,7 +277,7 @@ Status: done in step 0.5. `shared/fixtures/scoring/` holds one JSON file for eac
 | `hard_limits` | Each has an `id`, an `indicator` (a measured indicator's `id`), and one of `max`, `min`, `in` or `not_in` |
 | `expected.score` | The livability score, 0 to 100 and unrounded, or `null` when no factor is active |
 | `expected.coverage`, `low_coverage` | Data coverage $D$ (section 7), and whether it is under 0.7 |
-| `expected.excluded`, `limits` | Whether a failed hard limit excludes the hex cell, and each limit as `pass`, `fail` or `could_not_check` |
+| `expected.excluded`, `limits` | Whether the hard limits exclude the hex cell (any result but `pass`), and each limit as `pass`, `fail` or `could_not_check` |
 | `expected.nodes` | For every node: `score`, `share` ($P$), `effective_share` ($E$) and `contribution` ($C$), each `null` where the node has none |
 
 The interface rounds the livability score to a whole number for display, and ranks on the unrounded score.
@@ -297,7 +301,8 @@ The interface rounds the livability score to a whole number for display, and ran
 | `no-score` | With no active factor the hex cell has no livability score |
 | `weights-are-relative` | Children weighted 2 and 2 split a parent like 5 and 5 |
 | `nested-contributions` | Three levels, with contributions that add up at each |
-| `hard-limit-fail`, `hard-limit-pass`, `hard-limit-could-not-check` | Failed, passed, exactly met and unchecked limits |
+| `hard-limit-out-of-reach` | An infinite travel time (`1e999` in the file) fails a limit at most, meets one at least, and has no score |
+| `hard-limit-fail`, `hard-limit-pass`, `hard-limit-could-not-check` | Failed, passed, exactly met and unchecked limits: all but a pass exclude the hex cell |
 | `zero-is-data` | A zero or the lowest band is scored, and an absent value is missing |
 
 A change to the method changes the fixtures in the same pull request, and both engines are run against them in CI.

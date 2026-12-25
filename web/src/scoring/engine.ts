@@ -59,7 +59,7 @@ export interface ScoreResult {
   /** The share of the total weight that has data. */
   coverage: number;
   low_coverage: boolean;
-  /** Whether a failed hard limit excludes the hex cell. */
+  /** Whether the hex cell is not known to meet every hard limit: it fails one, or lacks the data. */
   excluded: boolean;
   limits: Record<string, LimitResult>;
   nodes: Record<string, NodeResult>;
@@ -219,7 +219,7 @@ export function scoreCell(input: ScoreCase): ScoreResult {
     score: root === null ? null : 100 * root,
     coverage,
     low_coverage: coverage < LOW_COVERAGE,
-    excluded: Object.values(limits).includes("fail"),
+    excluded: Object.values(limits).some((result) => result !== "pass"),
     limits,
     nodes,
   };

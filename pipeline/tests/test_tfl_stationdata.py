@@ -1,9 +1,11 @@
 import io
 import zipfile
 
+import pandas as pd
 import pytest
 
 from atlas.datasets.cities.london import tfl_stationdata
+from atlas.indicators.transport import place_stops
 
 HEADER = (
     "stop_id,stop_code,stop_name,stop_desc,stop_lat,stop_lon,location_type,parent_station,"
@@ -77,13 +79,103 @@ def test_a_station_lies_at_the_mean_of_its_points(stations):
     assert stations.loc["A", "name"] == "Alpha"
 
 
-def test_the_family_walks_to_stations_step_free_at_every_platform(stations):
-    from atlas.families.step_free import step_free_places
+def places(rows: list[tuple[str, float, float]], hubs: dict[str, str] | None = None):
+    """Rows of (stop, latitude, longitude) as `stations.ways_in` gives them, in metres, with the
+    interchange of each stop that is in one."""
+    table = pd.DataFrame(rows, columns=pd.Index(["stop", "Latitude", "Longitude"]))
+    table["hub"] = [(hubs or {}).get(stop, "") for stop in table["stop"]]
+    return pd.DataFrame(place_stops(table)[["stop", "hub", "Easting", "Northing"]])
 
-    places = step_free_places(stations)
-    assert places.index.tolist() == ["A"]
-    assert {"Easting", "Northing"} <= set(places.columns)
-    assert 520_000 < places.loc["A", "Easting"] < 540_000
+
+def test_the_step_free_doors_are_the_points_that_a_path_joins_to_the_street(tmp_path):
+    stops = HEADER + (
+        "A,A,Alpha,,,,1,,,\n"
+        "A-Outside,,Outside Alpha,,,,3,A,,\n"
+        "A-Lift,,Lift,,51.50,-0.10,3,A,,\n"
+        "A-Exit,,Exit,,51.51,-0.11,3,A,,\n"  # a way out only
+        "A-Hall,,Hall,,51.52,-0.12,3,A,,\n"  # inside
+        "A-Plat1,,Platform 1,,,,0,A,,1\n"  # a platform beside the street, with no place
+    )
+    pathways = """pathway_id,from_stop_id,to_stop_id,pathway_mode,is_bidirectional
+p1,A-Lift,A-Outside,1,1
+p2,A-Exit,A-Outside,1,0
+p3,A-Lift,A-Hall,1,1
+p4,A-Outside,A-Plat1,1,1
+"""
+    gtfs = zipped(tmp_path, "gtfs.zip", {"stops.txt": stops, "pathways.txt": pathways})
+    doors = tfl_stationdata.read_doors(gtfs)
+    assert doors.to_dict("list") == {"station": ["A"], "Latitude": [51.50], "Longitude": [-0.10]}
+
+
+def test_the_step_free_doors_carry_their_stations_code():
+    doors = pd.DataFrame(
+        {
+            "station": ["940GZZLUEPK", "HUBKGX"],
+            "Latitude": [51.5498, 51.5305],
+            "Longitude": [0.1986, -0.1261],
+        }
+    )
+    found = tfl_stationdata.nodes(doors)
+    assert found["code"].tolist() == ["ZZLUEPK", "HUBKGX"] * 2
+    assert found["entrance"].tolist() == [False, False, True, True]
+    assert found.loc[0, ["Easting", "Northing"]].tolist() == pytest.approx([552540, 185722], abs=40)
+
+
+def test_a_step_free_station_is_walked_to_at_its_step_free_doors():
+    from atlas.families.step_free import step_free_ways
+
+    stations = pd.DataFrame(
+        {
+            "Latitude": [51.50, 51.60, 51.70, 51.80, 51.803],
+            "Longitude": [-0.10] * 5,
+            "all_step_free": [True, True, False, True, True],
+        },
+        index=["DOORS", "NONE", "STEPS", "HUBX", "CABLE"],
+    )
+    doors = pd.DataFrame(
+        {
+            "station": ["DOORS", "STEPS"],
+            "Latitude": [51.501, 51.701],
+            "Longitude": [-0.10, -0.10],
+        }
+    )
+    ways = places(
+        [
+            ("DOORS", 51.502, -0.10),
+            ("NONE", 51.601, -0.10),
+            ("X", 51.801, -0.10),
+            ("NONE", 51.602, -0.10),
+        ],
+        hubs={"X": "HUBX"},
+    )
+    found = step_free_ways(stations, doors, ways)
+    # Its step-free door; the ways into one without; and those into an interchange without, by its
+    # own stations. No line stops at the cable car, so it is no station.
+    expected = [
+        ("DOORS", 51.501, -0.10),
+        ("NONE", 51.601, -0.10),
+        ("X", 51.801, -0.10),
+        ("NONE", 51.602, -0.10),
+    ]
+    assert found.to_numpy() == pytest.approx(
+        places(expected)[["Easting", "Northing"]].to_numpy(), abs=0.01
+    )
+
+
+def test_a_step_free_station_where_no_line_stops_does_not_count():
+    """A station that is closed for long, or not open yet, can stay in TfL's topology."""
+    from atlas.families.step_free import step_free_ways
+
+    ids = ["OPEN", "CLOSED", "HUBOPEN", "HUBCLOSED"]
+    lat = [51.50, 51.60, 51.70, 51.80]
+    stations = pd.DataFrame(
+        {"Latitude": lat, "Longitude": [-0.10] * 4, "all_step_free": True}, index=ids
+    )
+    doors = pd.DataFrame({"station": ids, "Latitude": lat, "Longitude": [-0.10] * 4})
+    ways = places([("OPEN", 51.50, -0.10), ("Y", 51.701, -0.10)], hubs={"Y": "HUBOPEN"})
+    found = step_free_ways(stations, doors, ways)
+    expected = places([("OPEN", 51.50, -0.10), ("HUBOPEN", 51.70, -0.10)])
+    assert found.to_numpy() == pytest.approx(expected[["Easting", "Northing"]].to_numpy(), abs=0.01)
 
 
 STATIONS_OSM = """<?xml version="1.0" encoding="UTF-8"?>
@@ -122,20 +214,25 @@ def test_osm_stations_are_read_with_their_wheelchair_tag(tmp_path):
     assert outline["lat"] == pytest.approx(51.4006667, abs=1e-6)
 
 
-def test_an_osm_station_counts_only_away_from_tfl_s_stations_and_when_tagged_yes():
-    import pandas as pd
-
+def test_an_osm_station_counts_away_from_tfl_s_when_tagged_yes_and_a_line_stops_there():
     from atlas.families.step_free import beyond_tfl
 
     tfl = pd.DataFrame({"Latitude": [51.5000], "Longitude": [-0.1000]})
     osm = pd.DataFrame(
         {
-            "name": ["Same as TfL's", "Barnes", "Steps"],
-            "lat": [51.5005, 51.4670, 51.4500],
-            "lng": [-0.1000, -0.2420, -0.2000],
-            "wheelchair": ["yes", "yes", "limited"],
+            "name": ["Same as TfL's", "Barnes", "Steps", "A cable car"],
+            "lat": [51.5005, 51.4670, 51.4500, 51.4000],
+            "lng": [-0.1000, -0.2420, -0.2000, -0.0500],
+            "wheelchair": ["yes", "yes", "limited", "yes"],
         }
     )
-    found = beyond_tfl(osm, tfl)
-    assert found["name"].tolist() == ["Barnes"]
-    assert {"Easting", "Northing"} <= set(found.columns)
+    ways = places(
+        [
+            ("TFL", 51.5000, -0.1000),
+            ("BARNES", 51.4671, -0.2421),
+            ("STEPS", 51.4500, -0.2000),
+            ("BARNES", 51.4675, -0.2430),
+        ]
+    )
+    found = beyond_tfl(osm, tfl, ways)
+    assert found["stop"].tolist() == ["BARNES", "BARNES"]  # both of the ways into it

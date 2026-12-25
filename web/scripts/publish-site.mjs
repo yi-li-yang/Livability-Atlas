@@ -99,7 +99,9 @@ function addBundle() {
   }
   const target = join(site, "bundles", region);
   mkdirSync(join(target, version), { recursive: true });
-  // The manifest, the cells and the travel files for a user's places, which the manifest lists.
+  // The manifest, the cells, and the files that the manifest names: the travel files for a user's
+  // places, the planned sites, which only a bundle that may be published with them has, and the
+  // schools nearest to each cell.
   const manifest = JSON.parse(
     readFileSync(join(bundle, "manifest.json"), "utf8"),
   );
@@ -107,6 +109,8 @@ function addBundle() {
   const files = ["manifest.json", "cells.parquet"].concat(
     ["stations", "cell_stations", "matrix", "postcodes"]
       .map((key) => travel[key])
+      .concat(manifest.planned_sites?.file)
+      .concat(manifest.schools?.file, manifest.schools?.nearest)
       .filter(Boolean),
   );
   for (const file of files) {

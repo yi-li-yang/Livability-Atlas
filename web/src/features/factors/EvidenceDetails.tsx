@@ -1,5 +1,5 @@
 import type { Evidence } from "../../scoring/explain";
-import { describeCurve, evidenceTypeText, formatValue } from "./evidence";
+import { describeCurve, evidenceTypeText, formatMeasured } from "./evidence";
 
 /**
  * The evidence behind one measured indicator in one hex cell (interface layer 5): the raw value
@@ -12,8 +12,8 @@ export function EvidenceDetails({ evidence }: { evidence: Evidence }) {
   const here = indicator.options
     ? option === null
       ? "Nothing picked has a value here"
-      : `${formatValue(value, indicator.unit)}, for ${option}`
-    : formatValue(value, indicator.unit);
+      : `${formatMeasured(value, indicator)}, for ${option}`
+    : formatMeasured(value, indicator);
   return (
     <details className="mt-1 text-xs" data-testid={`evidence-${indicator.id}`}>
       <summary className="cursor-pointer underline">

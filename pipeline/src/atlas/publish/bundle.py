@@ -23,6 +23,7 @@ from atlas.catalogue.load import Catalogue
 from atlas.catalogue.models import Curve, Factor, Preset, Ramp, Region, RegionRamp
 from atlas.indicators.station_matrix import STREET_FACTOR, UNREACHABLE, WALK_METRES_A_MINUTE
 from atlas.publish.curves import resolve
+from atlas.publish.listings import Listing
 from atlas.publish.manifest import (
     Manifest,
     ManifestCurve,
@@ -279,6 +280,7 @@ def _manifest(
     choices: dict[str, list[Choice]],
     neighbourhoods: Neighbourhoods | None = None,
     homes: Homes | None = None,
+    listings: Sequence[Listing] = (),
 ) -> Manifest:
     region = catalogue.regions[region_id]
     leaves = {}
@@ -325,6 +327,8 @@ def _manifest(
         used |= set(neighbourhoods.datasets)
     if homes is not None:
         used |= set(homes.datasets)
+    for listing in listings:
+        used |= set(listing.datasets)
     datasets = [
         ManifestDataset(
             id=d.id,
@@ -396,13 +400,15 @@ def write_bundle(
     neighbourhoods: Neighbourhoods | None = None,
     homes: Homes | None = None,
     travel: Travel | None = None,
+    listings: Sequence[Listing] = (),
     out_dir: Path,
     publish: bool = True,
 ) -> Path:
     """Writes the bundle and returns its folder. `columns` maps indicator ids to raw values, and
-    `choices` maps the ids of choice indicators to their options, each with raw values. With
-    `publish` false the bundle is written but `latest.json` is left alone, for the QA report to
-    check it first (`publish_latest` moves the pointer afterwards)."""
+    `choices` maps the ids of choice indicators to their options, each with raw values. Each of the
+    `listings` adds its own files and its entry in the manifest. With `publish` false the bundle is
+    written but `latest.json` is left alone, for the QA report to check it first (`publish_latest`
+    moves the pointer afterwards)."""
     choices = choices or {}
     if neighbourhoods is not None:
         if len(neighbourhoods.of_cell) != len(cells):
@@ -439,6 +445,7 @@ def write_bundle(
         choices,
         neighbourhoods,
         homes,
+        listings,
     )
     known = _known_places(catalogue.regions[region_id], cells)
     if known:
@@ -467,6 +474,9 @@ def write_bundle(
     )
     parquet = _parquet(table)
     extra = _travel_files(travel, len(cells)) if travel is not None else {}
+    for listing in listings:
+        extra |= {name: _parquet(table) for name, table in listing.tables(len(cells)).items()}
+        manifest = manifest.model_copy(update={listing.key: listing.entry()})
     if travel is not None:
         manifest = manifest.model_copy(
             update={

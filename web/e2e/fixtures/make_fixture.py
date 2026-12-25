@@ -5,8 +5,9 @@ five crime rates, the options of the two choice indicators, the neighbourhoods, 
 cell (so the parks around Soho have few or none), and the travel
 files cut to these cells (their stations, the matrix between those, and the postcodes around)
 come from a real
-London bundle, so run `just data london` first. The other two indicators are FABRICATED, only so
-that the tests have several factors to weigh: see README.md beside this file. From the repo root:
+London bundle, so run `just data london` first. The other four indicators are FABRICATED, only so
+that the tests have several factors to weigh, and so are the planned sites, whose real list may not
+be published, and the schools: see README.md beside this file. From the repo root:
 
     uv run --project pipeline python web/e2e/fixtures/make_fixture.py
 """
@@ -21,13 +22,23 @@ import pyarrow.parquet as pq
 from atlas.catalogue.load import load_catalogue
 from atlas.indicators import crime
 from atlas.paths import REPO_ROOT, data_dir
-from atlas.publish.bundle import Choice, Homes, Neighbourhoods, Travel, write_bundle
+from atlas.publish.bundle import (
+    Choice,
+    Homes,
+    Neighbourhoods,
+    Travel,
+    write_bundle,
+)
+from atlas.publish.listings import PlannedSite, PlannedSites, School, Schools
 
 OUT = REPO_ROOT / "web" / "e2e" / "fixtures" / "bundles"
 SOHO = h3.latlng_to_cell(51.5136, -0.1337, 9)
 CRIME = list(crime.CATEGORIES)
 # The options of the two choice indicators that the fixture keeps, from the real bundle.
-OPTIONS = {"faith": ("hindu", "sikh"), "your-community": ("religion-hindu", "ethnic-indian")}
+OPTIONS = {
+    "faith": ("hindu", "sikh"),
+    "your-community": ("religion-hindu", "ethnic-indian"),
+}
 
 
 def main() -> None:
@@ -68,7 +79,10 @@ def main() -> None:
     renumbered = {i: n for n, i in enumerate(kept)}
     neighbourhoods = Neighbourhoods(
         listing=[
-            (manifest["neighbourhoods"][i]["name"], manifest["neighbourhoods"][i]["area"])
+            (
+                manifest["neighbourhoods"][i]["name"],
+                manifest["neighbourhoods"][i]["area"],
+            )
             for i in kept
         ],
         of_cell=[None if i is None else renumbered[i] for i in old],
@@ -83,10 +97,14 @@ def main() -> None:
         if "homes" in manifest
         else None
     )
+    # With no value around Soho, so that the tests have hex cells a hard limit cannot check.
+    around_soho = set(h3.grid_disk(SOHO, 1))
     fabricated = {
         # A pattern that varies from cell to cell.
-        "walk-to-green-space": [4 + (i * 7) % 12 for i in range(len(cells))],
-        "gp-walk": [5 + (i * 5) % 9 for i in range(len(cells))],
+        "nearest-green-space": [4 + (i * 7) % 12 for i in range(len(cells))],
+        "gp-walk": [None if c in around_soho else 5 + (i * 5) % 9 for i, c in enumerate(cells)],
+        "primary-schools": [float(WALKS[0])] * len(cells),
+        "primary-school-results": [float(60 + (i * 3) % 20) for i in range(len(cells))],
     }
     travel = _travel(published / version, manifest, table["cell"], cells)
     shutil.rmtree(OUT, ignore_errors=True)
@@ -99,9 +117,136 @@ def main() -> None:
         neighbourhoods=neighbourhoods,
         homes=homes,
         travel=travel,
+        listings=[_planned(), _schools(len(cells))],
         out_dir=OUT,
     )
     print(f"{len(cells)} cells in {bundle}")
+
+
+# The minutes on foot to each of the invented schools, the same from every cell.
+WALKS = (4, 7, 9, 12, 15)
+
+
+def _schools(cell_count: int) -> Schools:
+    """Five invented primary schools: one with three years of results, one whose pupils leave before
+    the tests, one with a single year, one too new to have any, and one that is proposed to close,
+    lacks a year and is off the streets, so that the reasons cut the list short."""
+
+    def school(n: int, name: str, **what) -> School:
+        fields = {
+            "low_age": 3,
+            "high_age": 11,
+            "sex": None,
+            "faith": None,
+            "selective": False,
+            "result": None,
+            "years": ("2023/24", "2024/25", "2025/26"),
+            "latest": None,
+            "since": None,
+            "closes": None,
+            "walk_estimated": False,
+        }
+        return School(urn=n, phase="primary", name=name, **{**fields, **what})
+
+    return Schools(
+        schools=[
+            school(1, "Example Primary School", result=71.4, latest=78.0),
+            school(2, "Example Infant School", high_age=7),
+            school(
+                3,
+                "Example Church School",
+                faith="Church of England",
+                result=64.0,
+                years=("2025/26",),
+            ),
+            school(4, "Example New School", since="2024-09"),
+            school(
+                5,
+                "Example Park School",
+                result=55.0,
+                years=("2023/24", "2025/26"),
+                latest=50.0,
+                closes="2026-12-31",
+                walk_estimated=True,
+            ),
+        ],
+        nearest=[(c, s, float(m)) for c in range(cell_count) for s, m in enumerate(WALKS)],
+        factors={"primary": "primary-education"},
+        datasets=("dfe-gias", "dfe-ks2-performance"),
+    )
+
+
+def _planned() -> PlannedSites:
+    """Eight invented sites around Soho: one of each stage, one without homes, one with rooms, one
+    whose homes nobody counted, and enough of them near the middle that a hex cell's reasons cut the
+    list short. The records of one invented council are old, the City of London's."""
+
+    def site(n: int, name: str, stage: str, lat: float, lng: float, **what) -> PlannedSite:
+        fields = {
+            "homes": 0,
+            "left": what.get("homes", 0),
+            "rooms": 0,
+            "rooms_left": what.get("rooms", 0),
+            "counted": float(what.get("left", what.get("homes", 0)) or 0),
+            "floorspace": None,
+            "storeys": None,
+            "since": "2024-06",
+        }
+        return PlannedSite(
+            name, "Example", f"EX/{n:02}/TEST", stage, lat, lng, **{**fields, **what}
+        )
+
+    return PlannedSites(
+        sites=[
+            site(
+                1,
+                "Example Yard",
+                "building",
+                51.5136,
+                -0.1337,
+                homes=900,
+                left=340,
+                storeys=12,
+            ),
+            site(2, "Example Wharf", "permission", 51.5150, -0.1337, homes=120, storeys=8),
+            site(
+                3,
+                "Example Mews",
+                "waiting",
+                51.5136,
+                -0.1310,
+                homes=45,
+                since="2026-03",
+            ),
+            site(4, "Example Offices", "permission", 51.5120, -0.1337, floorspace=12500.0),
+            site(5, "Example Arcade", "waiting", 51.5136, -0.1385, homes=18, storeys=5),
+            site(6, "Example Dock", "building", 51.5250, -0.1337, homes=2400, left=2400),
+            site(
+                7,
+                "Example Hall",
+                "permission",
+                51.5165,
+                -0.1337,
+                homes=20,
+                rooms=250,
+                counted=120.0,
+            ),
+            site(
+                8,
+                "Example Works",
+                "lapsed",
+                51.5136,
+                -0.1375,
+                homes=None,
+                since="2026-09",
+            ),
+        ],
+        dataset="gla-planning-schemes",
+        also_from=(),
+        radius=500.0,
+        as_of="2026-12-23",
+        old_records={"City of London": "2025-07"},
+    )
 
 
 def _travel(folder, manifest, all_cells, cells) -> Travel | None:
@@ -128,7 +273,10 @@ def _travel(folder, manifest, all_cells, cells) -> Travel | None:
     postcodes = [
         (p, float(lat), float(lng))
         for p, lat, lng in zip(
-            codes.get("postcode", []), codes.get("lat", []), codes.get("lng", []), strict=True
+            codes.get("postcode", []),
+            codes.get("lat", []),
+            codes.get("lng", []),
+            strict=True,
         )
         if south <= lat <= north and west <= lng <= east
     ]

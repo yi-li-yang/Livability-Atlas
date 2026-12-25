@@ -494,6 +494,44 @@
       "title": "ManifestOption",
       "type": "object"
     },
+    "ManifestPlannedSites": {
+      "additionalProperties": false,
+      "description": "The file of the sites where something is going to be built, beside `cells.parquet`, for the\nmap and the reasons. Present only where the build may hold it: its dataset has its own marking\nin the catalogue (`public`), since a list of single schemes is a larger step than a total.",
+      "properties": {
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "dataset": {
+          "title": "Dataset",
+          "type": "string"
+        },
+        "radius": {
+          "title": "Radius",
+          "type": "number"
+        },
+        "as_of": {
+          "title": "As Of",
+          "type": "string"
+        },
+        "old_records": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "title": "Old Records",
+          "type": "object"
+        }
+      },
+      "required": [
+        "file",
+        "dataset",
+        "radius",
+        "as_of"
+      ],
+      "title": "ManifestPlannedSites",
+      "type": "object"
+    },
     "ManifestPreset": {
       "additionalProperties": false,
       "description": "A ready-made preference profile, cut to the factors and indicators of this bundle.",
@@ -643,6 +681,34 @@
         "name"
       ],
       "title": "ManifestRegion",
+      "type": "object"
+    },
+    "ManifestSchools": {
+      "additionalProperties": false,
+      "description": "The files of the state schools nearest to each cell, beside `cells.parquet`, for the reasons:\nthe schools behind the walks and the results. The web app reads them only when a user who counts\nschools opens a hex cell.",
+      "properties": {
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "nearest": {
+          "title": "Nearest",
+          "type": "string"
+        },
+        "factors": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Factors",
+          "type": "object"
+        }
+      },
+      "required": [
+        "file",
+        "nearest",
+        "factors"
+      ],
+      "title": "ManifestSchools",
       "type": "object"
     },
     "ManifestTravel": {
@@ -816,6 +882,28 @@
       "anyOf": [
         {
           "$ref": "#/$defs/ManifestTravel"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "planned_sites": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ManifestPlannedSites"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "schools": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ManifestSchools"
         },
         {
           "type": "null"

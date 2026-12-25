@@ -2,8 +2,16 @@
 
 ## Now
 
-- **Livability Atlas is in maintenance mode (D27).** It is a London map: "find the London area that fits your life". No new features, factors or regions are planned, except small changes that answer the feedback of people who use it, with the owner's go-ahead (2026-12-03: a first-visit guide, and Groceries by choice and a supermarket; 2026-12-15: four ideas from a comparison with the UK Liveability Index). [maintenance.md](maintenance.md) says what runs, what each failure means and what to do; the backlog keeps the ideas for a later change of mind.
-- **Phase 1 is done** (2026-11-29). Its last criterion closed when NO₂ and PM2.5 left the public build, because the licences of the LAEI and Defra's background maps are unconfirmed (D07: `public: false`; `atlas build --local-only` keeps them on the owner's computer and is never published). The live site has the public bundle `01eb396a5f73` (QA: 87 checks, 2 warnings, 0 failed), published on 2026-11-29 with the owner's go-ahead.
+- **New work on London started again on 2026-12-23 (D27).** The question for each piece: would it change where a person chooses to live? An audit of the bundle by an agent that built none of it gave the ranked list under "Next". Each piece is its own pull request, checked by an agent that took no part, and the owner merges.
+- **What the audit found wrong** (bundle `01eb396a5f73`, 12,300 cells with homes):
+  - The default score is mostly "near any park, near any shop": the walk to a green space makes 43% of its variance, groceries 29%, the station 13%, rent 6%, and the five crimes together about 0%. Equal weights are not equal influence.
+  - Two hex cells in the City of London rank first and second because their rent is missing and a missing value is skipped.
+  - Rent is one value for a whole borough: Chiswick shows Hounslow's £1,962.
+  - The walk to a station ignores station entrances: near Barking Riverside station it says 36 minutes, where the travel estimate in the same bundle says 8.
+  - A green space of 2 ha counts as much as Richmond Park.
+  - "Everything, equally" is a map of how central a place is: jobs within reach explains 67% of its variance.
+- **Sound in the same audit:** a hex cell's centre stands well for its homes (a median 0.8 minutes apart); crime, collisions, sale prices and road noise vary inside boroughs; the essentials cover 99.7% of cells or more.
+- **Phase 1 is done** (2026-11-29). Its last criterion closed when NO₂ and PM2.5 left the public build, because the licences of the LAEI and Defra's background maps are unconfirmed (D07: `public: false`; `atlas build --local-only` keeps them on the owner's computer and is never published). The first public bundle, `01eb396a5f73`, was published on 2026-11-29 with the owner's go-ahead; the live site now has `7745b5bbbf44`, of 2026-12-12.
 - **What runs by itself:** CI on every pull request, with a ruleset on `main` that requires it; the site after every merge and once a month; Dependabot once a quarter, merged when CI passes; the data refresh once a quarter (1 January, April, July and October), which publishes a bundle only if its QA report passes against the live one; and a monthly check that keeps the schedules on and that the site and every dataset's address answer. A failure e-mails the owner and keeps one open issue.
 - **The QA report stops a build that moved far from the previous one** (#144): the cells change, a measure loses 5 points or more of its cells with a value, or its median moves by 25% or more (against the spread, for values that cross zero). `--accept-changes` passes a move that is meant.
 - **A fresh fetch can run anywhere** (#138): `ATLAS_TRAVEL_DATE` gives the Journey Planner a day to come (`atlas travel-date` picks a Wednesday a week ahead, past Christmas), and `TFL_APP_KEY`, if set, makes the TfL fetches about four times quicker.
@@ -12,12 +20,49 @@
 
 ## Next
 
-Nothing is planned. What the owner may still do:
+What would change a choice of home most, first things first. Status: `building`, `in review`, `next`, `owner` (needs a decision or an answer).
 
-1. **Publish a bundle with the new Groceries and the known places:** on GitHub, Actions → Data refresh → Run workflow, with "accept_changes" ticked. Until then the site has the new app with the old bundle, so Groceries is still the walk to the nearest shop and "Places you may know" does not show (the old manifest has no `known_places`). Without it, the refresh of 1 January fails its change check, because `groceries` is gone and two measures are new.
-2. Add the site to Google Search Console, verify it with a meta tag, and submit `sitemap.xml` (the spec of #141 has the steps).
-3. Ask the GLA Air Quality Team and Defra to confirm the licences of the LAEI and the background maps; then NO₂ and PM2.5 can return to the public build.
-4. Optionally, ask TfL's WebCAT team for newer PTAL data (the open release is from 2015).
+| # | Piece | Status |
+| --- | --- | --- |
+| 1 | What is going to be built nearby: planning applications of every borough, one entry per site, checked against the energy certificates of new homes ([spec](specs/2026-12-23-planned-sites.md), in its own pull request) | building |
+| 2 | The walk to a station from its real entrances, and a check that the bundle's two views of stations agree | in review |
+| 3 | Rent finer than the borough, as a labelled estimate if it beats the borough's average, and a value for the City | in review |
+| 4 | Green space that tells a large park from a small field | in review |
+| 5 | Schools a family can choose from: primary results (key stage 2) and the nearest schools by name | in review |
+| 6 | The homes themselves: houses or flats, size, and what a typical one costs, from the energy certificates and sales already on disk | in review |
+| 7 | The balance of the essentials: weigh by influence, so that safety moves the map. After 3 and 4, on the new bundle, since both change it. Changes D14 | owner: the evidence is ready |
+| 8 | Measures that say the same thing share their weight, so that "Everything, equally" is not a map of centrality | owner: the evidence is ready |
+
+**Where each piece stands (2026-12-24, 07:00).** Each has its own draft pull request, which explains it. They touch the same files, so merging them one by one would conflict: the owner gets one joint pull request, from the branch that was built and looked at as a whole.
+
+| Piece | Branch | State |
+| --- | --- | --- |
+| 5 | `feat/primary-results` | [#173](https://github.com/yi-li-yang/Livability-Atlas/pull/173). The nearest schools by name are [#181](https://github.com/yi-li-yang/Livability-Atlas/pull/181), on top of the joint branch ([spec](specs/2026-12-24-nearest-schools.md)): checked by an agent that took no part, and its three faults of weight are fixed |
+| new | `fix/unchecked-limits` | [#174](https://github.com/yi-li-yang/Livability-Atlas/pull/174): a hard limit ranks only places known to meet it. A change of rule, so the owner's yes |
+| 6 | `feat/home-types` | [#175](https://github.com/yi-li-yang/Livability-Atlas/pull/175), on top of #174 |
+| 3 | `feat/local-rent` | [#176](https://github.com/yi-li-yang/Livability-Atlas/pull/176) |
+| 2 | `fix/station-entrances` | [#177](https://github.com/yi-li-yang/Livability-Atlas/pull/177) |
+| 4 | `feat/park-size` | [#178](https://github.com/yi-li-yang/Livability-Atlas/pull/178) |
+| 1 | `feat/planned-sites` | [#179](https://github.com/yi-li-yang/Livability-Atlas/pull/179). Two independent checks; the faults of both are fixed, and the last six fixes were not checked again. The list of sites stays out of a public build until its licence is settled |
+
+All were checked by an agent that took no part. The last fixes of #173, #174, #175, #176 and #177 were not checked again by one; the joint build and its tests cover them in part.
+
+**The joint branch** `build/joint-2026-12` holds all of them, and is one pull request for the owner: [#180](https://github.com/yi-li-yang/Livability-Atlas/pull/180). Merging found one real clash: the parks and the hard limits both changed how an old link's limits are read. Fixed there. Its last full build, `c9f93fc7afd9`, passed: 102 checks, 1 warning (the planning records have no stated licence), 0 failed, and every known fact but the two on air quality, which a public build leaves out. Looking at the map then found two small faults, fixed there too: the page had a scroll bar of its own, and hex cells without data had no key in the legend.
+
+What it does to the start's score, against `main` (`0d8d411123a7`): 636 of the top 1,000 cells stay. The Barbican goes from rank 152 to 8,184, Chiswick from 118 to 850, Peckham from 8,550 to 2,929. In "Everything, equally" 909 of 1,000 stay.
+
+**The build with the schools by name**, `28accd232d31`, passed: 106 checks, 1 warning, 0 failed, and no known fact failed. Against `c9f93fc7afd9` only the homes to come nearby changed, by the last two small fixes to the planned sites, which that build did not have.
+
+**Pieces 7 and 8:** the evidence is in one [note](specs/2026-12-24-balance-of-the-start.md). 7: rent at 4 and safety at 5 would give the five essentials about the same influence; now groceries has 41% and safety 1%. 8: no change is recommended.
+
+**For the owner: the decisions that only they can make.** Each has a recommendation. Everything else was settled by tests and data.
+
+1. **Merge [#180](https://github.com/yi-li-yang/Livability-Atlas/pull/180)?** Recommended: yes. It holds seven pieces, and a piece that is not wanted can come out. One of them changes a rule: a hard limit ranks only places known to meet it. The cost: with "a house at most £600,000", 56 of the first 100 places in "Everything, equally" drop out, because nobody sold enough houses there to know a price. Merge [#181](https://github.com/yi-li-yang/Livability-Atlas/pull/181), the nearest schools by name, first: it goes into the branch of #180, so that one merge then brings everything to `main`. After both, run Actions → Data refresh (it should pass without "accept_changes"), or wait for the refresh of 1 January.
+2. **Change the starting weights?** Recommended: rent 4 and safety 5, the others 3. Now groceries makes 41% of the differences in the starting score and safety 1%; then each of the five makes 16% to 26%. The cost: the start is no longer "all equal" ([evidence](specs/2026-12-24-balance-of-the-start.md), D14).
+3. **Ask the GLA about its planning records?** Recommended: yes, by one e-mail from the owner. No licence is stated, so the public map shows only a total of homes to come, not the building sites. If the GLA allows it, one line of the catalogue publishes the list. The same e-mail can ask its air quality team about the LAEI, and Defra needs one for its background maps; then NO₂ and PM2.5 can return.
+4. **Report three errors in other people's open data?** Optional. The station entrances at Borough, Angel and Wembley Central are in the wrong place in NaPTAN, and three grounds (Kempton, Ruxley, London Wetland Centre) are drawn as open parks in OpenStreetMap. These are public edits in the owner's name.
+
+Older and optional: add the site to Google Search Console (the spec of #141 has the steps), and ask TfL's WebCAT team for newer PTAL data (the open release is from 2015).
 
 ## Blocked
 
@@ -62,6 +107,18 @@ Status: `todo`, `in progress`, `PR open`, `merged`, `deferred`. **Order of work 
 | 5 | Across-cities scale: global-tier baseline, Governance and rights, country adapters | not planned (London only, D27) | |
 
 ## Log
+
+### 2026-12-24
+
+- **The nearest schools by name** ([#181](https://github.com/yi-li-yang/Livability-Atlas/pull/181)), the last piece of the ranked list. The reasons name up to six state schools of each phase, with the walk, the published result and a link to the official page. An independent check found an untrue "No result published", walks beyond London's edge that were too short, and a public rule that failed open; all are fixed.
+- **Seven pieces, one joint build.** Primary school results, hard limits that rank only places known to meet them, houses and typical prices, a rent for each hex cell, station entrances, large parks, and what is going to be built. Each was built by one agent and checked by another; the checks found real faults in every piece, and all that would mislead are fixed. The planned homes took two rounds: the second check still found Canada Water at half its size and Springfield Hospital missing.
+- **Not checked by a second agent:** the last fixes of each piece. The full build, the known facts, 467 unit and 134 end-to-end tests of the app and a look at the map cover them in part.
+- **The balance of the start** was measured, not changed.
+
+### 2026-12-23
+
+- **New work starts again** (D27). The audit above, and a trial of the Planning London Datahub: reachable, 33 boroughs, most of them current to the day before; no licence named, so a list of single schemes stays out of the public build until the GLA confirms or the owner decides. As recorded it is not accurate (outline permissions and their parts repeat the same homes, and about half of the schemes decided in 2014 to 2017 and still recorded as "Commenced" are in fact built), but the certificates of new dwellings, which run to October 2026, put that right.
+- **The address of the ONS's output area boundaries** in the catalogue follows its page on data.gov.uk, which moved. The monthly check reported it ([issue 171](https://github.com/yi-li-yang/Livability-Atlas/issues/171)); the build itself was not affected.
 
 ### 2026-12-15
 
