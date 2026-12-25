@@ -74,7 +74,9 @@ def test_only_the_postcodes_asked_for_are_read(tmp_path):
     [
         ("England and Wales: 1950-1966", 1958.0),
         ("England and Wales: before 1900", 1880.0),
+        ("Pre-1900", 1880.0),
         ("England and Wales: 2007 onwards", 2010.0),
+        ("Post-2006", 2010.0),
         ("England and Wales: 2012-2021", 2016.5),
         ("2014", 2014.0),
         ("NO DATA!", np.nan),

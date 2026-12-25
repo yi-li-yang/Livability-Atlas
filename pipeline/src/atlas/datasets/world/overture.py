@@ -3,17 +3,32 @@ from several sources, with a category for each. Licences are by source: CDLA-Per
 Apache-2.0 and CC0-1.0.
 
 A release is a set of Parquet files on Amazon S3, which DuckDB reads in place and filters to the
-region's box. The result is kept in `data/raw/overture/`, and the release is pinned, so a build
-reads the same places until the release is changed here.
+region's box. Overture keeps only its last releases, about two months of them, so a release named
+here would be gone by the next quarterly refresh: a fetch takes the newest. The result is kept in
+`data/raw/overture/`, so later builds read the same places until that file is deleted.
 """
 
+import re
 from pathlib import Path
 
 import duckdb
 import pandas as pd
 
-RELEASE = "2026-10-21.0"
+from atlas.fetch import get_patiently
+
+# The bucket's own list of the releases that it holds.
+RELEASES = "https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/?list-type=2&delimiter=%2F&prefix=release%2F"
+NAMED = re.compile(r"<Prefix>release/(\d{4}-\d{2}-\d{2})\.(\d+)/</Prefix>")
 NOT_OPEN = "permanently_closed"
+
+
+def newest_release() -> str:
+    """The newest release that Overture still holds, such as `2026-12-16.0`."""
+    found = NAMED.findall(get_patiently(RELEASES, timeout=60).text)
+    if not found:
+        raise RuntimeError(f"Overture's bucket lists no release: {RELEASES}")
+    day, number = max(found, key=lambda release: (release[0], int(release[1])))
+    return f"{day}.{number}"
 
 
 def source(release: str) -> str:
@@ -22,12 +37,15 @@ def source(release: str) -> str:
 
 def fetch(data_dir: Path, region_id: str, box: tuple[float, float, float, float]) -> Path:
     """The region's places in `box` (west, south, east, north, in degrees), saved once as Parquet
-    without those that Overture marks permanently closed."""
-    path = data_dir / "raw" / "overture" / f"places-{region_id}-{RELEASE}.parquet"
-    if path.exists():
-        return path
+    without those that Overture marks permanently closed. The file's name has its release."""
+    folder = data_dir / "raw" / "overture"
+    kept = sorted(folder.glob(f"places-{region_id}-*.parquet"))
+    if kept:
+        return kept[-1]
+    release = newest_release()
+    path = folder / f"places-{region_id}-{release}.parquet"
     path.parent.mkdir(parents=True, exist_ok=True)
-    where = source(RELEASE)
+    where = source(release)
     connection = duckdb.connect()
     connection.sql("SET enable_progress_bar=false;")
     if where.startswith("s3://"):

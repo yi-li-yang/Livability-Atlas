@@ -44,12 +44,18 @@ def workers(count: int) -> int:
 
 def get(path: str, missing: bool = False) -> Any:
     """The JSON that the API answers to `path`, waiting and trying again when TfL asks to slow
-    down (429) or fails at its end (500 and above, such as a gateway timeout). With `missing`,
+    down (429), fails at its end (500 and above, such as a gateway timeout) or drops the
+    connection, which one of the thousands of requests of a fresh fetch may meet. With `missing`,
     an answer that there is nothing (400 or 404) gives None."""
     key = app_key()
     url = API + path + (f"{'&' if '?' in path else '?'}app_key={key}" if key else "")
     for attempt in range(RETRIES):
-        reply = requests.get(url, timeout=120)
+        try:
+            reply = requests.get(url, timeout=120)
+        except (requests.ConnectionError, requests.Timeout):
+            # Not passed on: this error names the address, which holds the key.
+            time.sleep(15.0 * (attempt + 1))
+            continue
         if reply.status_code == 429 or reply.status_code >= 500:
             time.sleep(15.0 * (attempt + 1))
             continue
@@ -59,7 +65,7 @@ def get(path: str, missing: bool = False) -> Any:
             # The error names the path, not the address, which holds the key.
             raise requests.HTTPError(f"TfL answered {reply.status_code} to {path}", response=reply)
         return reply.json()
-    raise RuntimeError(f"TfL kept refusing {path}")
+    raise RuntimeError(f"TfL kept refusing {path}, or could not be reached")
 
 
 def journey_date(default: str) -> str:

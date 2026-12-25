@@ -657,11 +657,12 @@ def _walking_columns(
         cells,
     )
     columns["gp-list-size"] = [None if pd.isna(v) else float(v) for v in ratio]
+    by_day = pd.DataFrame(stops[~tfl_lines.night_buses(stops)])  # night routes are night-services
     for indicator, kind, walk, doors in (
         ("rail-lines-nearby", "rail", transport.LINES_WALK, ways),
         ("bus-routes-nearby", "bus", 8, None),
     ):
-        of_kind = pd.DataFrame(stops[stops["kind"] == kind])
+        of_kind = pd.DataFrame(by_day[by_day["kind"] == kind])
         found = transport.lines_within_a_walk(network, of_kind, cells, walk, ways=doors)
         columns[indicator] = [int(n) for n in found]
     zones = transport.fare_zones(pd.DataFrame(stops[stops["kind"] == "rail"]), cells)

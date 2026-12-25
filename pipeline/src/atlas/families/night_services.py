@@ -5,7 +5,6 @@ night Tube and Overground lines within a 12-minute walk, counted together. See t
 method in the catalogue.
 """
 
-import re
 from collections.abc import Sequence
 from typing import Any
 
@@ -17,15 +16,12 @@ from atlas.indicators import transport
 
 BUS_MINUTES = 8
 RAIL_MINUTES = 12
-NIGHT_BUS = re.compile(r"^n\d+$")  # TfL's id of a night route: n1, n29, n109
 NIGHT_RAIL = {"central", "jubilee", "northern", "piccadilly", "victoria", "windrush"}
 
 
 def columns(ctx: Context) -> dict[str, Sequence[Any]]:
     stops = transport.place_stops(tfl_lines.read_stops(tfl_lines.fetch(ctx.data_dir)))
-    bus = pd.DataFrame(
-        stops[(stops["kind"] == "bus") & stops["line"].map(lambda x: bool(NIGHT_BUS.match(x)))]
-    )
+    bus = pd.DataFrame(stops[tfl_lines.night_buses(stops)])
     rail = pd.DataFrame(stops[(stops["kind"] == "rail") & stops["line"].isin(sorted(NIGHT_RAIL))])
     buses = transport.lines_within_a_walk(ctx.network, bus, ctx.cells, BUS_MINUTES)
     trains = transport.lines_within_a_walk(ctx.network, rail, ctx.cells, RAIL_MINUTES)

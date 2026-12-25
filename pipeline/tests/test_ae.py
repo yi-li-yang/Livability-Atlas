@@ -8,7 +8,13 @@ from atlas.indicators import health
 from atlas.spatial.grid import cell_centres_bng
 
 
-def item(n: int, code: str, name: str, address: str, hours: str = "Open 24 hours", ages="all ages"):
+def item(n: int, code: str, name: str, address: str, *hours: str, ages="all ages"):
+    lists = "".join(
+        f"""<ul class="nhsuk-list nhsuk-u-margin-top-0" id="opening_times_list_{n}_{i}">
+          <li class="nhsuk-u-margin-bottom-0">{one}</li>
+      </ul>"""
+        for i, one in enumerate(hours or ("Open 24 hours",))
+    )
     status = f"Open for {'people of all ages' if ages == 'all ages' else ages}"
     return f"""
     <li id="result_item_{n}" class="results__item">
@@ -18,9 +24,7 @@ def item(n: int, code: str, name: str, address: str, hours: str = "Open 24 hours
           {name}
       </h3>
       <p id="opening_hour_status_mesg_{n}" class="callout">{status}</p>
-      <ul class="nhsuk-list nhsuk-u-margin-top-0" id="opening_times_list_{n}_0">
-          <li class="nhsuk-u-margin-bottom-0">{hours}</li>
-      </ul>
+      {lists}
       <p id="address_{n}" class="nhsuk-list">
           {address}
       </p>
@@ -40,7 +44,8 @@ PAGE = (
                 "RALWA",
                 "Watford General Hospital",
                 "60 Vicarage Road, Watford, WD18 0HB",
-                "midnight to 2am",
+                "midnight to 2am",  # its children's department
+                "Open 24 hours",  # its adults'
             ),
             item(
                 3,
@@ -50,6 +55,7 @@ PAGE = (
                 ages="anyone under 16 years",
             ),
             item(4, "XX999", "No Postcode Hospital", "Somewhere, Nowhere"),
+            item(5, "XX111", "Day Hospital", "1 High Street, London, N1 1AA", "9am to 5pm"),
         ]
     )
     + "</ol></html>"
@@ -59,11 +65,12 @@ PAGE = (
 class TestParse:
     def test_each_result_has_its_code_name_address_and_postcode(self):
         found = nhs_ae.parse_results(PAGE)
-        assert [f["code"] for f in found] == ["RJ122", "RAL79", "RALWA", "RAJ32", "XX999"]
+        assert [f["code"] for f in found] == ["RJ122", "RAL79", "RALWA", "RAJ32", "XX999", "XX111"]
         first = found[0]
         assert first["name"] == "St Thomas'"  # the page's HTML escapes are undone
         assert first["postcode"] == "SE1 7EH" and first["hours"] == "Open 24 hours"
         assert found[4]["postcode"] == ""
+        assert found[2]["hours"] == "Open 24 hours"  # one of its two lists says so
 
     def test_a_page_with_no_results_has_none(self):
         assert nhs_ae.parse_results("<html>We cannot find your location</html>") == []
@@ -81,7 +88,7 @@ class TestFetch:
         monkeypatch.setattr(nhs_ae, "PAUSE", 0)
         path = nhs_ae.fetch(tmp_path, "london", ["SW1A 1AA", "E1 6AN"])
         assert asked == ["SW1A 1AA", "E1 6AN"]
-        assert len(pd.read_csv(path)) == 5  # the same five from both seeds
+        assert len(pd.read_csv(path)) == 6  # the same six from both seeds
 
     def test_it_is_fetched_once_per_region(self, tmp_path, monkeypatch):
         calls = []
@@ -97,8 +104,8 @@ class TestReadSites:
         monkeypatch.setattr(nhs_ae, "_page", lambda postcode: PAGE)
         monkeypatch.setattr(nhs_ae, "PAUSE", 0)
         sites = nhs_ae.read_sites(nhs_ae.fetch(tmp_path, "london", ["SW1A 1AA"]))
-        assert sites["code"].tolist() == ["RJ122", "RAL79", "RAJ32"]
-        assert sites["Postcode"].tolist() == ["SE1 7EH", "NW1 2BU", "CM1 7ET"]
+        assert sites["code"].tolist() == ["RJ122", "RAL79", "RALWA", "RAJ32"]
+        assert sites["Postcode"].tolist() == ["SE1 7EH", "NW1 2BU", "WD18 0HB", "CM1 7ET"]
 
 
 class TestDistance:

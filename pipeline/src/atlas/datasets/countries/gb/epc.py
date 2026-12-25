@@ -162,13 +162,18 @@ STOCK_COLUMNS = [
 
 def built_year(text: object) -> float:
     """The year a construction age band stands for: the middle of a band of years, 1880 for
-    "before 1900", 2010 for "2007 onwards", and the year itself where the certificate gives one.
+    "before 1900" and "Pre-1900", 2010 for "2007 onwards" and "Post-2006", and the year itself
+    where the certificate gives one.
     NaN where there is no date ("NO DATA!", "INVALID!")."""
     words = str(text).split(": ")[-1].strip().lower()
     if words.isdigit() and len(words) == 4:
         return float(words)
     if words.startswith("before "):
         return float(words.split()[-1]) - 20
+    if words.startswith("pre-") and words[4:].isdigit():
+        return float(words[4:]) - 20
+    if words.startswith("post-") and words[5:].isdigit():
+        return float(words[5:]) + 4
     if words.endswith(" onwards"):
         return float(words.split()[0]) + 3
     if "-" in words:

@@ -696,7 +696,7 @@ factors:
                   the ramp come from the region's own counts (D25), on the log
                   of the count plus one, so that the first routes count most. In
                   London's built data the median cell has 3 routes within the
-                  walk, the 95th percentile 14 and Soho 47.
+                  walk, the 95th percentile 11 and Soho 19.
                 evidence_type: direct
                 comparable_across_regions: false
                 method: >-
@@ -1107,7 +1107,7 @@ factors:
         children:
           - id: restaurant-choice
             name: Restaurant choice
-            description: The number of restaurants within a 10-minute walk.
+            description: The number of restaurants, takeaways and fast food places among them, within a 10-minute walk.
             default_weight: 3
             scales: [within-city]
             status: built
@@ -1567,7 +1567,7 @@ factors:
               share by homes instead of area. The risk is modelled, so the
               evidence type is estimate, and countries model and count defences
               differently, so the share does not compare across regions.
-              The Environment Agency serves the bands as a map, not as polygons, so the build draws the region at 10 m a pixel, reads each band off its colour, and takes the share of 49 points spread over the hex cell that fall in the medium or high band. Outlines are not a band and are left out of the count.
+              The Environment Agency serves the bands as a map, not as polygons, so the build draws the region at 2 m a pixel, reads each band off its colour, and takes the share of 49 points spread over the hex cell that fall in the medium or high band. Outlines are not a band and are left out of the count.
             datasets: [ea-flood-risk-rivers-sea]
           - id: surface-water-flooding
             name: Surface water
@@ -1586,7 +1586,7 @@ factors:
               heavy rain cannot drain away. Spike S5 decides whether to weight
               the share by homes instead of area. The risk is modelled, so the
               evidence type is estimate, and it does not compare across regions.
-              The Environment Agency serves the bands as a map, not as polygons, so the build draws the region at 10 m a pixel, reads each band off its colour, and takes the share of 49 points spread over the hex cell that fall in the medium or high band. Outlines are not a band and are left out of the count.
+              The Environment Agency serves the bands as a map, not as polygons, so the build draws the region at 2 m a pixel, reads each band off its colour, and takes the share of 49 points spread over the hex cell that fall in the medium or high band. Outlines are not a band and are left out of the count.
             datasets: [ea-flood-risk-surface-water]
       - {id: subsidence, name: "Subsidence", default_weight: 3, scales: [within-city]}
       - {id: earthquakes, name: "Earthquakes", default_weight: 3, scales: [across-cities]}

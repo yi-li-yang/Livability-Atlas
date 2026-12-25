@@ -237,8 +237,10 @@ def synthetic_gp_lists() -> pd.DataFrame:
 
 
 def synthetic_line_stops() -> pd.DataFrame:
-    """Two rail lines and three bus routes that stop at one place in the east of AREA."""
-    rows = [("rail", line) for line in ("A", "B")] + [("bus", route) for route in ("1", "2", "3")]
+    """Two rail lines, three bus routes and a night route (which no count of day routes may hold)
+    that stop at one place in the east of AREA."""
+    rows = [("rail", line) for line in ("A", "B")]
+    rows += [("bus", route) for route in ("1", "2", "3", "n29")]
     return pd.DataFrame(
         {
             "kind": [r[0] for r in rows],
@@ -246,7 +248,7 @@ def synthetic_line_stops() -> pd.DataFrame:
             "stop": ["S1"] * len(rows),
             "Latitude": 51.5120,
             "Longitude": -0.1285,
-            "zone": ["3", "3", "", "", ""],
+            "zone": ["3", "3", "", "", "", ""],
             "hub": "",
         }
     )

@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import rasterio
+from rasterio.enums import Resampling
 from rasterio.transform import from_origin
 
 from atlas.catalogue.load import load_catalogue
@@ -85,6 +86,15 @@ class TestClassShares:
         full = worldcover.class_shares([tile], [CELL], {"tree": 10}, stride=1).loc[CELL, "tree"]
         thin = worldcover.class_shares([tile], [CELL], {"tree": 10}, stride=4).loc[CELL, "tree"]
         assert thin == pytest.approx(full, abs=8.0)
+
+    def test_sampling_reads_the_pixels_and_not_the_files_smaller_copy(self, tmp_path):
+        tile = write_tile(tmp_path / "t.tif", 10, 10)
+        with rasterio.open(tile, "r+") as file:
+            file.build_overviews([2, 4], Resampling.nearest)
+        with rasterio.open(tile, "r+", OVERVIEW_LEVEL=0) as smaller:
+            smaller.write(np.full(smaller.shape, 80, dtype=np.uint8), 1)
+        shares = worldcover.class_shares([tile], [CELL], {"tree": 10, "water": 80}, stride=3)
+        assert shares.loc[CELL].tolist() == [100.0, 0.0]
 
 
 class TestMeanOverDisk:

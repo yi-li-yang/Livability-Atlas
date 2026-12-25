@@ -1,3 +1,4 @@
+import traceback
 from datetime import date
 
 import pytest
@@ -49,6 +50,31 @@ def test_it_gives_up_after_the_retries_with_a_message_that_names_the_request(mon
     replies(monkeypatch, *[504] * tfl_api.RETRIES)
     with pytest.raises(RuntimeError, match="Line/x"):
         tfl_api.get("Line/x")
+
+
+@pytest.mark.parametrize("dropped", [requests.exceptions.SSLError, requests.Timeout])
+def test_a_dropped_connection_is_tried_again_and_never_shows_the_key(monkeypatch, dropped):
+    monkeypatch.setattr(tfl_api, "app_key", lambda: "k3y")
+    monkeypatch.setattr(tfl_api.time, "sleep", lambda seconds: None)
+    asked = []
+
+    def drops(times):
+        def fake_get(url, timeout):
+            asked.append(url)
+            if len(asked) <= times:
+                raise dropped(f"Max retries exceeded with url: {url}")
+            return Reply(200)
+
+        return fake_get
+
+    monkeypatch.setattr(tfl_api.requests, "get", drops(2))
+    assert tfl_api.get("Line/x") == {"ok": True}
+    assert len(asked) == 3
+    asked.clear()
+    monkeypatch.setattr(tfl_api.requests, "get", drops(tfl_api.RETRIES))
+    with pytest.raises(RuntimeError, match="Line/x") as error:
+        tfl_api.get("Line/x")
+    assert "k3y" not in "".join(traceback.format_exception(error.value))
 
 
 def test_nothing_found_is_none_when_that_is_expected_and_an_error_otherwise(monkeypatch):

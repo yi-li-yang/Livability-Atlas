@@ -36,12 +36,15 @@ def _text(fragment: str) -> str:
 
 def parse_results(page: str) -> list[dict[str, str]]:
     """The departments listed on a results page, each with its NHS organisation `code`, `name`,
-    `address`, `postcode` (empty where the address has none) and opening `hours`."""
+    `address`, `postcode` (empty where the address has none) and opening `hours`. A department with
+    a list of hours for each age group is open all day if one of its lists says so: Watford
+    General's first list is its children's, and its adults' says "Open 24 hours"."""
     found = []
     for item in re.split(r'<li id="result_item_\d+"', page)[1:]:
         code = re.search(r'id="item_id_\d+"[^>]*>([^<]+)<', item)
         name = re.search(r'id="orgname_\d+"[^>]*>(.*?)</h3>', item, flags=re.S)
-        hours = re.search(r'id="opening_times_list_\d+_\d+"[^>]*>(.*?)</ul>', item, flags=re.S)
+        lists = re.findall(r'id="opening_times_list_\d+_\d+"[^>]*>(.*?)</ul>', item, flags=re.S)
+        hours = [_text(one) for one in lists]
         address = re.search(r'id="address_\d+"[^>]*>(.*?)</p>', item, flags=re.S)
         if not (code and name and address):
             continue
@@ -53,7 +56,7 @@ def parse_results(page: str) -> list[dict[str, str]]:
                 "name": _text(name.group(1)),
                 "address": text,
                 "postcode": postcode.group(0) if postcode else "",
-                "hours": _text(hours.group(1)) if hours else "",
+                "hours": ALL_DAY if ALL_DAY in hours else "; ".join(hours),
             }
         )
     return found

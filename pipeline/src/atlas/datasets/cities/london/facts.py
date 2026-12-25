@@ -205,14 +205,18 @@ def road_collisions(cells: Cells) -> str:
 # --- Natural hazards ---
 
 
-@FACTS.add("Flood risk is a share of the area, and nil for most of London", needs=FLOODS)
+@FACTS.add("Flood risk is a share of the area, and small for most of London", needs=FLOODS)
 def flood_shares(cells: Cells) -> str:
     everywhere(cells, *FLOODS)
     for column in FLOODS:
         values = present(cells, column)
         expect(bool(((values >= 0) & (values <= 100)).all()), f"{column} is outside 0 to 100")
-        expect(float(np.median(values)) == 0, f"{column} has a median of {np.median(values):.1f}")
-    return "every cell has both, from 0 to 100, with a median of 0"
+    rivers, surface = (median(cells, column) for column in FLOODS)
+    expect(rivers == 0, f"rivers and the sea have a median of {rivers:.1f}%")
+    # Rain ponds in roads and gardens a few metres wide, so most areas hold a little. A median of 0
+    # was the fault of a map drawn at 10 m a pixel, which leaves such pools out (2026-12-25).
+    expect(0 < surface < 10, f"surface water has a median of {surface:.1f}%")
+    return f"every cell has both, median {rivers:.0f}% from rivers and {surface:.1f}% from rain"
 
 
 @FACTS.add(
@@ -327,7 +331,8 @@ def lines_and_routes(cells: Cells) -> str:
     everywhere(cells, "rail_lines_nearby", "bus_routes_nearby")
     rail, bus = "rail_lines_nearby", "bus_routes_nearby"
     expect(cells.at("Bank", rail) >= 10, f"Bank has {cells.at('Bank', rail):.0f} rail lines")
-    expect(cells.at("Soho", bus) > 30, f"Soho has {cells.at('Soho', bus):.0f} bus routes")
+    # The day's routes only: with the night's routes counted in, Soho had 47 (2026-12-25).
+    expect(15 <= cells.at("Soho", bus) <= 30, f"Soho has {cells.at('Soho', bus):.0f} bus routes")
     expect(cells.at("Soho", rail) >= 4, f"Soho has {cells.at('Soho', rail):.0f} rail lines")
     park = (cells.at("Richmond Park (west)", rail), cells.at("Richmond Park (west)", bus))
     expect(park == (0, 0), f"Richmond Park has {park[0]:.0f} rail lines and {park[1]:.0f} routes")
