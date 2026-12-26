@@ -246,6 +246,7 @@ def synthetic_line_stops() -> pd.DataFrame:
             "kind": [r[0] for r in rows],
             "line": [r[1] for r in rows],
             "stop": ["S1"] * len(rows),
+            "name": "East Station",
             "Latitude": 51.5120,
             "Longitude": -0.1285,
             "zone": ["3", "3", "", "", "", ""],
@@ -1185,6 +1186,8 @@ def test_the_bundle_holds_the_travel_time_to_the_default_places(monkeypatch, tmp
     assert east.notna().all() and east.median() < 35.0
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
     assert "travel-time-to-places" in {i["id"] for i in manifest["indicators"]}
+    stations = pq.read_table(bundle / "stations.parquet").to_pydict()
+    assert stations["name"] == ["East Station"]
 
 
 def test_the_bundle_names_the_neighbourhood_of_each_cell(monkeypatch, tmp_path):

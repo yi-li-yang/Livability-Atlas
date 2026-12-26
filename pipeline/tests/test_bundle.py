@@ -535,6 +535,7 @@ def test_a_bundle_can_carry_the_travel_files_that_the_manifest_names(catalogue, 
     assert travel["unreachable"] == 65535
     stations = pq.read_table(bundle / "stations.parquet").to_pydict()
     assert stations["stop"] == ["940GZZLUBXN", "940GZZLUSKW"]
+    assert "name" not in stations  # none given
     links = pq.read_table(bundle / "cell-stations.parquet").to_pydict()
     assert links == {"cell": [0, 0, 2], "station": [0, 1, 1], "minutes": [3.25, 12.0, 5.5]}
     matrix = pq.read_table(bundle / "station-matrix.parquet").to_pydict()
@@ -543,6 +544,17 @@ def test_a_bundle_can_carry_the_travel_files_that_the_manifest_names(catalogue, 
     postcodes = pq.read_table(bundle / "postcodes.parquet").to_pydict()
     assert postcodes["postcode"] == ["SW21AA", "SW98HE"]  # sorted, for the lookup
     assert postcodes["lat"] == pytest.approx([51.4612, 51.4627], abs=1e-5)
+
+
+def test_the_travel_files_can_name_the_stations(catalogue, tmp_path):
+    named = dataclasses.replace(_travel(), station_names=["Brixton", "Stockwell"])
+    bundle = build_with_travel(catalogue, tmp_path / "a", named)
+    stations = pq.read_table(bundle / "stations.parquet").to_pydict()
+    assert stations["name"] == ["Brixton", "Stockwell"]
+    with pytest.raises(ValueError, match="1 names do not fit 2 stations"):
+        build_with_travel(
+            catalogue, tmp_path / "b", dataclasses.replace(_travel(), station_names=["Brixton"])
+        )
 
 
 def test_the_travel_files_are_part_of_the_version(catalogue, tmp_path):

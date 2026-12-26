@@ -73,6 +73,21 @@ class TestFetch:
         hubs = dict(stops[["stop", "hub"]].to_numpy())
         assert hubs == {"S1": "HUBS", "S2": "", "B1": "", "B2": ""}  # the interchange it is in
 
+    @pytest.mark.parametrize(
+        ("given", "name"),
+        [
+            ("Covent Garden Underground Station", "Covent Garden"),
+            ("Acton Central Rail Station", "Acton Central"),
+            ("Abbey Road DLR Station", "Abbey Road"),
+            ("Church Street Tram Stop", "Church Street"),
+            ("Paddington (H&C Line)-Underground", "Paddington (H&C Line)"),
+            ("Farringdon", "Farringdon"),
+            ("", ""),
+        ],
+    )
+    def test_a_station_is_named_for_its_place(self, given, name):
+        assert tfl_lines.place_name(given) == name
+
     def test_it_is_fetched_once(self, tmp_path, monkeypatch):
         fake = self.make()
         monkeypatch.setattr(tfl_lines, "PAUSE", 0)

@@ -9,6 +9,7 @@ import {
   isWholePostcode,
   looksLikePostcode,
   placeIndex,
+  stationIndex,
   wordsOf,
 } from "./search";
 
@@ -110,6 +111,41 @@ describe("the search for a place", () => {
 
   it("finds nothing for text with no letter or number", () => {
     expect(names(" - ")).toEqual([]);
+  });
+});
+
+describe("the search for a station", () => {
+  const index = () => {
+    const b = bundle();
+    return [
+      ...placeIndex(b),
+      ...stationIndex(b, [
+        { name: "Covent Garden", ...CLAPHAM },
+        { name: "Clapham", ...CLAPHAM },
+        { name: "Bow", ...BOW },
+        { name: "Bow", lat: BOW.lat + 0.0005, lng: BOW.lng }, // on another network
+        { name: "Epsom", lat: 51.334, lng: -0.269 }, // off the map
+      ]),
+    ];
+  };
+  const found = (text: string) =>
+    findPlaces(index(), text).map((f) => `${f.name}, ${f.detail}`);
+
+  it("finds a name that no neighbourhood holds, and opens its hex cell", () => {
+    expect(found("covent")).toEqual(["Covent Garden, Station, Lambeth"]);
+    expect(findPlaces(index(), "covent garden station")[0].cell).toBe(0);
+  });
+
+  it("puts the place before the station of its name, and lists the station once", () => {
+    expect(found("bow")).toEqual([
+      "Bow, Tower Hamlets",
+      "Bow, Station, Tower Hamlets",
+    ]);
+    expect(found("clapham")[0]).toBe("Clapham, Lambeth");
+  });
+
+  it("leaves out a station off the map", () => {
+    expect(found("epsom")).toEqual([]);
   });
 });
 

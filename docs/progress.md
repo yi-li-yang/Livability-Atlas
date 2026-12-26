@@ -21,7 +21,7 @@
 ## Next
 
 1. **The refresh of 1 January 2027** (03:00 UTC) is the first unattended one with the new measures. Read its QA report, and look at the map, when it has run.
-2. **The names of stations in the search** for a postcode or a place: names such as Covent Garden and Farringdon are not found yet, because no neighbourhood holds them.
+2. **The names of stations in the search** for a postcode or a place are built, and the site finds them from the next data bundle on. When it is live, search for Covent Garden and Farringdon.
 3. **The licence of the planning data:** the letter to the Greater London Authority has gone, and its answer is awaited.
 
 The list that came from the audit of 2026-12-23: what would change a choice of home most, first things first. Status: `building`, `in review`, `next`, `owner` (needs a decision or an answer).
@@ -114,7 +114,8 @@ Status: `todo`, `in progress`, `PR open`, `merged`, `deferred`. **Order of work 
 
 ### 2026-12-26
 
-- **"Find a postcode or a place"** in the header: a postcode, the first part of one, a well-known place, a borough or one of about 1,000 neighbourhoods takes the map there and, where it is one hex cell, opens its reasons. It reads names and postcodes the bundle already holds, so no data changed and nothing typed is sent. Tried on the live bundle, on a desktop and a phone's width. Names that no neighbourhood holds, such as Covent Garden, Farringdon and the Isle of Dogs, are not found yet: the names of stations would add most of them (backlog).
+- **"Find a postcode or a place"** in the header: a postcode, the first part of one, a well-known place, a borough or one of about 1,000 neighbourhoods takes the map there and, where it is one hex cell, opens its reasons. It reads names and postcodes the bundle already holds, so no data changed and nothing typed is sent. Tried on the live bundle, on a desktop and a phone's width. Names that no neighbourhood holds, such as Covent Garden, Farringdon and the Isle of Dogs, are not found yet: the names of stations add most of them.
+- **The names of stations** go in the bundle's `stations.parquet`, from TfL's own list, and the search finds them: "Covent Garden", a station in Westminster. The app reads a bundle with or without them.
 - **The refresh made ready for 1 January is tried** (#185): a build of all of London, not published, passed 106 checks with 1 warning and none failed.
 - **Rent by number of bedrooms** ([spec](specs/2026-12-25-rent-by-bedrooms.md)): the rent of a home with one, two and three bedrooms, from the ONS's borough averages by size, moved inside the borough as renting cost is. The owner's yes, as the first gap in what the map holds. They start uncounted, for the map and for hard limits, and are on the live site from the next data refresh.
 - **Data bundle `50691145e3bb` is live**, with those rents, NO₂ and PM2.5 (109 checks passed, 1 warning, none failed). The trial before it failed one check, because the ONS holds back the City of London's three-bedroom rents; they are now estimated from its rent for all homes.

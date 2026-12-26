@@ -426,6 +426,7 @@ def _travel(
             alight_minutes=station_matrix.ALIGHT_MINUTES,
         ),
         postcodes=_postcodes_inside(cells, postcodes),
+        station_names=[str(name) for name in stations["name"]],
     )
     return columns, travel
 

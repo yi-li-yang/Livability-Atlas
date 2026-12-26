@@ -1,5 +1,6 @@
-import { cellToLatLng, latLngToCell } from "h3-js";
+import { cellToLatLng, greatCircleDistance, latLngToCell } from "h3-js";
 import { type Bundle, fewHomes, neighbourhoodAt } from "../../data/bundle";
+import type { NamedStation } from "../../travel/load";
 import { normalisePostcode, type PostcodeTable } from "../places/places";
 
 /**
@@ -29,6 +30,9 @@ interface Entry extends Found {
 
 /** A borough has at least this many cells; a council outside the region has one or two on its edge. */
 const BOROUGH_CELLS = 10;
+
+/** Two stations of one name less than this many metres apart are one place. */
+const SAME_STATION = 500;
 
 /** How many results the list shows. */
 export const MAX_FOUND = 8;
@@ -140,6 +144,43 @@ export function placeIndex(bundle: Bundle): Entry[] {
     );
   }
   return [...known, ...wide, ...neighbourhoods];
+}
+
+/**
+ * The stations on the map as names the search knows, to follow the places. TfL lists a station once
+ * for each network it is on (Farringdon for the Tube and for the trains), sometimes across
+ * a borough's edge, so of those with one name that are close together the first is enough.
+ */
+export function stationIndex(
+  bundle: Bundle,
+  stations: readonly NamedStation[],
+): Entry[] {
+  const { resolution } = bundle.manifest.grid;
+  const position = new Map(bundle.cells.map((cell, i) => [cell, i]));
+  const entries: Entry[] = [];
+  for (const { name, lat, lng } of stations) {
+    const cell = position.get(latLngToCell(lat, lng, resolution));
+    if (cell === undefined) continue;
+    const area = neighbourhoodAt(bundle, cell)?.area;
+    const detail = area ? `Station, ${area}` : "Station";
+    const near = entries.some(
+      (e) =>
+        e.name === name &&
+        greatCircleDistance([e.lat, e.lng], [lat, lng], "m") < SAME_STATION,
+    );
+    if (near) continue;
+    entries.push({
+      id: `station ${entries.length}`,
+      name,
+      detail,
+      lat,
+      lng,
+      cell,
+      words: wordsOf(name),
+      areaWords: wordsOf(detail),
+    });
+  }
+  return entries;
 }
 
 /**
