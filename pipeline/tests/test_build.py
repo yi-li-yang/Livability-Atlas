@@ -581,7 +581,12 @@ def use_synthetic_data(monkeypatch, tmp_path):
     monkeypatch.setattr(
         build_module.ons_rents,
         "read_rents",
-        lambda path: {"E09000007": 2900.0, "E09000033": 3100.0},
+        lambda path, size=None: {
+            None: {"E09000007": 2900.0, "E09000033": 3100.0},
+            "one": {"E09000007": 2000.0, "E09000033": 2200.0},
+            "two": {"E09000007": 2800.0, "E09000033": 3000.0},
+            "three": {"E09000007": 3600.0, "E09000033": 4000.0},
+        }[size],
     )
     monkeypatch.setattr(build_module.ons_london_rents, "fetch", lambda data_dir: tmp_path / "local")
     monkeypatch.setattr(

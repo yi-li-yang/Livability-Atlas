@@ -147,6 +147,15 @@ class TestLocalRents:
         assert found.mean() == pytest.approx(2000) and found["b"] > found["a"]
 
 
+class TestBySize:
+    def test_a_size_starts_from_its_own_average_and_moves_as_the_rent_of_all_homes(self):
+        estimate = pd.Series({"a": 2200.0, "b": 1800.0, "c": 3000.0})
+        owner = {"a": "B1", "b": "B1", "c": "B2"}
+        found = rents.by_size(estimate, {"B1": 2000.0, "B2": 3000.0}, {"B1": 1500.0}, owner)
+        assert found[["a", "b"]].to_list() == pytest.approx([1650, 1350])
+        assert found["c"] == pytest.approx(2250)  # no average for the size: the middle step, 0.75
+
+
 class TestNearest:
     middle = h3.latlng_to_cell(51.5, -0.1, 9)
 

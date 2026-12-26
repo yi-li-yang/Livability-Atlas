@@ -137,7 +137,7 @@ jobs:
         if: always()
         run: |
           for report in "$ATLAS_DATA_DIR"/published/london/*/qa.md; do
-            [ -f "$report" ] && cat "$report" >> "$GITHUB_STEP_SUMMARY"
+            [ -f "$report" ] && tee -a "$GITHUB_STEP_SUMMARY" < "$report"
           done
       - uses: actions/upload-artifact@v7
         if: always()
@@ -159,7 +159,8 @@ jobs:
           fi
           node scripts/publish-site.mjs
       - name: Report a failed refresh
-        if: failure()
+        # A trial build that fails is read by whoever started it, and changes nothing on the site.
+        if: failure() && (github.event_name == 'schedule' || inputs.publish)
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

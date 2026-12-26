@@ -55,7 +55,7 @@ Features to add, grouped by target phase. Each item has a status: idea, planned,
 | A source of homes for a commercial edition, since the energy certificates' licence is not for commercial use: OS Open UPRN with a way to tell homes apart, or AddressBase (D22) | idea |
 | Measures that say the same thing share their weight (scoring.md, section 10). About 30% of the default weight measures what is within a walk, over 9 top-level factors, against about 7% for parks and nature, so a home beside a large park gains little. Changes every score and D14: for the owner to decide after seeing the map without the parks' scores | idea |
 | The nearest schools by name, in the reasons, for a family | shipped ([spec](specs/2026-12-24-nearest-schools.md)) |
-| Rent by number of bedrooms | idea |
+| Rent by number of bedrooms: one, two and three ([spec](specs/2026-12-25-rent-by-bedrooms.md)) | built, on the live site after the next data refresh |
 | A travel score of 0, not "no data", for a place that public transport cannot reach: a limit on travel time already fails it (2026-12-24) | idea |
 | The size of an estimate's error beside its value, such as the rent of a hex cell. It needs one new field in the manifest | idea |
 | Report to NaPTAN the misplaced entrances at Borough, Angel and Wembley Central, which make the walks there wrong by a few minutes | idea, needs the owner |
