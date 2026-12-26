@@ -30,7 +30,7 @@ import {
   rangeOf,
 } from "./features/limits/limits";
 import { CELL_OPACITY } from "./features/map/colour";
-import { HexMap, type Hover } from "./features/map/HexMap";
+import { HexMap, type Hover, WIDE_ZOOM } from "./features/map/HexMap";
 import { cellColours, cellOutlines, toHexCells } from "./features/map/hexcells";
 import { Legend } from "./features/map/Legend";
 import {
@@ -85,6 +85,8 @@ import {
   type NearestSchools,
   schoolsNear,
 } from "./features/schools/schools";
+import { SearchBox } from "./features/search/SearchBox";
+import type { Found } from "./features/search/search";
 import { CopyLink } from "./features/share/CopyLink";
 import { decodeSeen, linkText } from "./features/share/link";
 import { comparison } from "./features/shortlist/compare";
@@ -276,8 +278,19 @@ export function App() {
   const [focus, setFocus] = useState<{
     lng: number;
     lat: number;
+    zoom?: number;
     request: number;
   } | null>(null);
+  /** Takes the map to a point and opens the reasons of its hex cell, where it has one. */
+  const goTo = (
+    point: { lat: number; lng: number },
+    cell: number | null,
+    zoom?: number,
+  ) => {
+    setSelected(cell);
+    setSheet("shut"); // so that the map shows where it went
+    setFocus((now) => ({ ...point, zoom, request: (now?.request ?? 0) + 1 }));
+  };
 
   useEffect(() => {
     loadBundle(BUNDLES_URL, REGION).then(
@@ -415,18 +428,27 @@ export function App() {
           : travel.status === "none"
             ? "This map has no travel data for your places yet."
             : "Travel time on the map is now the time to your places.";
+  /** The region's postcodes, loaded once, when the first is asked for: the table is large. */
+  const postcodeTable = useCallback(async () => {
+    if (!base) return null;
+    postcodes.current ??= loadPostcodes(base);
+    try {
+      return await postcodes.current;
+    } catch (error) {
+      postcodes.current = null; // the next try loads the table again
+      throw error;
+    }
+  }, [base]);
   const findPostcodePlace = async (
     name: string,
     text: string,
   ): Promise<PostcodeResult> => {
     if (!base) return "failed";
-    postcodes.current ??= loadPostcodes(base);
     let table: PostcodeTable | null;
     try {
-      table = await postcodes.current;
+      table = await postcodeTable();
     } catch (error) {
       console.error(error);
-      postcodes.current = null; // the next try loads the table again
       return "failed";
     }
     const point = table ? findPostcode(table, text) : null;
@@ -720,13 +742,7 @@ export function App() {
             const [lat, lng] = cellToLatLng(
               state.bundle.cells[neighbourhood.bestCell],
             );
-            setSelected(neighbourhood.bestCell);
-            setSheet("shut"); // so that the map shows where it went
-            setFocus((now) => ({
-              lng,
-              lat,
-              request: (now?.request ?? 0) + 1,
-            }));
+            goTo({ lat, lng }, neighbourhood.bestCell);
           }}
         />
         <KnownPlaces
@@ -734,13 +750,7 @@ export function App() {
           total={ranked?.length ?? 0}
           onChoose={(place) => {
             const [lat, lng] = cellToLatLng(state.bundle.cells[place.index]);
-            setSelected(place.index);
-            setSheet("shut"); // so that the map shows where it went
-            setFocus((now) => ({
-              lng,
-              lat,
-              request: (now?.request ?? 0) + 1,
-            }));
+            goTo({ lat, lng }, place.index);
           }}
         />
         {compared && (
@@ -748,13 +758,7 @@ export function App() {
             table={compared}
             onChoose={(place) => {
               const [lat, lng] = cellToLatLng(place.cell);
-              setSelected(place.index);
-              setSheet("shut"); // so that the map shows where it went
-              setFocus((now) => ({
-                lng,
-                lat,
-                request: (now?.request ?? 0) + 1,
-              }));
+              goTo({ lat, lng }, place.index);
             }}
             onRemove={(place) =>
               setShortlist((now) => now.filter((c) => c !== place.cell))
@@ -880,7 +884,7 @@ export function App() {
   return (
     <div className="flex h-dvh flex-col">
       <header className="border-b border-rule px-4 py-2">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <h1 className="text-[20px] font-semibold leading-[1.15]">
             Livability Atlas
             {/* The project's mark: a square full stop in its accent (DESIGN.md). */}
@@ -889,6 +893,22 @@ export function App() {
               className="ml-[0.1em] inline-block size-[0.22em] bg-[var(--accent)]"
             />
           </h1>
+          {state.status === "ready" && (
+            // On a phone held upright it takes a line of its own, under the name and the links.
+            <div className="order-last w-full min-[560px]:order-none min-[560px]:ml-auto min-[560px]:w-52 md:w-72">
+              <SearchBox
+                bundle={state.bundle}
+                loadTable={postcodeTable}
+                onChoose={(found: Found) =>
+                  goTo(
+                    { lat: found.lat, lng: found.lng },
+                    found.cell,
+                    found.wide ? WIDE_ZOOM : undefined,
+                  )
+                }
+              />
+            </div>
+          )}
           {state.status === "ready" && (
             <div className="flex items-center gap-4">
               <CopyLink />
@@ -1105,9 +1125,10 @@ export function App() {
             </p>
             <p>
               Privacy: your weights, limits, choices and places stay in your
-              browser and are sent to no server; a postcode is looked up in a
-              table the app loads, not sent anywhere. The map's tiles and labels
-              come from OpenFreeMap, and its typefaces from Google Fonts.
+              browser and are sent to no server; a postcode or a place you
+              search for is looked up in tables the app loads, not sent
+              anywhere. The map's tiles and labels come from OpenFreeMap, and
+              its typefaces from Google Fonts.
             </p>
             {/* Datasets from one publisher often share a line of credit: show each line once. */}
             {[

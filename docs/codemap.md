@@ -68,6 +68,7 @@ Livability-Atlas/
 │   │   ├── features/planned/  # PlannedNearby ("What is going to be built" in the reasons) and sites (loads the planned sites, finds those near a cell, and says each in words)
 │   │   ├── features/report/  # report (the address of the issue form "A number looks wrong", with the hex cell and the data version filled in)
 │   │   ├── features/shortlist/  # Shortlist ("Your shortlist", the comparison table), compare (each place's standing and factor scores side by side) and storage (the shortlist in the browser; not `shortlist.ts`, which a Windows disk cannot tell from `Shortlist.tsx`)
+│   │   ├── features/search/  # SearchBox ("Find a postcode or a place" in the header) and search (which names, postcodes and postcode districts match, and where each is)
 │   │   ├── features/share/  # CopyLink ("Copy link" in the header) and link (the open hex cell and the map's view in the link, after the profile)
 │   │   └── generated/     # TypeScript types from shared/schemas (generated)
 │   ├── serve-bundles.ts   # serves data/published/ at /bundles/ in dev and preview
