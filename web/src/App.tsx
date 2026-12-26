@@ -122,7 +122,7 @@ import {
   uncheckedCounts,
 } from "./scoring/region";
 import type { TravelData } from "./travel/estimate";
-import { loadPostcodes, loadTravel } from "./travel/load";
+import { loadPostcodes, loadStations, loadTravel } from "./travel/load";
 import { useIsPhone } from "./useIsPhone";
 
 const BUNDLES_URL =
@@ -439,6 +439,10 @@ export function App() {
       throw error;
     }
   }, [base]);
+  const stationNames = useCallback(
+    async () => (base ? loadStations(base) : []),
+    [base],
+  );
   const findPostcodePlace = async (
     name: string,
     text: string,
@@ -899,6 +903,7 @@ export function App() {
               <SearchBox
                 bundle={state.bundle}
                 loadTable={postcodeTable}
+                loadNames={stationNames}
                 onChoose={(found: Found) =>
                   goTo(
                     { lat: found.lat, lng: found.lng },

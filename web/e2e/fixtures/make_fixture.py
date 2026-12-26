@@ -287,6 +287,7 @@ def _travel(folder, manifest, all_cells, cells) -> Travel | None:
         indicator=t["indicator"],
         reach_minutes=t["reach_minutes"],
         postcodes=postcodes,
+        station_names=[stations["name"][s] for s in used] if "name" in stations else [],
     )
 
 

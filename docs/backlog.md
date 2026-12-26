@@ -16,7 +16,7 @@ Features to add, grouped by target phase. Each item has a status: idea, planned,
 | 44 px targets for the small links of the phone sheet ("Open", "Count", the reasons' "Close"), from the critique of 2026-11-25 | idea |
 | Fold "How the factors combine", "Your places" and "Hard limits" into one-line rows that show their state, so the panel is shorter, from the critique of 2026-11-25 | idea |
 | A search for a postcode or an area on the map, in the browser only (D08), from the map critique | shipped 2026-12-26: "Find a postcode or a place" in the header |
-| The names of stations in that search (a `name` column in the bundle's `stations.parquet`), so that Covent Garden, Farringdon and Barbican are found; the Isle of Dogs and Chinatown need a name of their own | planned |
+| The names of stations in that search (a `name` column in the bundle's `stations.parquet`), so that Covent Garden, Farringdon and Barbican are found; the Isle of Dogs and Chinatown need a name of their own | built 2026-12-26; found on the site from the first data bundle built after it |
 | A way back to all of London after the map flies to a place, from the map critique | idea |
 | Keyboard access to the hex cells, beyond the list of top neighbourhoods, from the map critique | idea |
 | A short "how to read the map", from the map critique | shipped in part: the first step of the first-visit guide |

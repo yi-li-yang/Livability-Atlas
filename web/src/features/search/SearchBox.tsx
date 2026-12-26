@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import type { Bundle } from "../../data/bundle";
+import type { NamedStation } from "../../travel/load";
 import type { PostcodeTable } from "../places/places";
 import {
   type Found,
@@ -8,6 +9,7 @@ import {
   isWholePostcode,
   looksLikePostcode,
   placeIndex,
+  stationIndex,
 } from "./search";
 
 /** Fewer letters than this say that nothing matches too soon. */
@@ -21,11 +23,14 @@ const ENOUGH = 3;
 export function SearchBox({
   bundle,
   loadTable,
+  loadNames,
   onChoose,
 }: {
   bundle: Bundle;
   /** Loads the region's postcodes, or null where the bundle has none. */
   loadTable: () => Promise<PostcodeTable | null>;
+  /** Loads the stations' names, a small file, when the field is first used. */
+  loadNames: () => Promise<NamedStation[]>;
   onChoose: (found: Found) => void;
 }) {
   const listId = useId();
@@ -37,7 +42,25 @@ export function SearchBox({
     | { status: "ready"; data: PostcodeTable | null }
   >({ status: "idle" });
   const region = bundle.manifest.region.name;
-  const index = useMemo(() => placeIndex(bundle), [bundle]);
+  const [stations, setStations] = useState<readonly NamedStation[]>([]);
+  const places = useMemo(() => placeIndex(bundle), [bundle]);
+  const index = useMemo(
+    () => [...places, ...stationIndex(bundle, stations)],
+    [places, bundle, stations],
+  );
+  const [used, setUsed] = useState(false);
+  useEffect(() => {
+    if (!used) return;
+    let current = true;
+    // Without them the search still finds the places and the postcodes.
+    loadNames().then(
+      (found) => current && setStations(found),
+      (error) => console.error(error),
+    );
+    return () => {
+      current = false;
+    };
+  }, [used, loadNames]);
   const postcode = looksLikePostcode(text);
 
   useEffect(() => {
@@ -106,6 +129,7 @@ export function SearchBox({
         value={text}
         onFocus={(event) => {
           event.currentTarget.select();
+          setUsed(true);
           setOpen(true);
         }}
         onChange={(event) => {

@@ -21,6 +21,12 @@ KINDS = {"rail": RAIL_MODES, "bus": "bus"}
 # TfL's id of a route that runs only at night: n1, n29, n109. The id is what tells: TfL gives these
 # routes the service "Regular", as it does a day route.
 NIGHT_BUS = re.compile(r"n\d+", re.IGNORECASE)
+# The end of TfL's name of a station that says what it is, not where: " Underground Station",
+# " Rail Station", " Tram Stop", "-Underground".
+WHAT_IT_IS = re.compile(
+    r"(?:[\s-]+(?:Underground|Rail|DLR|Overground|Tram|Elizabeth line))?(?:\s+(?:Station|Stop))?$",
+    re.IGNORECASE,
+)
 PAUSE = 1.3  # seconds between requests: without a key TfL allows about 50 a minute
 
 
@@ -37,16 +43,22 @@ def _zone(point: dict[str, Any]) -> str:
     return ""
 
 
+def place_name(name: str) -> str:
+    """TfL's name of a station without what it is: "Covent Garden" for "Covent Garden Underground
+    Station"."""
+    return WHAT_IT_IS.sub("", name.strip())
+
+
 def night_buses(stops: pd.DataFrame) -> pd.Series:
     """Which rows of `read_stops` are of a bus route that runs only at night."""
     return (stops["kind"] == "bus") & stops["line"].str.fullmatch(NIGHT_BUS)
 
 
 def fetch(data_dir: Path) -> Path:
-    """Fetches the stop points of every line to `data/raw/tfl/line-stops-v3.parquet` once, and
+    """Fetches the stop points of every line to `data/raw/tfl/line-stops-v4.parquet` once, and
     returns it. Each line's answer is kept in `data/raw/tfl/stops/`, so a stopped fetch carries
     on, and a new table is made from the answers already kept."""
-    target = data_dir / "raw" / "tfl" / "line-stops-v3.parquet"
+    target = data_dir / "raw" / "tfl" / "line-stops-v4.parquet"
     if target.exists():
         return target
     kept = target.parent / "stops"  # each line's answer, so a stopped fetch carries on
@@ -64,6 +76,7 @@ def fetch(data_dir: Path) -> Path:
                         "kind": kind,
                         "line": line,
                         "stop": point["id"],
+                        "name": place_name(point.get("commonName") or ""),
                         "Latitude": point["lat"],
                         "Longitude": point["lon"],
                         "zone": _zone(point),
@@ -78,7 +91,8 @@ def fetch(data_dir: Path) -> Path:
 
 
 def read_stops(path: Path) -> pd.DataFrame:
-    """A row for each line at each stop: `kind` (`rail` or `bus`), `line`, `stop`, `Latitude`,
-    `Longitude`, the fare `zone` TfL gives the stop (empty for most) and its `hub`, the interchange
-    it is part of (`HUBBDS` for the Tube and the Elizabeth line at Bond Street, or empty)."""
+    """A row for each line at each stop: `kind` (`rail` or `bus`), `line`, `stop`, its `name`
+    (`place_name`, or empty where TfL gives none), `Latitude`, `Longitude`, the fare `zone` TfL
+    gives the stop (empty for most) and its `hub`, the interchange it is part of (`HUBBDS` for the
+    Tube and the Elizabeth line at Bond Street, or empty)."""
     return pd.read_parquet(path)

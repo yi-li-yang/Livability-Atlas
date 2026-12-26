@@ -54,6 +54,8 @@ class Travel:
     indicator: str = "travel-time-to-places"
     reach_minutes: float = 40.0
     postcodes: Sequence[tuple[str, float, float]] = ()
+    # The stations' names, in their order, so that the web app's search finds them.
+    station_names: Sequence[str] = ()
 
 
 TRAVEL_FILES = ("stations.parquet", "cell-stations.parquet", "station-matrix.parquet")
@@ -71,6 +73,8 @@ def _travel_files(travel: Travel, cell_count: int) -> dict[str, bytes]:
     n = len(travel.stations)
     if travel.matrix.shape != (n, n):
         raise ValueError(f"the matrix must be square, {n} by {n}, for {n} stations")
+    if travel.station_names and len(travel.station_names) != n:
+        raise ValueError(f"{len(travel.station_names)} names do not fit {n} stations")
     previous = -1
     for cell, station, _ in travel.cell_stations:
         # The web app reads each cell's stations as one run, in the order of the cells.
@@ -90,6 +94,8 @@ def _travel_files(travel: Travel, cell_count: int) -> dict[str, bytes]:
             "lng": pa.array([lng for _, _, lng in travel.stations], pa.float64()),
         }
     )
+    if travel.station_names:
+        stations = stations.append_column("name", pa.array(travel.station_names, pa.string()))
     links = pa.table(
         {
             "cell": pa.array([c for c, _, _ in travel.cell_stations], pa.int32()),

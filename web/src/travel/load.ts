@@ -54,6 +54,28 @@ export async function loadTravel(
   };
 }
 
+/** A station and its name, for the search. */
+export interface NamedStation {
+  name: string;
+  lat: number;
+  lng: number;
+}
+
+/** Loads the stations that the bundle names: none where an older bundle has no names. */
+export async function loadStations(
+  bundle: Bundle,
+  fetcher?: Fetcher,
+): Promise<NamedStation[]> {
+  const file = bundle.manifest.travel?.stations;
+  if (!file || !bundle.folder) return [];
+  const table = await loadRows(bundle, file, fetcher);
+  return table.flatMap((row) =>
+    row.name
+      ? [{ name: String(row.name), lat: num(row.lat), lng: num(row.lng) }]
+      : [],
+  );
+}
+
 /**
  * Loads the region's table of postcodes, or null where the bundle has none. It is read whole, so
  * that the postcode a user types is looked up here and sent nowhere.

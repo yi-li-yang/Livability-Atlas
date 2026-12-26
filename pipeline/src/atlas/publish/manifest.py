@@ -135,7 +135,7 @@ class ManifestTravel(_Model):
 
     # The measured indicator whose values the estimate replaces once a user has places of their own
     indicator: str
-    stations: str  # each station's `stop` id, `lat` and `lng`, in the matrix's order
+    stations: str  # each station's `stop` id, `lat`, `lng` and `name`, in the matrix's order
     cell_stations: str  # `cell` (position in cells.parquet), `station` and walking `minutes`
     matrix: str  # `minutes` from each station to each, row by row (station_count squared)
     station_count: int
