@@ -21,6 +21,9 @@ import { basemapFor, type Scheme, token } from "./theme";
 /** How close the map comes to a place it goes to. */
 const FOCUS_ZOOM = 13;
 
+/** How close it comes to an area as wide as a borough, so that most of it is in view. */
+export const WIDE_ZOOM = 11.5;
+
 // MapLibre 6 looks for its worker script beside the bundle, where Vite does not
 // put it. Importing it with ?url makes Vite emit it, and this points MapLibre there.
 setWorkerUrl(workerUrl);
@@ -128,7 +131,7 @@ export function HexMap({
   /** The index of the cell the user has clicked, outlined on the map. */
   selected: number | null;
   /** Where to take the map: a new `request` number makes it fly there, as a repeated choice must. */
-  focus: { lng: number; lat: number; request: number } | null;
+  focus: { lng: number; lat: number; zoom?: number; request: number } | null;
   /** The user's own places, marked on the map. */
   places?: readonly { name: string; lat: number; lng: number }[];
   /** The top neighbourhoods' best cells, marked on the map with their places in the list. */
@@ -226,7 +229,7 @@ export function HexMap({
     requestAnimationFrame(() =>
       basemap.jumpTo({
         center: focus ? [focus.lng, focus.lat] : LONDON_CENTRE,
-        zoom: focus ? FOCUS_ZOOM : basemap.getZoom(),
+        zoom: focus ? (focus.zoom ?? FOCUS_ZOOM) : basemap.getZoom(),
         padding: clearPart(container.current),
       }),
     );
@@ -236,7 +239,7 @@ export function HexMap({
     if (focus && fitted.current) {
       map.current?.flyTo({
         center: [focus.lng, focus.lat],
-        zoom: FOCUS_ZOOM,
+        zoom: focus.zoom ?? FOCUS_ZOOM,
         duration: 900,
         padding: clearPart(container.current),
       });

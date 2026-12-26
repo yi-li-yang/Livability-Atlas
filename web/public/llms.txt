@@ -9,6 +9,7 @@ Source code: https://github.com/yi-li-yang/Livability-Atlas
 
 - You set how much each thing matters to you, and any hard limits (must-haves), such as a rent no higher than your cap. Areas that fail a hard limit are greyed out.
 - You can start from a preset: a family with children, a renter who works in the centre, a retired person or a student.
+- You can search for a postcode, a borough or a neighbourhood, and the map goes there.
 - You can add up to 3 of your own places, such as your work or your family, by postcode or on the map, and the map estimates the travel time to them.
 - The map colours about 16,700 small hexagonal cells (H3, resolution 9) that cover Greater London. The best areas are numbered, a list names them, and every score explains itself.
 - The score is a weighted sum that anyone can inspect. No machine learning chooses for you.
