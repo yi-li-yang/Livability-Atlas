@@ -187,3 +187,18 @@ def test_a_median_of_values_that_cross_zero_is_compared_with_their_spread():
 def test_a_median_of_values_of_one_sign_is_compared_with_itself():
     walk = {"p5": 2.0, "p95": 40.0}
     assert failed(shot(stat(median=12.6, **walk)), shot(stat(median=10.0, **walk))) != []
+
+
+def test_a_count_whose_median_moves_one_step_passes_when_its_mean_hardly_moves():
+    now, before = stat(median=3.0, mean_count=10.6), stat(median=2.0, mean_count=10.0)
+    assert failed(shot(now), shot(before)) == []
+
+
+def test_a_count_whose_mean_moves_a_quarter_fails_though_its_median_stays():
+    now, before = stat(median=0.0, mean_count=0.3), stat(median=0.0, mean_count=0.8)
+    assert failed(shot(now), shot(before)) == ["Walk to a station: 0.80 before, 0.30 now."]
+
+
+def test_a_count_that_became_fractions_is_compared_by_its_median():
+    now, before = stat(median=12.6), stat(median=10.0, mean_count=12.5)
+    assert failed(shot(now), shot(before)) == ["Walk to a station: 10.0 before, 12.6 now."]

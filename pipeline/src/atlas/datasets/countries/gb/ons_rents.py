@@ -2,30 +2,41 @@
 private rent in pounds for the UK, its countries, regions and local authorities. Open Government
 Licence v3.0.
 
-The release is pinned: each month's file has its own address, and a build reads the same file
-until the release is changed here.
+Each month's file has its own address, whose name does not follow a rule (`...statistics10.xlsx`
+in November 2026), so a fetch takes the newest that the dataset's page links. The file is kept in
+`data/raw/ons-pipr/`, so later builds read the same rents until it is deleted.
 """
 
 import datetime
+import re
 from pathlib import Path
 
 from openpyxl import load_workbook
 
-from atlas.fetch import download
+from atlas.fetch import download, get_patiently
 
-RELEASE = "21october2026"
 NAME = "priceindexofprivaterentsukmonthlypricestatistics"
-URL = (
-    "https://www.ons.gov.uk/file?uri=/economy/inflationandpriceindices/datasets/"
-    f"{NAME}/{RELEASE}/{NAME}.xlsx"
-)
+PAGE = f"https://www.ons.gov.uk/economy/inflationandpriceindices/datasets/{NAME}"
+# A link to one month's file: the day of its release, as "16december2026", and the file's name.
+LINKED = re.compile(rf"/datasets/{NAME}/(\d{{1,2}}[a-z]+\d{{4}})/([\w.-]+\.xlsx)")
 SHEET = "Table 1"
 
 
+def newest_file() -> str:
+    """The address of the newest workbook that the dataset's page links."""
+    found = LINKED.findall(get_patiently(PAGE, timeout=60).text)
+    if not found:
+        raise RuntimeError(f"The ONS's page links no workbook of rents: {PAGE}")
+    release, name = max(found, key=lambda link: datetime.datetime.strptime(link[0], "%d%B%Y"))
+    path = PAGE.removeprefix("https://www.ons.gov.uk")
+    return f"https://www.ons.gov.uk/file?uri={path}/{release}/{name}"
+
+
 def fetch(data_dir: Path) -> Path:
-    """Downloads the workbook to `data/raw/ons-pipr/` once (about 18 MB)."""
+    """Downloads the newest workbook to `data/raw/ons-pipr/` once (about 18 MB)."""
     target = data_dir / "raw" / "ons-pipr" / "pipr.xlsx"
-    download(URL, target)
+    if not target.exists():
+        download(newest_file(), target)
     return target
 
 

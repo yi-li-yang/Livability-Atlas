@@ -44,6 +44,8 @@ class ColumnStats:
     region_ramp: ManifestRamp | None = None
     past_none: float | None = None
     past_full: float | None = None
+    # The mean, for a column of whole numbers only: a count, whose median moves in whole steps.
+    mean_count: float | None = None
 
     @property
     def label(self) -> str:
@@ -96,6 +98,7 @@ def _stats(cells: Cells, described: Described) -> ColumnStats:
         region_ramp=region,
         past_none=_past(present, region.t0, region.t1) if region else None,
         past_full=_past(present, region.t1, region.t0) if region else None,
+        mean_count=float(present.mean()) if bool((present == np.round(present)).all()) else None,
     )
 
 

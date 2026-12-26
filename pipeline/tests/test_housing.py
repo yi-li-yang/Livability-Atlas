@@ -10,6 +10,7 @@ import pytest
 from openpyxl import Workbook
 
 from atlas.datasets.countries.gb import mhclg_council_tax, ons_local_authorities, ons_rents
+from atlas.download_check import servers, sources
 from atlas.indicators import housing
 
 ODS_NS = (
@@ -181,11 +182,45 @@ class TestRents:
 
     def test_the_file_is_fetched_once(self, tmp_path, monkeypatch):
         asked = []
-        monkeypatch.setattr(
-            ons_rents, "download", lambda url, target: asked.append((url, target.name))
-        )
+
+        def keep(url, target):
+            asked.append(url)
+            target.parent.mkdir(parents=True)
+            target.write_bytes(b"rents")
+
+        monkeypatch.setattr(ons_rents, "newest_file", lambda: "https://example.org/rents.xlsx")
+        monkeypatch.setattr(ons_rents, "download", keep)
         assert ons_rents.fetch(tmp_path).name == "pipr.xlsx"
-        assert "priceindexofprivaterents" in asked[0][0]
+        assert ons_rents.fetch(tmp_path).name == "pipr.xlsx"
+        assert asked == ["https://example.org/rents.xlsx"]
+
+    def test_the_newest_workbook_that_the_page_links_is_taken(self, monkeypatch):
+        folder = f"/economy/inflationandpriceindices/datasets/{ons_rents.NAME}"
+
+        class Reply:  # newest first is the page's order, but nothing here relies on it
+            text = (
+                f'<a href="/file?uri={folder}/21october2026/{ons_rents.NAME}.xlsx">xlsx</a>'
+                f'<a href="/file?uri={folder}/18november2026/{ons_rents.NAME}10.xlsx">xlsx</a>'
+                f'<a href="/file?uri={folder}/17december2025/{ons_rents.NAME}6.xlsx">xlsx</a>'
+                '<a href="/file?uri=/economy/datasets/other/16december2026/other.xlsx">xlsx</a>'
+            )
+
+        monkeypatch.setattr(ons_rents, "get_patiently", lambda url, timeout: Reply)
+        assert ons_rents.newest_file() == (
+            f"https://www.ons.gov.uk/file?uri={folder}/18november2026/{ons_rents.NAME}10.xlsx"
+        )
+
+    def test_a_page_that_links_no_workbook_stops_the_build(self, monkeypatch):
+        class Reply:
+            text = "<html>Moved</html>"
+
+        monkeypatch.setattr(ons_rents, "get_patiently", lambda url, timeout: Reply)
+        with pytest.raises(RuntimeError, match="links no workbook"):
+            ons_rents.newest_file()
+
+    def test_the_check_before_a_build_asks_for_the_page(self, tmp_path):
+        asked, _ = servers([s for s in sources() if s.module == "countries.gb.ons_rents"], tmp_path)
+        assert list(asked.values()) == [{ons_rents.PAGE}]
 
 
 def square(west, south, east, north):

@@ -117,7 +117,7 @@ def test_publish_does_not_publish_a_version_that_moved_far_from_the_one_it_repla
     new = write_sample(published(tmp_path), columns=FAR, publish=False)
     result = run(tmp_path, "--version", new.name, "--publish")
     assert result.exit_code == 1
-    assert "median moved" in result.output and "--accept-changes" in result.output
+    assert "typical value moved" in result.output and "--accept-changes" in result.output
     assert latest(tmp_path) == {"version": old.name}
 
 
