@@ -95,8 +95,6 @@ from atlas.spatial.grid import (
 # the ones from a dataset that may not be published; a commercial build also leaves out the ones
 # from a dataset without a licence for commercial use.
 BUILT_FROM = {
-    "no2": ("laei",),
-    "pm25": ("laei",),
     "buying-cost": ("hm-land-registry-price-paid", "epc-domestic"),
     "renting-cost": ("hm-land-registry-price-paid", "epc-domestic"),
 }
@@ -222,10 +220,7 @@ def build_region(
     columns.update(_connectivity_columns(region_id, cells, data_dir))
     columns.update(_community_columns(cells, data_dir))
     columns.update(_ae_columns(region_id, cells, data_dir, postcodes))
-    # A public build leaves the air quality out (its datasets may not be published), so it does
-    # not fetch it either: a broken download of a dataset it does not use must not stop it.
-    if not public or not not_public(catalogue, ["no2", "pm25"]):
-        columns.update(_air_columns(cells, region.grid.resolution, data_dir))
+    columns.update(_air_columns(cells, region.grid.resolution, data_dir))
     choices = _choices(region_id, network, cells, data_dir)
 
     found = families.discover()

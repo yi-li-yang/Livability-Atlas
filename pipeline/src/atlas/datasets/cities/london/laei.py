@@ -1,9 +1,8 @@
 """London's modelled air pollution, from the London Atmospheric Emissions Inventory 2022 (dataset
 `laei`), by the Greater London Authority and Transport for London.
 
-The Datastore states no licence for it ("Not Specified"), so it stays out of public builds. The
-download's CSV holds one table per pollutant (`x`, `y` in metres of British National Grid, and
-`conc` in µg/m³), on a 20 m grid.
+It is under the Open Government Licence v3.0. The download's CSV holds one table per pollutant
+(`x`, `y` in metres of British National Grid, and `conc` in µg/m³), on a 20 m grid.
 """
 
 import zipfile

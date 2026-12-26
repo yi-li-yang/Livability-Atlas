@@ -115,13 +115,15 @@ def test_the_factors_table_shows_how_well_each_factor_is_covered(tmp_path, catal
 
 
 def test_the_datasets_table_marks_commercial_use_from_the_catalogue(tmp_path, catalogue):
-    def add_laei(manifest: dict) -> None:
-        manifest["datasets"].append({**manifest["datasets"][0], "id": "laei", "licence": "unknown"})
+    def add_defra(manifest: dict) -> None:
+        manifest["datasets"].append(
+            {**manifest["datasets"][0], "id": "defra-background-maps", "licence": "unknown"}
+        )
 
-    text = report_of(spoil(write_sample(tmp_path), manifest=add_laei), catalogue).markdown()
+    text = report_of(spoil(write_sample(tmp_path), manifest=add_defra), catalogue).markdown()
     ptal = table_row(text, "tfl-ptal")
     assert ptal[1] == "OGL-UK-2.0" and ptal[2] == "Yes"
-    assert table_row(text, "laei")[2] == "No"
+    assert table_row(text, "defra-background-maps")[2] == "No"
     assert "Service level" in ptal[4]  # what it is used for
 
 

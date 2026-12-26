@@ -21,7 +21,7 @@ All nine MVP candidates are researched. Their measured indicators are in `catalo
 
 - Most datasets are under the Open Government Licence.
 - OpenStreetMap is under ODbL, Overture Places under three open licences by source, and TfL's data under TfL's own licence, which D07 accepts.
-- Three datasets need the owner's checks before a public build: the London Atmospheric Emissions Inventory and Defra's background maps, for air quality, and Price Paid Data, for buying cost.
+- Two datasets need the owner's checks before a public build: Defra's background maps, for air quality, and Price Paid Data, for buying cost. The London Atmospheric Emissions Inventory was confirmed on 2026-12-25 (D07).
 
 Non-commercial datasets, such as Ookla's speed tests, never go into public builds (D07).
 
