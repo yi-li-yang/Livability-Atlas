@@ -3,7 +3,7 @@
 #
 # The live bundle is put in the data folder as the published one, so the QA report compares the
 # new build with it: a build whose cells change, whose measures lose cells with a value or whose
-# medians jump fails (atlas.qa.changes), and nothing is published. Then an issue says what failed,
+# typical values jump fails (atlas.qa.changes), and nothing is published. Then an issue says what failed,
 # and GitHub e-mails the owner. A change that is meant passes with `accept_changes` (run by hand).
 #
 # Secrets (docs/maintenance.md says how to set them): EPC_TOKEN, the key to the energy
@@ -13,7 +13,10 @@ name: Data refresh
 
 on:
   schedule:
-    - cron: "0 3 1 1,4,7,10 *" # 03:00 UTC on the first of January, April, July and October
+    # 03:00 UTC on the first three days of January, April, July and October. The second and third
+    # days run only if no earlier one passed: a runner that cannot reach a server, or a server that
+    # is down for a night, then costs a day and not the quarter.
+    - cron: "0 3 1-3 1,4,7,10 *"
   workflow_dispatch:
     inputs:
       accept_changes:
@@ -26,6 +29,7 @@ on:
         default: true
 
 permissions:
+  actions: read # to see whether an earlier day of the quarter passed
   contents: write # to push the site to gh-pages
   issues: write # to report a failed refresh
 
@@ -35,7 +39,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  due:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.passed.outputs.count == '0' }}
+    steps:
+      - name: Has an earlier day of this quarter's refresh passed?
+        id: passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: repos/${{ github.repository }}/actions/workflows/data-refresh.yml/runs
+        run: |
+          count=0
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            count=$(gh api -X GET "$RUNS" -f event=schedule -f status=success -f "created=>=$(date -u +%Y-%m-01)" --jq .total_count)
+          fi
+          echo "Passed earlier this month: $count"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
   refresh:
+    needs: due
+    if: needs.due.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 355
     env:
@@ -149,3 +172,14 @@ jobs:
           else
             gh issue create --title "$title" --body "$body"
           fi
+      - name: Close the issue of an earlier failure
+        # After the report, so that a fault here is not reported as a refresh that published nothing.
+        if: success() && (github.event_name == 'schedule' || inputs.publish)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue list --state open --search 'in:title "Quarterly data refresh failed"' --json number --jq '.[].number' |
+            while read -r number; do
+              gh issue close "$number" --comment "The data refresh of $(date -u +%Y-%m-%d) passed: $RUN."
+            done

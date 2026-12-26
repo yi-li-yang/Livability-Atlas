@@ -47,6 +47,13 @@ def test_a_column_with_no_value_has_no_percentiles(tmp_path):
     assert diversity.lowest is None and diversity.median is None and diversity.highest is None
 
 
+def test_only_a_column_of_whole_numbers_has_the_mean_of_a_count(tmp_path):
+    counts = write_sample(tmp_path / "a", columns={"station-proximity": [2, None, 5, 8] + [0] * 3})
+    assert stats_of(counts)["station_proximity"].mean_count == pytest.approx(15 / 6)
+    minutes = write_sample(tmp_path / "b", columns={"station-proximity": [2, 3.5, 5, 8] + [0] * 3})
+    assert stats_of(minutes)["station_proximity"].mean_count is None
+
+
 def test_a_ramp_shows_how_many_cells_are_at_full_marks_and_at_none(stats):
     # The ramp is 25 minutes for no marks and 6 for full marks: three cells are within 6 minutes
     # and one is beyond 25.

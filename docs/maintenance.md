@@ -10,7 +10,7 @@ New work on London started again on 2026-12-23 (D27), and the automation runs be
 | `site.yml` (Site) | After CI passes on a push to `main`, when `monthly.yml` dispatches it, or by hand | Builds the app from `main` and pushes it to `gh-pages`, keeping the bundle the live site has |
 | Dependabot (`dependabot.yml`) | Once a quarter | One grouped pull request each for npm (`web/`), uv (`pipeline/`) and GitHub Actions, majors included |
 | `dependabot-merge.yml` | On each Dependabot pull request | Turns on auto-merge (squash), so the pull request merges itself when CI passes |
-| `data-refresh.yml` (Data refresh) | 03:00 UTC on 1 January, 1 April, 1 July and 1 October, or by hand | Rebuilds London's bundle from fresh downloads, checks it against the live bundle, and publishes it only if no check failed |
+| `data-refresh.yml` (Data refresh) | 03:00 UTC on 1 January, 1 April, 1 July and 1 October, and again on the 2nd and the 3rd if no earlier day passed, or by hand | Rebuilds London's bundle from fresh downloads, checks it against the live bundle, and publishes it only if no check failed |
 | `monthly.yml` | The 15th of each month, or by hand | Keeps the scheduled workflows on (GitHub turns them off after 60 days with no activity), dispatches Site so that merged updates reach the live site, and checks that the live site and every dataset's address still answer |
 
 A merge made by a bot with `GITHUB_TOKEN` does not start CI on `main` or Site. This is why `monthly.yml` dispatches Site: a Dependabot update reaches the live site within a month.
@@ -26,19 +26,19 @@ Repository settings: "Allow auto-merge" is on, and the ruleset "main: require ch
 
 ## When something fails
 
-GitHub e-mails the owner when a scheduled run fails. Each failure also leaves one issue, which is updated rather than opened again.
+GitHub e-mails the owner when a scheduled run fails. Each failure also leaves one issue, which is updated rather than opened again. It closes by itself when a later run passes and publishes.
 
 **Issue "Quarterly data refresh failed".** Open the run. Its summary holds the QA report. Then find the case:
 
 - *A download failed* (the step "Build and check London" stops with an HTTP error or a missing file). A source moved or changed its format. Find its module in `pipeline/src/atlas/datasets/` and fix the address or the reader in a pull request, with a test. Then start the workflow by hand.
-- *"QA failed" with a check in the group Changes.* The new build moved far from the live one: the cells changed, a measure lost 5 points or more of the cells with a value, or a median moved by 25% or more. Read the measure's row in the report. If the source broke, fix it as above. If the move is real (a new release, a new method), start the workflow by hand with `accept_changes` ticked.
+- *"QA failed" with a check in the group Changes.* The new build moved far from the live one: the cells changed, a measure lost 5 points or more of the cells with a value, or a typical value moved by 25% or more (the median, or the mean for a count). Read the measure's row in the report. If the source broke, fix it as above. If the move is real (a new release, a new method), start the workflow by hand with `accept_changes` ticked.
 - *"QA failed" with a known fact or a relation.* Read the check's row. A fact can go out of date (a new station, a borough's new rent). Correct it in `pipeline/src/atlas/datasets/cities/london/facts.py` with its source.
 - *"check EPC_TOKEN".* Renew the token (above).
 - *"the Journey Planner answered nothing".* The travel day had passed. The workflow takes a Wednesday a week ahead (`atlas travel-date`), so this means TfL refused for another reason. Try again later.
 - *The job ran out of time or disk.* Set `TFL_APP_KEY`. If that is not enough, the downloads can be kept between runs (for example as a release asset). That needs a change to the workflow.
 - *A noise tile fails with `429 Too Many Requests`* and the step "Sources that refuse GitHub's runners, from their releases" warned that there is no release. Defra refuses GitHub's runners (D28). Make the file again on your own computer, `uv run atlas noise-snapshot london --out noise-london-r4.tar.gz` in `pipeline/`, upload it with `gh release upload noise-london-r4 noise-london-r4.tar.gz --clobber` (or `gh release create` if the release is gone), and start the workflow by hand.
 - *Ofcom's download fails with `403 Forbidden`* and the same step warned that there is no release `ofcom-connected-nations-2026`. Ofcom refuses GitHub's runners (D29). On your own computer, in `pipeline/`, let a build download the files (`uv run python -c "from pathlib import Path; from atlas.datasets.countries.gb import ofcom; ofcom.fetch(Path('../data'))"`), pack them with `tar -czf ofcom-connected-nations-2026.tar.gz -C ../data/raw/ofcom fixed.zip fixed.zip.sha256 mobile.zip mobile.zip.sha256`, upload with `gh release upload ofcom-connected-nations-2026 ofcom-connected-nations-2026.tar.gz --clobber` (or `gh release create`), and start the workflow by hand.
-- *"Every download server answers" fails* and names a server: the runner could not reach it, or it refused a download address and its front page too, so the build was not started (D30). Start the workflow again once: a runner that cannot reach a server can be a fault of that runner. If the same server is refused again, keep its files in a release as D28 and D29 do, and add the release to the list in `data-refresh.yml`.
+- *"Every download server answers" fails* and names a server: the runner could not reach it, or it refused a download address and its front page too, so the build was not started (D30). A scheduled refresh tries again by itself the next night, up to twice. By hand, start the workflow again once: a runner that cannot reach a server can be a fault of that runner. If the same server is refused again, keep its files in a release as D28 and D29 do, and add the release to the list in `data-refresh.yml`.
 - *A warning says a dataset's next edition was due*: Ofcom, Defra or another publisher has, or is about to have, a newer edition than the one pinned. Move the module's addresses to the new edition, set its `next_edition` in `catalogue/datasets.yaml` to the day the edition after is due, and remake the release if one holds its files (D30).
 
 **Issue "Data sources to check"** (from `monthly.yml`). One or more dataset addresses in `catalogue/datasets.yaml` stopped answering, or the live site did not. A dataset page that moved needs its `url` corrected. A download that moved will also fail the next refresh, so fix its module too. The issue closes itself when everything answers again.
@@ -51,7 +51,6 @@ Most sources give their newest data at the same address, so a refresh picks it u
 
 | Module | Pinned to | Next release |
 | --- | --- | --- |
-| `countries/gb/ons_rents.py` | `RELEASE = "21october2026"` | ONS price index of private rents, monthly |
 | `cities/london/ons_london_rents.py` | `RELEASE` and the file's name in `fetch` (April 2025 to March 2026) | ONS private rental market in London, published as ad hoc releases, each at its own address; the workbook promised the next for July 2026, but the ONS's search, newest first, had none on 2026-12-24 |
 | `countries/gb/ons_hsle.py` | `RELEASE = "2019to2023"` | ONS health state life expectancy, yearly |
 | `countries/gb/bres.py` | `YEAR = 2024` | BRES jobs, yearly (autumn) |
@@ -63,7 +62,7 @@ Most sources give their newest data at the same address, so a refresh picks it u
 | `countries/gb/defra_noise.py` and the release `noise-london-r4` | Round 4 (2022), kept as a release asset (D28) | Defra's strategic noise maps, Round 5 |
 | `countries/gb/ofcom.py` and the release `ofcom-connected-nations-2026` | Connected Nations 2026, kept as a release asset (D29) | Ofcom's Connected Nations, yearly (winter) |
 
-Overture Maps (`world/overture.py`) is not pinned: it deletes a release after about two months, so a fetch takes the newest one. On your own computer the places that you have stay until you delete `data/raw/overture/`.
+Overture Maps (`world/overture.py`) is not pinned: it deletes a release after about two months, so a fetch takes the newest one. On your own computer the places that you have stay until you delete `data/raw/overture/`. The ONS's borough rents (`countries/gb/ons_rents.py`) work the same way: a fetch takes the newest file that the dataset's page links, and `data/raw/ons-pipr/` keeps it.
 
 To move one: change the constant, run `just data london`, read `qa.md`, look at the map, and open a pull request. Use `--accept-changes` only when the report's Changes rows are what the new release should give.
 
