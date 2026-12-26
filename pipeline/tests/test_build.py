@@ -886,7 +886,7 @@ def test_the_bundle_holds_the_mean_nitrogen_dioxide_and_fine_particles_of_each_c
     monkeypatch, tmp_path
 ):
     use_synthetic_data(monkeypatch, tmp_path)
-    bundle = build_region("london", data_dir=tmp_path / "data", public=False)
+    bundle = build_region("london", data_dir=tmp_path / "data")
     table = pq.read_table(bundle / "cells.parquet").to_pandas()
     lng = pd.Series([h3.cell_to_latlng(c)[1] for c in table["cell"]], index=table.index)
     assert table["no2"].notna().all() and table["pm25"].notna().all()
@@ -894,26 +894,16 @@ def test_the_bundle_holds_the_mean_nitrogen_dioxide_and_fine_particles_of_each_c
     assert table["pm25"].round(6).eq(9.5).all()
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
     assert {"no2", "pm25"} <= {i["id"] for i in manifest["indicators"]}
-
-
-def test_a_public_build_leaves_out_the_indicators_whose_dataset_may_not_be_published(
-    monkeypatch, tmp_path
-):
-    use_synthetic_data(monkeypatch, tmp_path)
-    bundle = build_region("london", data_dir=tmp_path / "data")
-    table = pq.read_table(bundle / "cells.parquet")
-    assert "no2" not in table.column_names and "pm25" not in table.column_names
-    assert "buying_cost" in table.column_names  # not for commercial use, but public
-    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
-    assert "laei" not in {d["id"] for d in manifest["datasets"]}
-    assert "air-quality" not in json.dumps(manifest["factors"])  # its factor is left out, empty
+    # The public build credits the LAEI, and names no dataset that may not be published.
+    datasets = {d["id"] for d in manifest["datasets"]}
+    assert "laei" in datasets and "defra-background-maps" not in datasets
 
 
 def test_a_public_build_leaves_out_a_familys_indicator_whose_dataset_may_not_be_published(
     monkeypatch, tmp_path
 ):
     use_synthetic_data(monkeypatch, tmp_path)
-    family = listing_family({"sunday-times-best-places": ("laei",)})
+    family = listing_family({"sunday-times-best-places": ("defra-background-maps",)})
     monkeypatch.setattr(build_module.families, "discover", lambda: [family])
     public = build_region("london", data_dir=tmp_path / "public")
     local = build_region("london", data_dir=tmp_path / "local", public=False)
@@ -921,20 +911,10 @@ def test_a_public_build_leaves_out_a_familys_indicator_whose_dataset_may_not_be_
     assert "sunday_times_best_places" in pq.read_table(local / "cells.parquet").column_names
 
 
-def test_a_public_build_does_not_fetch_what_it_leaves_out(monkeypatch, tmp_path):
-    use_synthetic_data(monkeypatch, tmp_path)
-
-    def gone(data_dir):
-        raise RuntimeError("the LAEI moved")
-
-    monkeypatch.setattr(build_module.laei, "fetch", gone)
-    bundle = build_region("london", data_dir=tmp_path / "data")
-    assert "no2" not in pq.read_table(bundle / "cells.parquet").column_names
-
-
 def test_every_indicator_from_a_dataset_that_may_not_be_published_is_left_out_by_name():
     """The build leaves out an indicator by `BUILT_FROM` or its family's `built_from`, so an
-    indicator whose catalogue datasets include one with `public: false` must be named there."""
+    indicator whose catalogue datasets include one with `public: false` must be left out by them.
+    If it stayed, its bundle would name that dataset, and the release would refuse it."""
     catalogue = load_catalogue(CATALOGUE_DIR)
     closed = {d.id for d in catalogue.datasets.datasets if not d.public}
     named = {**build_module.BUILT_FROM, **families.built_from(families.discover())}
@@ -946,13 +926,14 @@ def test_every_indicator_from_a_dataset_that_may_not_be_published_is_left_out_by
         else:
             yield factor
 
-    unnamed = [
+    kept = [
         leaf.id
         for top in catalogue.factors.factors
         for leaf in leaves(top)
-        if set(leaf.datasets or []) & closed and leaf.id not in named
+        if set(leaf.datasets or []) & closed
+        and not build_module.not_public(catalogue, [leaf.id], named)
     ]
-    assert unnamed == []
+    assert kept == []
 
 
 def test_a_local_only_build_keeps_every_indicator_and_is_never_published(monkeypatch, tmp_path):
@@ -963,7 +944,6 @@ def test_a_local_only_build_keeps_every_indicator_and_is_never_published(monkeyp
     region_dir = tmp_path / "data" / "published" / "london"
     assert not (region_dir / "latest.json").exists()
     (bundle,) = [d for d in region_dir.iterdir() if d.is_dir()]
-    assert "no2" in pq.read_table(bundle / "cells.parquet").column_names
     assert (bundle / "qa.md").exists()
     assert "not published" in result.output
 
@@ -974,13 +954,11 @@ def test_a_commercial_build_leaves_out_the_indicators_whose_dataset_has_no_comme
     use_synthetic_data(monkeypatch, tmp_path)
     bundle = build_region("london", data_dir=tmp_path / "data", commercial=True)
     table = pq.read_table(bundle / "cells.parquet")
-    assert "no2" not in table.column_names and "pm25" not in table.column_names
     assert not {"buying_cost", "renting_cost"} & set(
         table.column_names
     )  # the addresses' licence is not for commercial use
-    assert "gp_walk" in table.column_names  # the cleared ones stay
+    assert {"gp_walk", "no2", "pm25"} <= set(table.column_names)  # the cleared ones stay
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
-    assert "laei" not in {d["id"] for d in manifest["datasets"]}
     assert not {"epc-domestic", "hm-land-registry-price-paid"} & {
         d["id"] for d in manifest["datasets"]
     }

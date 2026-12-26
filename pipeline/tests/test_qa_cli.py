@@ -98,17 +98,17 @@ def test_publish_does_not_publish_a_version_that_fails(tmp_path):
 def test_publish_refuses_a_bundle_that_holds_a_dataset_that_may_not_be_published(tmp_path):
     old = write_sample(published(tmp_path))
 
-    def with_laei(manifest):
-        laei = {**manifest["datasets"][0], "id": "laei"}
-        manifest["datasets"] = [*manifest["datasets"], laei]
+    def with_defra(manifest):
+        closed = {**manifest["datasets"][0], "id": "defra-background-maps"}
+        manifest["datasets"] = [*manifest["datasets"], closed]
 
     new = spoil(
         write_sample(published(tmp_path), columns=NEARBY, publish=False),
-        manifest=with_laei,
+        manifest=with_defra,
     )
     result = run(tmp_path, "--version", new.name, "--publish")
     assert result.exit_code == 1
-    assert "laei" in result.output and "may not be published" in result.output
+    assert "defra-background-maps" in result.output and "may not be published" in result.output
     assert latest(tmp_path) == {"version": old.name}
 
 

@@ -80,7 +80,7 @@ The first run, on v49 (September 2026), found 86.3% and was right for 95.2%. It 
 
 ## NO₂ and PM2.5
 
-The LAEI and Defra's background maps are marked `public: false`, so the public build leaves out NO₂ and PM2.5 (D07). When the GLA Air Quality Team and Defra confirm an open licence, set `public: true` with the licence and its check date, run `just data london`, and let the next refresh publish it. A local build with them is `atlas build london --local-only`, which is never published.
+Both come from the LAEI 2022, a fixed edition under the Open Government Licence v3.0 (D07), so a refresh gives the same values each time. When the GLA publishes a newer inventory, change the address in `laei.py` and the dates in the catalogue. Defra's background maps stay `public: false` and unused: their own page limits them to local air quality management.
 
 ## The list of planned sites
 
