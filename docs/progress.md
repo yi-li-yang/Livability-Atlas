@@ -11,7 +11,7 @@
   - A green space of 2 ha counts as much as Richmond Park.
   - "Everything, equally" is a map of how central a place is: jobs within reach explains 67% of its variance.
 - **Sound in the same audit:** a hex cell's centre stands well for its homes (a median 0.8 minutes apart); crime, collisions, sale prices and road noise vary inside boroughs; the essentials cover 99.7% of cells or more.
-- **Phase 1 is done** (2026-11-29). Its last criterion closed when NO₂ and PM2.5 left the public build, because the licences of the LAEI and Defra's background maps are unconfirmed (D07: `public: false`; `atlas build --local-only` keeps them on the owner's computer and is never published). The first public bundle, `01eb396a5f73`, was published on 2026-11-29 with the owner's go-ahead; the live site now has `0a2e86d00ea2`, of 2026-12-25. NO₂ and PM2.5 return with the next one (D07).
+- **Phase 1 is done** (2026-11-29). Its last criterion closed when NO₂ and PM2.5 left the public build, because the licences of the LAEI and Defra's background maps were unconfirmed then (D07). The first public bundle, `01eb396a5f73`, was published on 2026-11-29 with the owner's go-ahead; the live site now has `50691145e3bb`, of 2026-12-26, with NO₂ and PM2.5 back (D07) and the rents by number of bedrooms.
 - **What runs by itself:** CI on every pull request, with a ruleset on `main` that requires it; the site after every merge and once a month; Dependabot once a quarter, merged when CI passes; the data refresh once a quarter (1 January, April, July and October), which publishes a bundle only if its QA report passes against the live one; and a monthly check that keeps the schedules on and that the site and every dataset's address answer. A failure e-mails the owner and keeps one open issue.
 - **The QA report stops a build that moved far from the previous one** (#144): the cells change, a measure loses 5 points or more of its cells with a value, or its typical value (the median, or the mean of a count) moves by 25% or more (against the spread, for values that cross zero). `--accept-changes` passes a move that is meant.
 - **A fresh fetch can run anywhere** (#138): `ATLAS_TRAVEL_DATE` gives the Journey Planner a day to come (`atlas travel-date` picks a Wednesday a week ahead, past Christmas), and `TFL_APP_KEY`, if set, makes the TfL fetches about four times quicker.
@@ -21,7 +21,8 @@
 ## Next
 
 1. **The refresh of 1 January 2027** (03:00 UTC) is the first unattended one with the new measures. Read its QA report, and look at the map, when it has run.
-2. **A search for a postcode or a place name**, and the letters that ask for the licences of the planning and air quality data: the owner chose both on 2026-12-25. Each has its own session.
+2. **A search for a postcode or a place name:** the owner chose it on 2026-12-25. Nothing is built yet.
+3. **The licence of the planning data:** the letter to the Greater London Authority has gone, and its answer is awaited.
 
 The list that came from the audit of 2026-12-23: what would change a choice of home most, first things first. Status: `building`, `in review`, `next`, `owner` (needs a decision or an answer).
 
@@ -115,6 +116,7 @@ Status: `todo`, `in progress`, `PR open`, `merged`, `deferred`. **Order of work 
 
 - **The refresh made ready for 1 January is tried** (#185): a build of all of London, not published, passed 106 checks with 1 warning and none failed.
 - **Rent by number of bedrooms** ([spec](specs/2026-12-25-rent-by-bedrooms.md)): the rent of a home with one, two and three bedrooms, from the ONS's borough averages by size, moved inside the borough as renting cost is. The owner's yes, as the first gap in what the map holds. They start uncounted, for the map and for hard limits, and are on the live site from the next data refresh.
+- **Data bundle `50691145e3bb` is live**, with those rents, NO₂ and PM2.5 (109 checks passed, 1 warning, none failed). The trial before it failed one check, because the ONS holds back the City of London's three-bedroom rents; they are now estimated from its rent for all homes.
 
 ### 2026-12-25
 
