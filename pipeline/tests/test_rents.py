@@ -153,7 +153,7 @@ class TestBySize:
         owner = {"a": "B1", "b": "B1", "c": "B2"}
         found = rents.by_size(estimate, {"B1": 2000.0, "B2": 3000.0}, {"B1": 1500.0}, owner)
         assert found[["a", "b"]].to_list() == pytest.approx([1650, 1350])
-        assert pd.isna(found["c"])  # its borough has no average for the size
+        assert found["c"] == pytest.approx(2250)  # no average for the size: the middle step, 0.75
 
 
 class TestNearest:

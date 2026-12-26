@@ -159,7 +159,8 @@ jobs:
           fi
           node scripts/publish-site.mjs
       - name: Report a failed refresh
-        if: failure()
+        # A trial build that fails is read by whoever started it, and changes nothing on the site.
+        if: failure() && (github.event_name == 'schedule' || inputs.publish)
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

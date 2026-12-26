@@ -16,7 +16,7 @@ rent of a size here = the borough's average for the size × (renting cost here /
 
 - **Level:** the ONS's Price Index of Private Rents gives each borough's average by number of bedrooms, in the workbook that the build reads already.
 - **Place:** the move inside the borough is the one of [renting cost](2026-12-23-local-rent.md). It was tested size by size: 4.2%, 3.7% and 4.4% off a district's median rent for one, two and three bedrooms.
-- **The City of London** has no average of the ONS's own. Its level comes from its ratio to the other boroughs, for the same size.
+- **The City of London** has no average of the ONS's own. Its level comes from its ratio to the other boroughs, for the same size. The ONS holds back its three-bedroom rents, so that level is its average for all homes times the middle borough's ratio of three bedrooms to all homes. Leaving it empty would have favoured the City, since a missing value is skipped in the score.
 - **Weight 0,** as the typical prices of a flat and a house: they follow renting cost, so a weight would count rent twice. They are for the map and for hard limits.
 
 ## What was left out, and why
