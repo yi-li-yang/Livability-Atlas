@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from atlas.datasets.cities.london import tfl_journeys
+from atlas.datasets.cities.london import tfl_api, tfl_journeys
 from atlas.indicators import transport
 from atlas.indicators.station_access import cell_access
 from atlas.spatial.grid import cell_centres_bng
@@ -111,6 +111,32 @@ class TestFetch:
         path = tfl_journeys.fetch(tmp_path, "london", STATIONS, PLACES)
         assert len(second.asked) == 4 - kept  # only the pairs not yet answered
         assert len(tfl_journeys.read_times(path)) == 4
+
+    @pytest.mark.parametrize(
+        ("refusals", "allowed", "ends"), [(1, 20, True), (2, 20, False), (1, 0, False)]
+    )
+    def test_a_refused_pair_is_asked_once_more_after_the_others(
+        self, tmp_path, monkeypatch, refusals, allowed, ends
+    ):
+        monkeypatch.setattr(tfl_journeys, "PAUSE", 0)
+        monkeypatch.setattr(tfl_journeys, "WORKERS", 1)
+        monkeypatch.setattr(tfl_journeys, "REFUSED", allowed)
+        api, left = FakeApi(answers()), {"n": refusals}
+
+        def refuses_the_first_pair(path: str, missing: bool = False):
+            if "/51.5,-0.1/to/51.5133," in path and left["n"] > 0:
+                left["n"] -= 1
+                raise tfl_api.RefusedError("TfL kept refusing")
+            return api(path, missing)
+
+        monkeypatch.setattr(tfl_journeys, "_get", refuses_the_first_pair)
+        if not ends:
+            with pytest.raises(tfl_api.RefusedError):
+                tfl_journeys.fetch(tmp_path, "london", STATIONS, PLACES)
+            return
+        found = tfl_journeys.read_times(tfl_journeys.fetch(tmp_path, "london", STATIONS, PLACES))
+        assert len(found) == 4 and found["minutes"].max() == 50 and 25 in found["minutes"].tolist()
+        assert "51.5133" in api.asked[-1]  # after the others
 
     def test_it_is_fetched_once(self, tmp_path, monkeypatch):
         api = FakeApi(answers())

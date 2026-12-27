@@ -112,6 +112,10 @@ Status: `todo`, `in progress`, `PR open`, `merged`, `deferred`. **Order of work 
 
 ## Log
 
+### 2026-12-27
+
+- **A refresh started by hand on the night of 26 December failed, and nothing was published:** TfL refused one of some 3,000 journeys on every try, and the build stopped there. A refused journey is now asked again after the others.
+
 ### 2026-12-26
 
 - **"Find a postcode or a place"** in the header: a postcode, the first part of one, a well-known place, a borough or one of about 1,000 neighbourhoods takes the map there and, where it is one hex cell, opens its reasons. It reads names and postcodes the bundle already holds, so no data changed and nothing typed is sent. Tried on the live bundle, on a desktop and a phone's width. Names that no neighbourhood holds, such as Covent Garden, Farringdon and the Isle of Dogs, are not found yet: the names of stations add most of them.
