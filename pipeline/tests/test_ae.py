@@ -11,7 +11,7 @@ from atlas.spatial.grid import cell_centres_bng
 def item(n: int, code: str, name: str, address: str, *hours: str, ages="all ages"):
     lists = "".join(
         f"""<ul class="nhsuk-list nhsuk-u-margin-top-0" id="opening_times_list_{n}_{i}">
-          <li class="nhsuk-u-margin-bottom-0">{one}</li>
+          {"".join(f'<li class="nhsuk-u-margin-bottom-0">{line}</li>' for line in one.split("; "))}
       </ul>"""
         for i, one in enumerate(hours or ("Open 24 hours",))
     )
@@ -45,7 +45,7 @@ PAGE = (
                 "Watford General Hospital",
                 "60 Vicarage Road, Watford, WD18 0HB",
                 "midnight to 2am",  # its children's department
-                "Open 24 hours",  # its adults'
+                "Open 24 hours; 2am to 8am; 8am to 11:59pm",  # its adults', as on 2026-12-27
             ),
             item(
                 3,
@@ -55,7 +55,13 @@ PAGE = (
                 ages="anyone under 16 years",
             ),
             item(4, "XX999", "No Postcode Hospital", "Somewhere, Nowhere"),
-            item(5, "XX111", "Day Hospital", "1 High Street, London, N1 1AA", "9am to 5pm"),
+            item(
+                5,
+                "XX111",
+                "Day Hospital",
+                "1 High Street, London, N1 1AA",
+                "9am to 5pm; 6pm to 8pm",
+            ),
         ]
     )
     + "</ol></html>"
@@ -70,7 +76,8 @@ class TestParse:
         assert first["name"] == "St Thomas'"  # the page's HTML escapes are undone
         assert first["postcode"] == "SE1 7EH" and first["hours"] == "Open 24 hours"
         assert found[4]["postcode"] == ""
-        assert found[2]["hours"] == "Open 24 hours"  # one of its two lists says so
+        assert found[2]["hours"] == "Open 24 hours"  # one line of its two lists says so
+        assert found[5]["hours"] == "9am to 5pm; 6pm to 8pm"
 
     def test_a_page_with_no_results_has_none(self):
         assert nhs_ae.parse_results("<html>We cannot find your location</html>") == []
