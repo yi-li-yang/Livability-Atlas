@@ -48,7 +48,7 @@ def test_a_request_that_is_refused_or_fails_at_the_server_is_tried_again(monkeyp
 
 def test_it_gives_up_after_the_retries_with_a_message_that_names_the_request(monkeypatch):
     replies(monkeypatch, *[504] * tfl_api.RETRIES)
-    with pytest.raises(RuntimeError, match="Line/x"):
+    with pytest.raises(tfl_api.RefusedError, match="Line/x .HTTP 504"):
         tfl_api.get("Line/x")
 
 

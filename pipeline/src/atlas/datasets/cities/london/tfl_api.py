@@ -24,6 +24,10 @@ SECRETS_ROOT = REPO_ROOT  # where `.env` is
 KEYED = 4  # how much quicker a fetch goes with a key: well inside its tenfold rate
 
 
+class RefusedError(RuntimeError):
+    """TfL refused or dropped one request on every try. Others may well be answered."""
+
+
 def app_key() -> str | None:
     """The TfL app key, if one is set."""
     try:
@@ -49,14 +53,17 @@ def get(path: str, missing: bool = False) -> Any:
     an answer that there is nothing (400 or 404) gives None."""
     key = app_key()
     url = API + path + (f"{'&' if '?' in path else '?'}app_key={key}" if key else "")
+    last = ""
     for attempt in range(RETRIES):
         try:
             reply = requests.get(url, timeout=120)
         except (requests.ConnectionError, requests.Timeout):
             # Not passed on: this error names the address, which holds the key.
+            last = "no answer"
             time.sleep(15.0 * (attempt + 1))
             continue
         if reply.status_code == 429 or reply.status_code >= 500:
+            last = f"HTTP {reply.status_code}"
             time.sleep(15.0 * (attempt + 1))
             continue
         if missing and reply.status_code in (400, 404):
@@ -65,7 +72,7 @@ def get(path: str, missing: bool = False) -> Any:
             # The error names the path, not the address, which holds the key.
             raise requests.HTTPError(f"TfL answered {reply.status_code} to {path}", response=reply)
         return reply.json()
-    raise RuntimeError(f"TfL kept refusing {path}, or could not be reached")
+    raise RefusedError(f"TfL kept refusing {path} ({last} on the last of {RETRIES} tries)")
 
 
 def journey_date(default: str) -> str:

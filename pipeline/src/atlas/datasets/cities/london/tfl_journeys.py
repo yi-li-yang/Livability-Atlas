@@ -26,6 +26,9 @@ TIME = "0830"
 PAUSE = 1.3  # seconds a worker waits before each request
 WORKERS = 3  # requests at once: without a key TfL allows a modest rate, and 429 makes us wait
 
+# With more refused than this, TfL is down, not one question: the fetch stops, to run another day.
+REFUSED = 20
+
 
 def _get(path: str, missing: bool = False) -> Any:
     return tfl_api.get(path, missing=missing)
@@ -46,7 +49,9 @@ def fetch(
     """Asks the Journey Planner for the quickest journey from each station (`stop`, `Latitude`,
     `Longitude`) to each place (name, latitude, longitude) and keeps the minutes, in
     `data/raw/tfl/journeys-<region>-<date>-<time>.csv`. A pair with no journey is kept with no
-    minutes. Pairs already kept are not asked again. The day is `tfl_api.journey_date`."""
+    minutes. Pairs already kept are not asked again, and one that TfL refuses is asked once more
+    after the others, since a build of hours must not end on one of 3,000 answers.
+    The day is `tfl_api.journey_date`."""
     day = tfl_api.journey_date(DATE)
     target = data_dir / "raw" / "tfl" / f"journeys-{region_id}-{day}-{TIME}.csv"
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -77,14 +82,28 @@ def fetch(
         writer = csv.writer(file, lineterminator="\n")
         pool = ThreadPoolExecutor(tfl_api.workers(WORKERS))
         empty: list[tuple[str, str]] = []
-        try:
-            for future in as_completed([pool.submit(ask, pair) for pair in pairs]):
-                stop, name, minutes = future.result()
+
+        def run(asked: Sequence[tuple[str, str, str, float, float]], allowed: int) -> list:
+            """Asks for each pair and keeps the answers. Gives the refused, up to `allowed`."""
+            refused = []
+            futures = {pool.submit(ask, pair): pair for pair in asked}
+            for future in as_completed(futures):
+                try:
+                    stop, name, minutes = future.result()
+                except tfl_api.RefusedError:
+                    refused.append(futures[future])
+                    if len(refused) > allowed:
+                        raise
+                    continue
                 if minutes is None:
                     empty.append((stop, name))
                 else:
                     writer.writerow([stop, name, minutes])
                     file.flush()
+            return refused
+
+        try:
+            run(run(pairs, allowed=REFUSED), allowed=0)
         except BaseException:
             pool.shutdown(wait=True, cancel_futures=True)  # no request still flying once we stop
             raise
