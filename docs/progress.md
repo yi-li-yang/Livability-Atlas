@@ -115,6 +115,7 @@ Status: `todo`, `in progress`, `PR open`, `merged`, `deferred`. **Order of work 
 ### 2026-12-27
 
 - **A refresh started by hand on the night of 26 December failed, and nothing was published:** TfL refused one of some 3,000 journeys on every try, and the build stopped there. A refused journey is now asked again after the others.
+- **The second try built all of London and stopped at one QA check of 109,** so again nothing was published: Watford General had gone missing from the A&E departments once more. The NHS website now lists more hours under its "Open 24 hours", and the reader compared the whole list. It now looks at each line, with a test of the new form.
 
 ### 2026-12-26
 
