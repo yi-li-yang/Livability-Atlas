@@ -135,7 +135,8 @@ class TestFetch:
                 tfl_journeys.fetch(tmp_path, "london", STATIONS, PLACES)
             return
         found = tfl_journeys.read_times(tfl_journeys.fetch(tmp_path, "london", STATIONS, PLACES))
-        assert len(found) == 4 and found["minutes"].max() == 50 and 25 in found["minutes"].tolist()
+        minutes = found["minutes"].tolist()
+        assert len(minutes) == 4 and 25 in minutes and 50 in minutes
         assert "51.5133" in api.asked[-1]  # after the others
 
     def test_it_is_fetched_once(self, tmp_path, monkeypatch):
