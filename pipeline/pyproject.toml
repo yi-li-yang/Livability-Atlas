@@ -5,22 +5,22 @@ description = "Livability Atlas data pipeline"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "duckdb<3",
-    "geopandas>=1.2.0",
+    "geopandas>=1.2.1",
     "h3>=4.5.1",
     "openpyxl>=3.1.5",
-    "osmium>=4.0",
-    "pandas>=3.1.1",
+    "osmium>=4.4.0",
+    "pandas>=3.1.2",
     "pillow>=11.0",
-    "pyarrow>=26.0.1",
+    "pyarrow>=27.0.0",
     "pydantic>=2.14.4",
-    "pypdf>=7.1.1",
+    "pypdf>=7.4.2",
     "pyproj>=3.8.0",
-    "pyyaml>=6.0.4",
+    "pyyaml>=6.0.5",
     "rasterio>=1.5.2",
     "requests>=2.34.2",
     "scipy>=1.18.1",
     "shapely>=2.2.0",
-    "typer>=0.29.3",
+    "typer>=0.30.3",
 ]
 
 [project.scripts]
@@ -28,19 +28,19 @@ atlas = "atlas.cli:app"
 
 [dependency-groups]
 dev = [
-    "hypothesis>=6.170.17",
+    "hypothesis>=6.179.0",
     "pre-commit>=3.8",
     "pyright>=1.1.380",
     "pytest>=8.3",
-    "ruff>=0.17.6",
+    "ruff>=0.17.8",
     "types-PyYAML>=6.0",
 ]
 spikes = [
     "duckdb<3",
-    "geopandas>=1.2.0",
+    "geopandas>=1.2.1",
     "h3>=4.5.1",
     "openpyxl>=3.1.5",
-    "pyarrow>=26.0.1",
+    "pyarrow>=27.0.0",
     "pyogrio>=0.13.0",
     "quackosm>=0.20.0",
     "rasterio>=1.5.2",
