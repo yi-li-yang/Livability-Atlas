@@ -8,11 +8,7 @@ import { FAILED, UNCHECKED } from "../../scoring/region";
  * count; or with too few homes to be scored (D22).
  */
 export type KnownPlaceStatus =
-  | "scored"
-  | "unchecked"
-  | "left-out"
-  | "no-data"
-  | "few-homes";
+  "scored" | "unchecked" | "left-out" | "no-data" | "few-homes";
 
 /** A hex cell's score and rank by the user's settings, and why it has none where it has none. */
 export interface Standing {

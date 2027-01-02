@@ -19,7 +19,7 @@ export type Attribution = string | null;
  * @minItems 1
  */
 export type Tells = [string, ...string[]];
-export type Credibility = ("high" | "medium" | "low") | null;
+export type Credibility = "high" | "medium" | "low" | null;
 export type CredibilityReason = string | null;
 export type Datasets = Dataset[];
 
