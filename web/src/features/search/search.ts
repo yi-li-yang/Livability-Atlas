@@ -146,6 +146,9 @@ export function placeIndex(bundle: Bundle): Entry[] {
   return [...known, ...wide, ...neighbourhoods];
 }
 
+/** TfL's own marks at the end of a station's name: the region, or the line it is listed for. */
+const LIST_MARK = / (?:\(London\)|E?LL)$/;
+
 /**
  * The stations on the map as names the search knows, to follow the places. TfL lists a station once
  * for each network it is on (Farringdon for the Tube and for the trains), sometimes across
@@ -158,7 +161,8 @@ export function stationIndex(
   const { resolution } = bundle.manifest.grid;
   const position = new Map(bundle.cells.map((cell, i) => [cell, i]));
   const entries: Entry[] = [];
-  for (const { name, lat, lng } of stations) {
+  for (const { name: listed, lat, lng } of stations) {
+    const name = listed.replace(LIST_MARK, "");
     const cell = position.get(latLngToCell(lat, lng, resolution));
     if (cell === undefined) continue;
     const area = neighbourhoodAt(bundle, cell)?.area;

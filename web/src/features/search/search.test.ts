@@ -144,6 +144,23 @@ describe("the search for a station", () => {
     expect(found("clapham")[0]).toBe("Clapham, Lambeth");
   });
 
+  it("drops the marks of TfL's list, and then lists the station once", () => {
+    const names = (...listed: string[]) =>
+      stationIndex(
+        bundle(),
+        listed.map((name) => ({ name, ...BOW })),
+      ).map((e) => e.name);
+    expect(names("Stratford", "Stratford (London)")).toEqual(["Stratford"]);
+    expect(names("New Cross ELL", "New Cross")).toEqual(["New Cross"]);
+    expect(names("London St Pancras International LL")).toEqual([
+      "London St Pancras International",
+    ]);
+    expect(names("Sutton (London)", "Hayes (Kent)")).toEqual([
+      "Sutton",
+      "Hayes (Kent)",
+    ]);
+  });
+
   it("leaves out a station off the map", () => {
     expect(found("epsom")).toEqual([]);
   });

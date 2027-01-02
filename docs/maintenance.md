@@ -10,7 +10,7 @@ New work on London started again on 2026-12-23 (D27), and the automation runs be
 | `site.yml` (Site) | After CI passes on a push to `main`, when `monthly.yml` dispatches it, or by hand | Builds the app from `main` and pushes it to `gh-pages`, keeping the bundle the live site has |
 | Dependabot (`dependabot.yml`) | Once a quarter | One grouped pull request each for npm (`web/`), uv (`pipeline/`) and GitHub Actions, majors included |
 | `dependabot-merge.yml` | On each Dependabot pull request | Turns on auto-merge (squash), so the pull request merges itself when CI passes |
-| `data-refresh.yml` (Data refresh) | 03:00 UTC on 1 January, 1 April, 1 July and 1 October, and again on the 2nd and the 3rd if no earlier day passed, or by hand | Rebuilds London's bundle from fresh downloads, checks it against the live bundle, and publishes it only if no check failed |
+| `data-refresh.yml` (Data refresh) | 03:17 UTC on 1 January, 1 April, 1 July and 1 October (GitHub may start it hours late), and again on the 2nd and the 3rd if no earlier day passed, or by hand | Rebuilds London's bundle from fresh downloads, checks it against the live bundle, and publishes it only if no check failed |
 | `monthly.yml` | The 15th of each month, or by hand | Keeps the scheduled workflows on (GitHub turns them off after 60 days with no activity), dispatches Site so that merged updates reach the live site, and checks that the live site and every dataset's address still answer |
 
 A merge made by a bot with `GITHUB_TOKEN` does not start CI on `main` or Site. This is why `monthly.yml` dispatches Site: a Dependabot update reaches the live site within a month.
